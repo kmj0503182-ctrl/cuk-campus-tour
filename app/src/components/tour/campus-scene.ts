@@ -15,7 +15,7 @@ export type SceneCallbacks = {
 const GATE_Z = 17;
 const PLAZA_R = 8.5;
 const WORLD_R = 64;
-const START = new THREE.Vector3(0, 0, 12.5);
+const START = new THREE.Vector3(0, 0, 22.5);
 
 type Obstacle = { x: number; z: number; rot: number; hw: number; hd: number };
 
@@ -110,7 +110,8 @@ export class CampusScene {
     container.appendChild(ld);
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 400);
-    this.camera.position.set(START.x, 24, START.z + 30);
+    const far = w / h < 0.8 ? 1.45 : 1;
+    this.camera.position.set(START.x, 21 * far, START.z + 27 * far);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enablePan = false;
@@ -604,11 +605,11 @@ export class CampusScene {
     this.scene.background = sky;
     this.scene.fog = new THREE.Fog(sky, 85, 190);
     this.hemi.color.set(day ? "#FFFFFF" : "#FFD2B8");
-    this.hemi.groundColor.set(day ? "#A8D5A2" : "#7E6A8F");
-    this.hemi.intensity = day ? 1.6 : 1.05;
+    this.hemi.groundColor.set(day ? "#A8D5A2" : "#B48FA0");
+    this.hemi.intensity = day ? 1.6 : 1.45;
     this.sun.color.set(day ? "#FFF4E0" : "#FF9A62");
-    this.sun.intensity = day ? 2.6 : 2.1;
-    this.sunOffset.set(day ? 30 : -50, day ? 55 : 20, day ? 25 : -8);
+    this.sun.intensity = day ? 2.6 : 2.5;
+    this.sunOffset.set(day ? 30 : -40, day ? 55 : 26, day ? 25 : 20);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
     this.windowMat.emissiveIntensity = day ? 0.05 : 1.1;
     this.lampMat.emissiveIntensity = day ? 0.15 : 2.4;
