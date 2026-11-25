@@ -62,7 +62,8 @@ export class CampusScene {
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
   private plazaLight: THREE.PointLight;
-  private windowMat = mat("#FFF3C4", { emissive: "#FFC56B", emissiveIntensity: 0.05 });
+  private windowMat = mat("#9CC0E8", { emissive: "#FFC56B", emissiveIntensity: 0.0 });
+  private glassMat = mat("#7FB2E5", { roughness: 0.25, metalness: 0.15, emissive: "#FFC56B", emissiveIntensity: 0 });
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
   private legs: THREE.Mesh[] = [];
@@ -203,7 +204,7 @@ export class CampusScene {
       const dir = fp.clone().setY(0).normalize();
       addPath(dir.clone().multiplyScalar(PLAZA_R - 0.5), fp);
     }
-    addPath(new THREE.Vector3(0, 0, PLAZA_R - 0.5), new THREE.Vector3(0, 0, GATE_Z + 8), 3.2);
+    addPath(new THREE.Vector3(0, 0, PLAZA_R - 0.5), new THREE.Vector3(0, 0, GATE_Z - 2.5), 3.2);
   }
 
   private addLamp(x: number, z: number) {
@@ -265,7 +266,9 @@ export class CampusScene {
     g.position.set(b.position[0], 0, b.position[1]);
     g.rotation.y = buildingYaw(b);
     const wall = mat(b.wall);
+    const roofM = mat(b.roof);
     const accent = mat(b.accent);
+    const glass = this.glassMat;
     const box = (bw: number, bh: number, bd: number, m: THREE.Material, x = 0, y = bh / 2, z = 0) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), m);
       mesh.position.set(x, y, z);
@@ -274,75 +277,99 @@ export class CampusScene {
       g.add(mesh);
       return mesh;
     };
-    // 기단
+    // 창문과 옥상 난간이 있는 블록 하나
+    const block = (bw: number, bh: number, bd: number, x: number, z: number, m: THREE.Material = wall, parapet = true) => {
+      box(bw, bh, bd, m, x, bh / 2 + 0.4, z);
+      const sub = new THREE.Group();
+      sub.position.set(x, 0, z);
+      this.addWindows(sub, bw, bh + 0.4, bd);
+      g.add(sub);
+      if (parapet) box(bw + 0.25, 0.35, bd + 0.25, roofM, x, bh + 0.57, z);
+    };
     box(w + 1.2, 0.4, d + 1.2, mat("#E3D3BC"), 0, 0.2, 0);
-    box(w, h, d, wall, 0, h / 2 + 0.4);
-    this.addWindows(g, w, h + 0.4, d);
-    // 출입구와 차양
-    box(2.2, 2.6, 0.3, accent, 0, 1.7, d / 2 + 0.1);
-    box(3.6, 0.25, 1.6, mat(b.roof), 0, 3.2, d / 2 + 0.8);
-    let top = h + 0.4;
+    let top = h + 1;
 
     switch (b.style) {
-      case "lecture": {
-        const roof = this.gableRoof(w, d, 2.6, b.roof);
-        roof.position.y = top;
-        g.add(roof);
-        top += 2.6;
-        box(w * 0.35, 1.4, d + 0.3, accent, w * 0.28, h + 0.4 - 0.7 + 0.01, 0).scale.set(1, 0.08, 1);
+      case "white-blocks": {
+        // 니콜스관: 높이가 다른 흰 블록 여러 개
+        block(w, h * 0.75, d * 0.5, 0, d * 0.25);
+        block(w * 0.5, h, d * 0.55, -w * 0.24, -d * 0.22);
+        block(w * 0.4, h * 0.6, d * 0.5, w * 0.28, -d * 0.22);
+        box(w * 0.16, 1.3, d * 0.22, roofM, -w * 0.3, h + 1.05, -d * 0.25);
+        box(w * 0.5, 0.25, 0.9, mat("#2F5DA8"), 0, h * 0.75 * 0.35, d / 2 + 0.3);
+        top = h + 2;
         break;
       }
-      case "classic": {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 3, 4), mat(b.roof));
-        cone.rotation.y = Math.PI / 4;
-        cone.scale.set((w / 2 + 0.6) * Math.SQRT2, 1, (d / 2 + 0.6) * Math.SQRT2);
-        cone.position.y = top + 1.5;
-        cone.castShadow = true;
-        g.add(cone);
-        top += 3;
+      case "courtyard": {
+        // 다솔관: 가운데가 빈 사각 벽돌 건물과 모서리 탑
+        const t = d * 0.3;
+        block(w, h, t, 0, d / 2 - t / 2);
+        block(w, h, t, 0, -d / 2 + t / 2);
+        block(t, h, d - 2 * t, -w / 2 + t / 2, 0);
+        block(t, h, d - 2 * t, w / 2 - t / 2, 0);
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) box(1.5, h + 1.4, 1.5, wall, sx * (w / 2 - 0.4), (h + 1.4) / 2 + 0.4, sz * (d / 2 - 0.4));
+        }
+        box(w - 2 * t, 0.15, d - 2 * t, mat("#9ACD8A"), 0, 0.5, 0);
+        top = h + 2.2;
         break;
       }
       case "library": {
-        box(w + 0.6, 0.5, d + 0.6, mat(b.roof), 0, top + 0.25);
-        top += 0.5;
-        const colMat = mat("#F6EBD9");
-        for (let i = 0; i < 6; i++) {
-          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 4.6, 8), colMat);
-          col.position.set(-w * 0.32 + (w * 0.64 * i) / 5, 2.7, d / 2 + 2.1);
-          col.castShadow = true;
-          g.add(col);
-        }
-        box(w * 0.75, 0.5, 3, mat(b.accent), 0, 5.25, d / 2 + 1.4);
-        const ped = this.gableRoof(3, w * 0.72, 1.4, b.roof);
-        ped.rotation.y = Math.PI / 2;
-        ped.position.set(0, 5.5, d / 2 + 1.4);
-        g.add(ped);
+        // 중앙도서관: 연보라빛 3층 몸체 + 초록 지붕선 + 둥근 차양 정문
+        block(w, h, d, 0, 0, wall, false);
+        const bandGeo = new THREE.CylinderGeometry(Math.SQRT1_2 * 0.82, Math.SQRT1_2, 1, 4);
+        bandGeo.rotateY(Math.PI / 4);
+        const band = new THREE.Mesh(bandGeo, roofM);
+        band.scale.set(w + 1.4, 1.3, d + 1.4);
+        band.position.y = h + 0.4 + 0.65;
+        band.castShadow = true;
+        g.add(band);
+        box(w * 0.82, 0.3, d * 0.82, mat("#F7F5FA"), 0, h + 1.45);
+        box(2.2, 1.4, 2.2, mat("#F7F5FA"), -w * 0.18, h + 2.2);
+        box(2.2, 1.4, 2.2, mat("#F7F5FA"), w * 0.18, h + 2.2);
+        box(3.6, 4.2, 1, glass, 0, 2.5, d / 2 + 0.4);
+        const canopy = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.35, 18, 1, false, -Math.PI / 2, Math.PI), mat("#F7F5FA"));
+        canopy.position.set(0, 4.8, d / 2 + 0.9);
+        canopy.castShadow = true;
+        g.add(canopy);
+        for (let i = 0; i < 3; i++) box(6 - i * 0.8, 0.3, 1, mat("#E6DED2"), 0, 0.55 + i * 0.3, d / 2 + 2.6 - i * 0.6);
+        top = h + 3.4;
         break;
       }
       case "tower": {
-        box(w * 0.7, 0.6, d * 0.7, mat(b.roof), 0, top + 0.3);
-        box(w * 0.32, 2.6, d * 0.32, wall, 0, top + 0.6 + 1.3);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.26, 2.2, 4), mat(b.roof));
-        cap.rotation.y = Math.PI / 4;
-        cap.position.y = top + 3.2 + 1.1;
-        cap.castShadow = true;
-        g.add(cap);
-        top += 5.4;
-        box(w * 0.9, h * 0.45, d * 0.8, wall, -w * 0.75, (h * 0.45) / 2 + 0.4, 0);
-        this.addWindowsOffset(g, w * 0.9, h * 0.45 + 0.4, d * 0.8, -w * 0.75);
-        box(w * 0.95, 0.4, d * 0.85, mat(b.roof), -w * 0.75, h * 0.45 + 0.6);
+        // 김수환관: 높은 탑 + 세로 유리 띠 + 낮은 날개동 + 보라빛 둥근 별관
+        block(w * 0.5, h, d * 0.6, 0, d * 0.2);
+        box(w * 0.14, h * 0.85, 0.3, glass, 0, h * 0.45 + 0.6, d * 0.5 + 0.05);
+        box(w * 0.2, 1.6, d * 0.3, roofM, 0, h + 1.5, d * 0.2);
+        block(w * 0.4, h * 0.45, d * 0.75, -w * 0.45, 0);
+        block(w * 0.3, h * 0.35, d * 0.6, w * 0.42, d * 0.1);
+        const annex = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.33, d * 0.33, h * 0.25, 14), mat("#B9B3E0"));
+        annex.position.set(w * 0.48, h * 0.125 + 0.4, -d * 0.38);
+        annex.castShadow = true;
+        g.add(annex);
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.335, d * 0.335, 1.3, 14, 1, true), glass);
+        ring.position.set(w * 0.48, h * 0.13, -d * 0.38);
+        g.add(ring);
+        top = h + 2.4;
         break;
       }
-      case "modern": {
-        box(w + 0.4, 0.35, d + 0.4, mat("#FFFFFF"), 0, top + 0.17);
-        const glass = mat("#A8D3EE", { transparent: true, opacity: 0.75, roughness: 0.2, metalness: 0.1 });
-        box(w + 0.12, 1.2, d + 0.12, glass, 0, h * 0.55);
-        box(w * 0.5, 1.4, d * 0.6, mat(b.accent), w * 0.15, top + 0.35 + 0.7);
-        top += 2.2;
+      case "brick-glass": {
+        // 학생미래인재관: 붉은 벽돌 + 파란 유리면 + 파란 지붕
+        block(w, h, d * 0.5, 0, d * 0.25);
+        block(w * 0.42, h * 1.1, d * 0.5, -w * 0.29, -d * 0.25, wall, false);
+        box(w * 0.44, 0.5, d * 0.52, mat("#3F6FB5"), -w * 0.29, h * 1.1 + 0.65, -d * 0.25);
+        box(w * 0.3, h * 0.75, 0.3, glass, w * 0.12, h * 0.42 + 0.4, d / 2 + 0.05);
+        box(w * 0.98, 0.9, 0.25, glass, 0, h * 0.72, d / 2 + 0.08);
+        box(w * 0.36, h * 0.8, d * 0.45, wall, w * 0.31, h * 0.4 + 0.4, -d * 0.25);
+        top = h * 1.1 + 1.6;
         break;
       }
       default:
         break;
+    }
+    if (b.style !== "library") {
+      box(2.2, 2.6, 0.3, accent, 0, 1.7, d / 2 + 0.1);
+      box(3.6, 0.25, 1.6, roofM, 0, 3.2, d / 2 + 0.8);
     }
 
     g.traverse((o) => {
@@ -350,17 +377,46 @@ export class CampusScene {
     });
     this.pickables.push(g);
     this.scene.add(g);
-    const hw = b.style === "tower" ? w * 1.25 : w / 2 + 0.6;
-    const cx = b.style === "tower" ? -w * 0.3 : 0;
-    const yaw = buildingYaw(b);
     this.obstacles.push({
-      x: b.position[0] + Math.cos(yaw) * cx,
-      z: b.position[1] - Math.sin(yaw) * cx,
-      rot: yaw,
-      hw,
-      hd: d / 2 + (b.style === "library" ? 3 : 1.2),
+      x: b.position[0],
+      z: b.position[1],
+      rot: buildingYaw(b),
+      hw: b.style === "tower" ? w * 0.68 : w / 2 + 0.6,
+      hd: d / 2 + (b.style === "library" ? 3.2 : 1.2),
     });
     this.addLabel(b.shortName, new THREE.Vector3(b.position[0], top + 1.8, b.position[1]));
+  }
+
+  private gatePanelTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 760;
+    const ctx = c.getContext("2d")!;
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const draw = (img?: HTMLImageElement) => {
+      ctx.fillStyle = "#22389A";
+      ctx.fillRect(0, 0, 128, 760);
+      ctx.strokeStyle = "#5A6FC4";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(6, 6, 116, 748);
+      if (img) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(18, 34, 92, 70);
+        ctx.drawImage(img, 22, 38, 84, 62);
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 76px 'IBM Plex Sans KR', 'Apple SD Gothic Neo', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      [..."가톨릭대학교"].forEach((ch, i) => ctx.fillText(ch, 64, 180 + i * 94));
+      tex.needsUpdate = true;
+    };
+    draw();
+    const img = new Image();
+    img.onload = () => draw(img);
+    img.src = "/assets/cuk-emblem.png";
+    return tex;
   }
 
   private addWindowsOffset(g: THREE.Group, w: number, h: number, d: number, x: number) {
@@ -448,29 +504,41 @@ export class CampusScene {
       this.scene.add(bench);
     }
 
-    // 정문
+    // 정문: 실제 정문처럼 떨어져 선 두 개의 밝은 돌기둥과 남색 현판
     const gate = new THREE.Group();
-    const stone = mat("#F3E6D3");
-    for (const x of [-3.4, 3.4]) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 5, 1.3), stone);
-      pillar.position.set(x, 2.5, 0);
+    const stone = mat("#DAD7D0");
+    const panelMat = new THREE.MeshStandardMaterial({ map: this.gatePanelTexture(), roughness: 0.55 });
+    for (const x of [-4.8, 4.8]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(2, 9, 1.6), stone);
+      pillar.position.set(x, 4.5, 0);
       pillar.castShadow = true;
-      const top = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.4, 1.6), mat("#0B2A6F"));
-      top.position.set(x, 5.2, 0);
-      gate.add(pillar, top);
-      this.obstacles.push({ x, z: GATE_Z, rot: 0, hw: 0.9, hd: 0.9 });
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 1.8), mat("#C9C5BC"));
+      cap.position.set(x, 9.1, 0);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 7.7), panelMat);
+      front.position.set(x, 4.7, 0.81);
+      const back = front.clone();
+      back.position.z = -0.81;
+      back.rotation.y = Math.PI;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 2), mat("#BDB8AE"));
+      plinth.position.set(x, 0.25, 0);
+      gate.add(pillar, cap, front, back, plinth);
+      this.obstacles.push({ x, z: GATE_Z, rot: 0, hw: 1.1, hd: 0.9 });
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.8, 1), mat("#0B2A6F"));
-    beam.position.y = 5.6;
-    beam.castShadow = true;
-    gate.add(beam);
     gate.position.set(0, 0, GATE_Z);
     gate.traverse((o) => {
       o.userData.buildingId = "plaza";
     });
     this.scene.add(gate);
     this.pickables.push(gate);
-    this.addLabel("정문 & 성심광장", new THREE.Vector3(0, 7.4, GATE_Z));
+    this.addLabel("정문 & 성심광장", new THREE.Vector3(0, 10.6, GATE_Z));
+
+    // 정문 앞 차도
+    const road = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 16), mat("#9B9DA2"));
+    road.position.set(0, 0.05, GATE_Z + 5);
+    road.receiveShadow = true;
+    const line = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 16), mat("#F2C230"));
+    line.position.set(0, 0.06, GATE_Z + 5);
+    this.scene.add(road, line);
 
     // 등불 몇 개
     for (let i = 0; i < 4; i++) {
@@ -496,7 +564,7 @@ export class CampusScene {
 
   private blocked(x: number, z: number, pad: number) {
     if (Math.hypot(x, z) < PLAZA_R + 3) return true;
-    if (Math.abs(x) < 6 && Math.abs(z - GATE_Z) < 3) return true;
+    if (Math.abs(x) < 6.5 && z > GATE_Z - 3 && z < GATE_Z + 14) return true;
     return this.obstacles.some((o) => {
       const dx = x - o.x;
       const dz = z - o.z;
@@ -611,7 +679,8 @@ export class CampusScene {
     this.sun.intensity = day ? 2.6 : 2.5;
     this.sunOffset.set(day ? 30 : -40, day ? 55 : 26, day ? 25 : 20);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
-    this.windowMat.emissiveIntensity = day ? 0.05 : 1.1;
+    this.windowMat.emissiveIntensity = day ? 0 : 1.1;
+    this.glassMat.emissiveIntensity = day ? 0 : 0.6;
     this.lampMat.emissiveIntensity = day ? 0.15 : 2.4;
     this.plazaLight.intensity = day ? 0 : 55;
     this.container.dataset.mood = mood;

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
+  ACCESS_SOURCE,
   BUILDINGS,
   DEFAULT_NICKNAME,
   MEMO_COLORS,
@@ -307,6 +308,7 @@ function BuildingCard({
             <li key={a}>{a}</li>
           ))}
         </ul>
+        <p className="ct-source">{ACCESS_SOURCE}</p>
       </section>
       {b.id === "plaza" && (
         <button type="button" className="ct-card-cta" onClick={onWrite}>
