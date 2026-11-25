@@ -563,3 +563,22 @@
 }
 
 .ct-source { margin: 8px 0 0; font-size: 0.78rem; line-height: 1.5; color: #33493b; }
+
+.ct-legend {
+  position: absolute;
+  left: 12px;
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 88px);
+  margin: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(255 253 248 / 0.94);
+  color: var(--ct-ink);
+  font-size: 0.8rem;
+  box-shadow: 0 4px 14px rgb(31 36 51 / 0.12);
+}
+.ct-legend span { width: 22px; height: 8px; border-radius: 4px; background: #f6d64a; border: 1px solid #b89a14; }
+@media (max-width: 899px) { .ct-legend { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 70px); left: auto; right: 12px; font-size: 0.72rem; } }

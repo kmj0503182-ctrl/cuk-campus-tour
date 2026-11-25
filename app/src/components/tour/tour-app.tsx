@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import {
   ACCESS_SOURCE,
   BUILDINGS,
+  MEMO_BUILDING,
   DEFAULT_NICKNAME,
   MEMO_COLORS,
   MEMO_MAX,
@@ -243,6 +244,10 @@ export function TourApp() {
         </button>
       </div>
 
+      <p className="ct-legend">
+        <span aria-hidden="true" /> 노란 길은 급한 경사로예요 (전동휠체어 권장)
+      </p>
+
       <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
 
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
@@ -252,7 +257,7 @@ export function TourApp() {
         onSaved={() => {
           void qc.invalidateQueries({ queryKey: ["memos"] });
           setDialog(null);
-          setToast("응원 메모가 광장에 걸렸어요!");
+          setToast("응원 메모가 성당 앞 광장에 걸렸어요!");
         }}
       />
       <BrowseDialog
@@ -285,7 +290,7 @@ function BuildingCard({
   const hid = useId();
   return (
     <aside className="ct-card" role="dialog" aria-modal="false" aria-labelledby={hid}>
-      <div className="ct-card-head" style={{ borderTopColor: b.accent }}>
+      <div className="ct-card-head" style={{ borderTopColor: b.roof }}>
         <h2 id={hid} ref={headingRef} tabIndex={-1}>
           {b.name}
         </h2>
@@ -310,9 +315,9 @@ function BuildingCard({
         </ul>
         <p className="ct-source">{ACCESS_SOURCE}</p>
       </section>
-      {b.id === "plaza" && (
+      {b.id === MEMO_BUILDING && (
         <button type="button" className="ct-card-cta" onClick={onWrite}>
-          여기에 응원 메모 남기기
+          성당 앞 광장에 응원 메모 남기기
         </button>
       )}
       <button type="button" className="ct-card-done" onClick={onClose}>
@@ -346,7 +351,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>응원 메모</dt>
-          <dd>성심광장의 등불 게시판이나 아래 버튼으로 메모를 남기고 읽을 수 있어요.</dd>
+          <dd>예수성심성당이나 성당 앞 광장의 등불, 아래 버튼으로 메모를 남기고 읽을 수 있어요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
@@ -390,7 +395,7 @@ function WriteDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =>
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--write" aria-labelledby="ct-write-title">
       <form onSubmit={submit} noValidate>
-        <h2 id="ct-write-title">성심광장에 응원 메모 남기기</h2>
+        <h2 id="ct-write-title">예수성심광장에 응원 메모 남기기</h2>
         <label className="ct-field">
           <span>닉네임 (선택)</span>
           <input
