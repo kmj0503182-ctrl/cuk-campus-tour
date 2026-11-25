@@ -18,6 +18,7 @@
 @import "./components/setting-trigger/setting-trigger.css";
 @import "./components/prompt-box/prompt-box.css";
 @import "./components/icon-tile/icon-tile.css";
+@import "./components/tour/tour.css";
 
 @import "tw-animate-css";
 

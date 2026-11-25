@@ -1,0 +1,504 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+
+import {
+  BUILDINGS,
+  DEFAULT_NICKNAME,
+  MEMO_COLORS,
+  MEMO_MAX,
+  memoHex,
+  type MemoColorId,
+} from "../../lib/campus-data";
+import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
+import type { CampusScene, Mood } from "./campus-scene";
+
+type DialogKind = "help" | "write" | "browse" | null;
+
+function useDialog(open: boolean, onClose: () => void) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    const handler = () => onClose();
+    d.addEventListener("close", handler);
+    return () => d.removeEventListener("close", handler);
+  }, [onClose]);
+  return ref;
+}
+
+function timeAgo(iso: string) {
+  const t = new Date(iso.replace(" ", "T") + "Z").getTime();
+  if (Number.isNaN(t)) return "";
+  const m = Math.floor((Date.now() - t) / 60000);
+  if (m < 1) return "방금 전";
+  if (m < 60) return `${m}분 전`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}시간 전`;
+  const d = Math.floor(h / 24);
+  if (d < 30) return `${d}일 전`;
+  return new Date(t).toLocaleDateString("ko-KR");
+}
+
+export function TourApp() {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<CampusScene | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [mood, setMood] = useState<Mood>("day");
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [navOpen, setNavOpen] = useState(true);
+  const [dialog, setDialog] = useState<DialogKind>(null);
+  const [toast, setToast] = useState("");
+  const cardHeadingRef = useRef<HTMLHeadingElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const qc = useQueryClient();
+
+  const memosQuery = useQuery({
+    queryKey: ["memos"],
+    queryFn: () => listMemos(),
+    refetchInterval: 60_000,
+  });
+  const memos: Memo[] = memosQuery.data?.memos ?? [];
+
+  const openBuilding = useCallback((id: string, fromList = false) => {
+    if (fromList) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      sceneRef.current?.focusBuilding(id);
+    }
+    setActiveId(id);
+  }, []);
+
+  const closeCard = useCallback(() => {
+    setActiveId(null);
+    const back = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (back && document.contains(back)) back.focus();
+  }, []);
+
+  // 3D 장면은 브라우저에서만 불러옵니다.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 899px)").matches) setNavOpen(false);
+    let disposed = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    import("./campus-scene")
+      .then(({ CampusScene }) => {
+        if (disposed || !stageRef.current) return;
+        try {
+          const scene = new CampusScene(
+            stageRef.current,
+            {
+              onBuilding: (id) => openBuilding(id),
+              onMemoZone: () => setDialog("browse"),
+            },
+            { reducedMotion: reduced },
+          );
+          sceneRef.current = scene;
+          setStatus("ready");
+        } catch (err) {
+          console.error(err);
+          setStatus("failed");
+        }
+      })
+      .catch(() => setStatus("failed"));
+    return () => {
+      disposed = true;
+      sceneRef.current?.dispose();
+      sceneRef.current = null;
+    };
+  }, [openBuilding]);
+
+  useEffect(() => {
+    sceneRef.current?.setMood(mood);
+  }, [mood, status]);
+
+  useEffect(() => {
+    sceneRef.current?.setMemos(memos.map((m) => ({ id: m.id, color: m.color })));
+  }, [memos, status]);
+
+  useEffect(() => {
+    sceneRef.current?.setKeyboardEnabled(dialog === null);
+  }, [dialog, status]);
+
+  useEffect(() => {
+    if (activeId) cardHeadingRef.current?.focus();
+  }, [activeId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && activeId && dialog === null) closeCard();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [activeId, dialog, closeCard]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(""), 3200);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const active = BUILDINGS.find((b) => b.id === activeId) ?? null;
+  const closeDialog = useCallback(() => setDialog(null), []);
+
+  return (
+    <div className="ct-root" data-mood={mood}>
+      <div
+        ref={stageRef}
+        className="ct-stage"
+        data-tour-stage="1"
+        tabIndex={0}
+        role="region"
+        aria-label="3D 캠퍼스 지도. 화살표 키나 W, A, S, D 키로 아바타를 움직일 수 있어요. 건물 정보는 건물 바로가기 목록에서도 볼 수 있어요."
+      />
+
+      {status !== "ready" && (
+        <div className="ct-veil" role="status">
+          {status === "loading" ? (
+            <p>캠퍼스를 짓는 중이에요…</p>
+          ) : (
+            <p>
+              이 기기에서는 3D 지도를 열 수 없어요.
+              <br />
+              왼쪽 건물 바로가기 목록으로 건물 안내를 볼 수 있어요.
+            </p>
+          )}
+        </div>
+      )}
+
+      <header className="ct-top">
+        <a className="ct-brand" href="/" aria-label="성심교정 3D 투어 처음으로">
+          <img src="/assets/cuk-emblem.png" alt="" width={44} height={33} />
+          <span className="ct-brand-text">
+            <strong>성심교정 3D 투어</strong>
+            <small>가톨릭대학교 온라인 캠퍼스 산책</small>
+          </span>
+        </a>
+        <div className="ct-top-actions">
+          <div className="ct-mood" role="group" aria-label="캠퍼스 분위기">
+            <button type="button" aria-pressed={mood === "day"} onClick={() => setMood("day")}>
+              <span aria-hidden="true">☀️</span> 낮
+            </button>
+            <button type="button" aria-pressed={mood === "sunset"} onClick={() => setMood("sunset")}>
+              <span aria-hidden="true">🌇</span> 노을
+            </button>
+          </div>
+          <button type="button" className="ct-help-btn" onClick={() => setDialog("help")} aria-label="조작법 안내">
+            ?
+          </button>
+        </div>
+      </header>
+
+      <nav className={`ct-nav ${navOpen ? "is-open" : ""}`} aria-label="건물 바로가기">
+        <button
+          type="button"
+          className="ct-nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="ct-nav-list"
+          onClick={() => setNavOpen((v) => !v)}
+        >
+          <span aria-hidden="true">{navOpen ? "◀" : "▶"}</span> 건물 바로가기
+        </button>
+        <ol id="ct-nav-list" className="ct-nav-list" hidden={!navOpen}>
+          {BUILDINGS.map((b, i) => (
+            <li key={b.id}>
+              <button
+                type="button"
+                className={activeId === b.id ? "is-active" : ""}
+                aria-current={activeId === b.id ? "true" : undefined}
+                onClick={() => openBuilding(b.id, true)}
+              >
+                <span className="ct-nav-num" aria-hidden="true">
+                  {i + 1}
+                </span>
+                {b.name}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      {active && (
+        <BuildingCard
+          key={active.id}
+          buildingId={active.id}
+          headingRef={cardHeadingRef}
+          onClose={closeCard}
+          onWrite={() => setDialog("write")}
+        />
+      )}
+
+      <div className="ct-dock">
+        <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
+          <span aria-hidden="true">✍️</span> 응원 메모 남기기
+        </button>
+        <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
+          <span aria-hidden="true">🏮</span> 메모 구경하기
+          <span className="ct-count">{memos.length}</span>
+        </button>
+      </div>
+
+      <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
+
+      <HelpDialog open={dialog === "help"} onClose={closeDialog} />
+      <WriteDialog
+        open={dialog === "write"}
+        onClose={closeDialog}
+        onSaved={() => {
+          void qc.invalidateQueries({ queryKey: ["memos"] });
+          setDialog(null);
+          setToast("응원 메모가 광장에 걸렸어요!");
+        }}
+      />
+      <BrowseDialog
+        open={dialog === "browse"}
+        onClose={closeDialog}
+        memos={memos}
+        loading={memosQuery.isLoading}
+        onWrite={() => setDialog("write")}
+      />
+
+      <div className="ct-toast" role="status" aria-live="polite">
+        {toast}
+      </div>
+    </div>
+  );
+}
+
+function BuildingCard({
+  buildingId,
+  headingRef,
+  onClose,
+  onWrite,
+}: {
+  buildingId: string;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onClose: () => void;
+  onWrite: () => void;
+}) {
+  const b = BUILDINGS.find((x) => x.id === buildingId)!;
+  const hid = useId();
+  return (
+    <aside className="ct-card" role="dialog" aria-modal="false" aria-labelledby={hid}>
+      <div className="ct-card-head" style={{ borderTopColor: b.accent }}>
+        <h2 id={hid} ref={headingRef} tabIndex={-1}>
+          {b.name}
+        </h2>
+        <button type="button" className="ct-card-close" onClick={onClose} aria-label={`${b.name} 안내 닫기`}>
+          ✕
+        </button>
+      </div>
+      <p className="ct-card-intro">{b.intro}</p>
+      <ul className="ct-card-details">
+        {b.details.map((d) => (
+          <li key={d}>{d}</li>
+        ))}
+      </ul>
+      <section className="ct-access" aria-label="편의시설과 접근성 안내">
+        <h3>
+          <span aria-hidden="true">♿</span> 편의시설 · 접근성
+        </h3>
+        <ul>
+          {b.access.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      </section>
+      {b.id === "plaza" && (
+        <button type="button" className="ct-card-cta" onClick={onWrite}>
+          여기에 응원 메모 남기기
+        </button>
+      )}
+      <button type="button" className="ct-card-done" onClick={onClose}>
+        닫기
+      </button>
+    </aside>
+  );
+}
+
+function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useDialog(open, onClose);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--help" aria-labelledby="ct-help-title">
+      <h2 id="ct-help-title">이렇게 둘러보세요</h2>
+      <dl className="ct-help-list">
+        <div>
+          <dt>걷기</dt>
+          <dd>가고 싶은 바닥을 클릭하거나 터치해요. PC에서는 W A S D 또는 방향키로도 걸을 수 있어요.</dd>
+        </div>
+        <div>
+          <dt>둘러보기</dt>
+          <dd>화면을 드래그(스와이프)하면 시점이 돌아가요.</dd>
+        </div>
+        <div>
+          <dt>확대 · 축소</dt>
+          <dd>마우스 휠을 굴리거나 두 손가락으로 벌리고 오므려요.</dd>
+        </div>
+        <div>
+          <dt>건물 안내</dt>
+          <dd>건물을 누르거나 왼쪽 건물 바로가기 목록에서 이름을 고르세요.</dd>
+        </div>
+        <div>
+          <dt>응원 메모</dt>
+          <dd>성심광장의 등불 게시판이나 아래 버튼으로 메모를 남기고 읽을 수 있어요.</dd>
+        </div>
+      </dl>
+      <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
+        알겠어요
+      </button>
+    </dialog>
+  );
+}
+
+function WriteDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const ref = useDialog(open, onClose);
+  const [nickname, setNickname] = useState("");
+  const [color, setColor] = useState<MemoColorId>("peach");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const mutation = useMutation({
+    mutationFn: (fd: { nickname: string; color: MemoColorId; message: string; website: string }) =>
+      addMemo({ data: fd }),
+  });
+  const count = [...message].length;
+
+  useEffect(() => {
+    if (open) setError("");
+  }, [open]);
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const website = String(new FormData(e.currentTarget).get("website") ?? "");
+    if (!message.trim()) return setError("응원 메시지를 적어 주세요.");
+    if (count > MEMO_MAX) return setError(`응원 메시지는 ${MEMO_MAX}자까지 쓸 수 있어요.`);
+    try {
+      const res = await mutation.mutateAsync({ nickname, color, message, website });
+      if (!res.ok) return setError(res.error);
+      setMessage("");
+      onSaved();
+    } catch {
+      setError("저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    }
+  };
+
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--write" aria-labelledby="ct-write-title">
+      <form onSubmit={submit} noValidate>
+        <h2 id="ct-write-title">성심광장에 응원 메모 남기기</h2>
+        <label className="ct-field">
+          <span>닉네임 (선택)</span>
+          <input
+            value={nickname}
+            onChange={(e) => setNickname(e.target.value.slice(0, 12))}
+            maxLength={12}
+            placeholder={DEFAULT_NICKNAME}
+            autoComplete="off"
+          />
+        </label>
+        <fieldset className="ct-colors">
+          <legend>메모 색상</legend>
+          <div>
+            {MEMO_COLORS.map((c) => (
+              <label key={c.id} className="ct-color" style={{ background: c.hex }}>
+                <input
+                  type="radio"
+                  name="color"
+                  value={c.id}
+                  checked={color === c.id}
+                  onChange={() => setColor(c.id)}
+                />
+                <span>{c.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="ct-field">
+          <span>
+            응원 메시지 <em>(필수)</em>
+          </span>
+          <textarea
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            rows={3}
+            required
+            aria-required="true"
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby="ct-write-count ct-write-note ct-write-error"
+            placeholder="예: 다들 이번 학기도 힘내요!"
+            style={{ background: memoHex(color) }}
+          />
+        </label>
+        <p id="ct-write-count" className={`ct-counter ${count > MEMO_MAX ? "is-over" : ""}`}>
+          {count} / {MEMO_MAX}자
+        </p>
+        <input className="ct-hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <p id="ct-write-note" className="ct-privacy">
+          실명, 연락처 등 개인정보는 작성하지 말아 주세요.
+        </p>
+        <p id="ct-write-error" className="ct-error" role="alert">
+          {error}
+        </p>
+        <div className="ct-form-actions">
+          <button type="button" className="ct-cancel" onClick={onClose}>
+            취소
+          </button>
+          <button type="submit" className="ct-submit" disabled={mutation.isPending}>
+            {mutation.isPending ? "거는 중…" : "메모 걸기"}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+function BrowseDialog({
+  open,
+  onClose,
+  memos,
+  loading,
+  onWrite,
+}: {
+  open: boolean;
+  onClose: () => void;
+  memos: Memo[];
+  loading: boolean;
+  onWrite: () => void;
+}) {
+  const ref = useDialog(open, onClose);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--browse" aria-labelledby="ct-browse-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-browse-title">광장의 응원 메모 ({memos.length})</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="메모 목록 닫기">
+          ✕
+        </button>
+      </div>
+      {loading ? (
+        <p className="ct-empty">메모를 불러오는 중이에요…</p>
+      ) : memos.length === 0 ? (
+        <div className="ct-empty">
+          <p>아직 걸린 메모가 없어요. 첫 번째 응원을 남겨 주세요!</p>
+          <button type="button" className="ct-first" onClick={onWrite}>
+            첫 메모 남기기
+          </button>
+        </div>
+      ) : (
+        <ul className="ct-memo-list">
+          {memos.map((m) => (
+            <li key={m.id} className="ct-memo" style={{ background: memoHex(m.color) }}>
+              <p className="ct-memo-msg">{m.message}</p>
+              <p className="ct-memo-meta">
+                <span>{m.nickname}</span>
+                <time dateTime={m.created_at}>{timeAgo(m.created_at)}</time>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </dialog>
+  );
+}
