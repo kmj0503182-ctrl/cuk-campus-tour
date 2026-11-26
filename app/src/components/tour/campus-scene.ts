@@ -4,13 +4,14 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 
 import geoJson from "../../lib/campus-geo.json";
-import { BUILDINGS, MEMO_BUILDING, memoHex, type Building } from "../../lib/campus-data";
+import { BUILDINGS, ELEVATOR, MEMO_BUILDING, memoHex, type Building } from "../../lib/campus-data";
 
 export type Mood = "day" | "sunset";
 export type SceneMemo = { id: number; color: string };
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onMemoZone: () => void;
+  onElevator: (id: string) => void;
 };
 
 type Pt = [number, number];
@@ -99,6 +100,20 @@ const gateOut = (() => {
   return [nx, nz] as Pt;
 })();
 
+// 건물 중심에서 target 방향으로 나가 건물 밖 첫 지점
+function exitToward(poly: Pt[], target: Pt): THREE.Vector3 {
+  const [cx, cz] = centroid(poly);
+  const dx = target[0] - cx;
+  const dz = target[1] - cz;
+  const l = Math.hypot(dx, dz) || 1;
+  for (let r = 0.5; r < 80; r += 0.4) {
+    const x = cx + (dx / l) * r;
+    const z = cz + (dz / l) * r;
+    if (!inside(poly, x, z) && edgeDist(poly, x, z) > 1.6) return new THREE.Vector3(x, terrainY(x, z), z);
+  }
+  return new THREE.Vector3(cx, terrainY(cx, cz), cz);
+}
+
 export function frontPoint(b: Building): THREE.Vector3 {
   if (b.id === "gate") {
     const x = gateMid[0] + gateOut[0] * 7;
@@ -160,6 +175,8 @@ export class CampusScene {
   private ray = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
   private texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>();
+  private liftDown = new THREE.Vector3();
+  private liftUp = new THREE.Vector3();
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
     this.container = container;
@@ -216,6 +233,7 @@ export class CampusScene {
     for (const b of BUILDINGS) this.buildBuilding(b);
     for (const poly of GEO.context) this.extrude(poly, 3, "#E6E2DA", "#D2CCC1", false);
     this.buildGate();
+    this.buildElevator();
     this.buildPlaza();
     this.buildTrees();
     this.buildAvatar();
@@ -477,6 +495,56 @@ export class CampusScene {
     }
   }
 
+  private buildElevator() {
+    const poly = GEO.buildings[ELEVATOR.building];
+    const to = GEO.buildings[ELEVATOR.toward];
+    if (!poly || !to) return;
+    this.liftDown = exitToward(poly, gateMid);
+    this.liftUp = exitToward(poly, centroid(to));
+    // 정문 쪽 벽에 붙은 유리 승강로
+    const [cx, cz] = centroid(poly);
+    const dx = cx - this.liftDown.x;
+    const dz = cz - this.liftDown.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const sx = this.liftDown.x + (dx / l) * 1.1;
+    const sz = this.liftDown.z + (dz / l) * 1.1;
+    const h = 4 * FLOOR + 1.4;
+    const shaft = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, h, 1.3),
+      new THREE.MeshStandardMaterial({ color: "#8FC4EE", transparent: true, opacity: 0.72, roughness: 0.2, emissive: "#3B78C2", emissiveIntensity: 0.25 }),
+    );
+    shaft.position.set(sx, this.liftDown.y + h / 2 - 0.3, sz);
+    shaft.castShadow = true;
+    shaft.userData.buildingId = ELEVATOR.building;
+    this.scene.add(shaft);
+    this.addLabel("엘리베이터 1층 → 4층", new THREE.Vector3(sx, this.liftDown.y + h + 1, sz), "lift");
+    this.addLabel("김수환관 4층 출입구", new THREE.Vector3(this.liftUp.x, this.liftUp.y + 2.6, this.liftUp.z), "lift");
+  }
+
+  needsElevator(id: string) {
+    if (!ELEVATOR.targets.includes(id)) return false;
+    const p = this.avatar.position;
+    const dDown = Math.hypot(p.x - this.liftDown.x, p.z - this.liftDown.z);
+    const dUp = Math.hypot(p.x - this.liftUp.x, p.z - this.liftUp.z);
+    return dDown < dUp && dDown < 40;
+  }
+
+  rideElevator(id: string) {
+    this.avatar.position.copy(this.liftUp);
+    this.target = null;
+    // 김수환관이 시야를 가리지 않도록 건물 바깥쪽에서 바라봄
+    const poly = GEO.buildings[ELEVATOR.building];
+    const [cx, cz] = poly ? centroid(poly) : gateMid;
+    const ox = this.liftUp.x - cx;
+    const oz = this.liftUp.z - cz;
+    const ol = Math.hypot(ox, oz) || 1;
+    this.controls.target.copy(this.liftUp).add(new THREE.Vector3(0, 1, 0));
+    this.camera.position.set(this.liftUp.x + (ox / ol) * 11, this.liftUp.y + 30, this.liftUp.z + (oz / ol) * 11);
+    this.controls.update();
+    const b = BUILDINGS.find((x) => x.id === id);
+    if (b) this.walkTo(frontPoint(b));
+  }
+
   private addLamp(x: number, z: number) {
     const y = terrainY(x, z);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 6), mat("#2E3A55"));
@@ -694,6 +762,10 @@ export class CampusScene {
         return;
       }
       const id = h.object.userData.buildingId as string | undefined;
+      if (id && this.needsElevator(id)) {
+        this.cb.onElevator(id);
+        return;
+      }
       if (id) {
         const b = BUILDINGS.find((x) => x.id === id);
         if (b) this.walkTo(id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b));

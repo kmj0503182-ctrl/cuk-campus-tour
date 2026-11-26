@@ -4,6 +4,8 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import {
   ACCESS_SOURCE,
   BUILDINGS,
+  ELEVATOR,
+  SURVEY_2026,
   MEMO_BUILDING,
   DEFAULT_NICKNAME,
   MEMO_COLORS,
@@ -56,6 +58,7 @@ export function TourApp() {
   const [navOpen, setNavOpen] = useState(true);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
+  const [liftFor, setLiftFor] = useState<string | null>(null);
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const qc = useQueryClient();
@@ -96,6 +99,7 @@ export function TourApp() {
             {
               onBuilding: (id) => openBuilding(id),
               onMemoZone: () => setDialog("browse"),
+              onElevator: (id) => setLiftFor(id),
             },
             { reducedMotion: reduced },
           );
@@ -123,8 +127,8 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null);
-  }, [dialog, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null);
+  }, [dialog, liftFor, status]);
 
   useEffect(() => {
     if (activeId) cardHeadingRef.current?.focus();
@@ -250,6 +254,20 @@ export function TourApp() {
 
       <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
 
+      <ElevatorDialog
+        targetId={liftFor}
+        onYes={() => {
+          if (!liftFor) return;
+          sceneRef.current?.rideElevator(liftFor);
+          openBuilding(liftFor);
+          setLiftFor(null);
+        }}
+        onNo={() => {
+          if (liftFor) openBuilding(liftFor);
+          setLiftFor(null);
+        }}
+        onClose={() => setLiftFor(null)}
+      />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <WriteDialog
         open={dialog === "write"}
@@ -315,6 +333,16 @@ function BuildingCard({
         </ul>
         <p className="ct-source">{ACCESS_SOURCE}</p>
       </section>
+      {SURVEY_2026[b.id] && (
+        <section className="ct-survey" aria-label="2026 시설조사 메모">
+          <h3>2026 시설조사 메모</h3>
+          <ul>
+            {SURVEY_2026[b.id].map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+      )}
       {b.id === MEMO_BUILDING && (
         <button type="button" className="ct-card-cta" onClick={onWrite}>
           성당 앞 광장에 응원 메모 남기기
@@ -324,6 +352,38 @@ function BuildingCard({
         닫기
       </button>
     </aside>
+  );
+}
+
+function ElevatorDialog({
+  targetId,
+  onYes,
+  onNo,
+  onClose,
+}: {
+  targetId: string | null;
+  onYes: () => void;
+  onNo: () => void;
+  onClose: () => void;
+}) {
+  const ref = useDialog(targetId !== null, onClose);
+  const name = BUILDINGS.find((b) => b.id === targetId)?.shortName ?? "";
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-lift-title" aria-describedby="ct-lift-desc">
+      <p className="ct-lift-icon" aria-hidden="true">🛗</p>
+      <h2 id="ct-lift-title">{ELEVATOR.question}</h2>
+      <p id="ct-lift-desc" className="ct-lift-desc">
+        정문 쪽에서 {name}까지는 김수환관 엘리베이터로 4층에 올라가 윗길로 가는 게 편해요.
+      </p>
+      <div className="ct-form-actions">
+        <button type="button" className="ct-cancel" onClick={onNo}>
+          아니요, 안내만 볼게요
+        </button>
+        <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
+          네, 4층으로 이동
+        </button>
+      </div>
+    </dialog>
   );
 }
 
@@ -352,6 +412,10 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div>
           <dt>응원 메모</dt>
           <dd>예수성심성당이나 성당 앞 광장의 등불, 아래 버튼으로 메모를 남기고 읽을 수 있어요.</dd>
+        </div>
+        <div>
+          <dt>엘리베이터</dt>
+          <dd>정문 쪽에서 니콜스관·마리아관·밤비노관 등을 누르면 김수환관 엘리베이터로 4층까지 이동할지 물어봐요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose} autoFocus>

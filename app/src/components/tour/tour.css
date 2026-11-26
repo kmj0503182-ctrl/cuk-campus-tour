@@ -582,3 +582,14 @@
 }
 .ct-legend span { width: 22px; height: 8px; border-radius: 4px; background: #f6d64a; border: 1px solid #b89a14; }
 @media (max-width: 899px) { .ct-legend { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 70px); left: auto; right: 12px; font-size: 0.72rem; } }
+
+.ct-survey { margin-top: 12px; border-radius: 16px; background: #fff5e6; border: 1.5px dashed #d79b4a; padding: 12px 14px; }
+.ct-survey h3 { margin: 0 0 6px; font-size: 1rem; color: #7a4310; }
+.ct-survey ul { margin: 0; padding-left: 1.1rem; line-height: 1.6; font-size: 0.9rem; color: #3d2a14; }
+.ct-label--lift { background: #e4f1fc; color: #0b2a6f; box-shadow: 0 3px 0 #8fb6dd; font-size: 12px; padding: 5px 10px 4px; }
+.ct-dialog--lift { text-align: center; }
+.ct-lift-icon { margin: 0; font-size: 2.2rem; }
+.ct-dialog--lift h2 { font-size: 1.3rem; line-height: 1.4; }
+.ct-lift-desc { margin: 0 0 18px; color: var(--ct-ink-soft); line-height: 1.55; }
+.ct-dialog--lift .ct-form-actions { justify-content: center; flex-wrap: wrap; }
+.ct-lift-yes { border: 0; border-radius: 14px; padding: 11px 22px; min-height: 46px; background: #3b78c2; color: #fff; font-weight: 600; cursor: pointer; box-shadow: 0 4px 0 #24508a; }
