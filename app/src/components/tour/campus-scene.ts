@@ -205,6 +205,7 @@ export class CampusScene {
   private pending: THREE.Vector3 | null = null;
   private queue: THREE.Vector3[] = [];
   private walkGrid: Int8Array | null = null;
+  private lastPath = { found: false, length: 0 };
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
     this.container = container;
@@ -700,7 +701,9 @@ export class CampusScene {
   }
 
   private findPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
+    this.lastPath = { found: true, length: Math.hypot(to.x - from.x, to.z - from.z) };
     if (this.segmentOk(from, to)) return [to];
+    this.lastPath = { found: false, length: Infinity };
     const { min } = GEO.ground;
     const [cols] = this.gridSize();
     const [sc, sr] = this.cellOf(from.x, from.z);
@@ -748,6 +751,7 @@ export class CampusScene {
       const [, c, r] = pop();
       if (Math.abs(c - gc) <= 1 && Math.abs(r - gr) <= 1) {
         came.set(key(gc, gr), key(c, r));
+        g.set(key(gc, gr), (g.get(key(c, r)) ?? 0) + Math.hypot(c - gc, r - gr));
         found = true;
         break;
       }
@@ -772,6 +776,7 @@ export class CampusScene {
       }
     }
     if (!found) return [to];
+    this.lastPath = { found: true, length: g.get(key(gc, gr)) ?? 0 };
     const cells: THREE.Vector3[] = [];
     let k: number | undefined = came.get(key(gc, gr));
     while (k !== undefined && k !== key(sc, sr)) {
@@ -827,8 +832,11 @@ export class CampusScene {
         pick = lf;
       }
     }
-    if (!pick) {
-      this.walkPath(this.findPath(ap, dest));
+    // 엘리베이터 없이 걸어서 갈 수 있는 길(예: 비르투스관·다솔관 사이 오르막)이 더 가까우면 걸어가요
+    const direct = this.findPath(ap, dest);
+    if (!pick || (this.lastPath.found && this.lastPath.length <= best * 1.4 + 8)) {
+      this.pending = null;
+      this.walkPath(direct);
       return;
     }
     this.pending = dest.clone();
