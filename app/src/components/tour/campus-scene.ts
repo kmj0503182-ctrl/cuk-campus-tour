@@ -11,13 +11,13 @@ export type SceneMemo = { id: number; color: string };
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onMemoZone: () => void;
-  onElevator: (id: string) => void;
+  onElevator: (dir: "up" | "down") => void;
 };
 
 type Pt = [number, number];
 type Geo = {
   ground: { min: Pt; max: Pt; texture: string };
-  elev: { grid: number[][]; min: Pt; max: Pt };
+  elev: { grid: number[][]; min: Pt; max: Pt; levels: { low: number; high: number } };
   buildings: Record<string, Pt[]>;
   context: Pt[][];
   plaza: Pt;
@@ -185,6 +185,10 @@ export class CampusScene {
   private texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>();
   private liftDown = new THREE.Vector3();
   private liftUp = new THREE.Vector3();
+  private armed = { up: true, down: true };
+  private pending: THREE.Vector3 | null = null;
+  private queue: THREE.Vector3[] = [];
+  private passBy: THREE.Vector3 | null = null;
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
     this.container = container;
@@ -505,10 +509,27 @@ export class CampusScene {
 
   private buildElevator() {
     const poly = GEO.buildings[ELEVATOR.building];
-    const to = GEO.buildings[ELEVATOR.toward];
-    if (!poly || !to) return;
+    const a = GEO.buildings[ELEVATOR.between[0]];
+    const b2 = GEO.buildings[ELEVATOR.between[1]];
+    if (!poly || !a || !b2) return;
+    const ca = centroid(a);
+    const cb = centroid(b2);
     this.liftDown = exitToward(poly, gateMid);
-    this.liftUp = exitToward(poly, centroid(to));
+    this.liftUp = exitToward(poly, [(ca[0] + cb[0]) / 2, (ca[1] + cb[1]) / 2]);
+    // 정문 → 김수환관: 창업보육센터를 왼쪽에 끼고 지나가는 지점
+    const chg = GEO.buildings.changup;
+    if (chg) {
+      const [hx, hz] = centroid(chg);
+      const vx = this.liftDown.x - gateMid[0];
+      const vz = this.liftDown.z - gateMid[1];
+      const vl = Math.hypot(vx, vz) || 1;
+      const rx = -vz / vl;
+      const rz = vx / vl;
+      const ext = Math.max(...chg.map(([x, z]) => (x - hx) * rx + (z - hz) * rz));
+      const px = hx + rx * (ext + 1.8);
+      const pz = hz + rz * (ext + 1.8);
+      this.passBy = new THREE.Vector3(px, terrainY(px, pz), pz);
+    }
     // 정문 쪽 벽에 붙은 유리 승강로
     const [cx, cz] = centroid(poly);
     const dx = cx - this.liftDown.x;
@@ -525,32 +546,72 @@ export class CampusScene {
     shaft.castShadow = true;
     shaft.userData.buildingId = ELEVATOR.building;
     this.scene.add(shaft);
-    this.addLabel("엘리베이터 1층 → 4층", new THREE.Vector3(sx, this.liftDown.y + h + 1, sz), "lift");
+    this.addLabel("엘리베이터 (1층 ↔ 4층)", new THREE.Vector3(sx, this.liftDown.y + h + 1, sz), "lift");
     this.addLabel("김수환관 4층 출입구", new THREE.Vector3(this.liftUp.x, this.liftUp.y + 2.6, this.liftUp.z), "lift");
   }
 
-  needsElevator(id: string) {
-    return ELEVATOR.targets.includes(id);
+  private isHigh(p: { x: number; z: number }) {
+    const { low, high } = GEO.elev.levels;
+    return terrainY(p.x, p.z) > (low + high) / 2;
+  }
+
+  // 다른 층(저층↔고층)으로 가야 하면 엘리베이터 앞까지 걸어가고, 도착하면 알림
+  private routeTo(dest: THREE.Vector3) {
+    const here = this.isHigh(this.avatar.position);
+    if (here === this.isHigh(dest)) {
+      this.pending = null;
+      this.walkTo(dest);
+      return;
+    }
+    this.pending = dest.clone();
+    const lift = (here ? this.liftUp : this.liftDown).clone();
+    // 정문 바깥이면 정문 사이를 지나서 엘리베이터로
+    const ap = this.avatar.position;
+    const outside = (ap.x - gateMid[0]) * gateOut[0] + (ap.z - gateMid[1]) * gateOut[1] > 0;
+    if (!here) {
+      const steps: THREE.Vector3[] = [];
+      if (outside) {
+        const gx = gateMid[0] - gateOut[0] * 3;
+        const gz = gateMid[1] - gateOut[1] * 3;
+        steps.push(new THREE.Vector3(gx, terrainY(gx, gz), gz));
+      }
+      if (this.passBy && Math.hypot(ap.x - lift.x, ap.z - lift.z) > Math.hypot(this.passBy.x - lift.x, this.passBy.z - lift.z)) {
+        steps.push(this.passBy.clone());
+      }
+      steps.push(lift);
+      this.walkTo(steps[0]);
+      this.queue = steps.slice(1);
+      return;
+    }
+    this.walkTo(lift);
+  }
+
+  cancelPending() {
+    this.pending = null;
   }
 
   getPosition() {
     return { x: this.avatar.position.x, z: this.avatar.position.z };
   }
 
-  rideElevator(id: string) {
-    this.avatar.position.copy(this.liftUp);
+  rideElevator(dir: "up" | "down") {
+    const to = dir === "up" ? this.liftUp : this.liftDown;
+    this.avatar.position.copy(to);
     this.target = null;
-    // 김수환관이 시야를 가리지 않도록 건물 바깥쪽에서 바라봄
+    this.armed = { up: dir !== "down", down: dir !== "up" };
     const poly = GEO.buildings[ELEVATOR.building];
     const [cx, cz] = poly ? centroid(poly) : gateMid;
-    const ox = this.liftUp.x - cx;
-    const oz = this.liftUp.z - cz;
+    const ox = to.x - cx;
+    const oz = to.z - cz;
     const ol = Math.hypot(ox, oz) || 1;
-    this.controls.target.copy(this.liftUp).add(new THREE.Vector3(0, 1, 0));
-    this.camera.position.set(this.liftUp.x + (ox / ol) * 11, this.liftUp.y + 30, this.liftUp.z + (oz / ol) * 11);
+    this.controls.target.copy(to).add(new THREE.Vector3(0, 1, 0));
+    this.camera.position.set(to.x + (ox / ol) * 11, to.y + 30, to.z + (oz / ol) * 11);
     this.controls.update();
-    const b = BUILDINGS.find((x) => x.id === id);
-    if (b) this.walkTo(frontPoint(b));
+    if (this.pending) {
+      const p = this.pending;
+      this.pending = null;
+      this.walkTo(p);
+    }
   }
 
   private addLamp(x: number, z: number) {
@@ -765,29 +826,26 @@ export class CampusScene {
     const hits = this.ray.intersectObjects([...this.pickables, this.ground], true);
     for (const h of hits) {
       if (h.object.userData.memoZone) {
-        this.walkTo(this.plazaPoint());
+        this.routeTo(this.plazaPoint());
         this.cb.onMemoZone();
         return;
       }
       const id = h.object.userData.buildingId as string | undefined;
-      if (id && this.needsElevator(id)) {
-        this.cb.onElevator(id);
-        return;
-      }
       if (id) {
         const b = BUILDINGS.find((x) => x.id === id);
-        if (b) this.walkTo(id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b));
+        if (b) this.routeTo(id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b));
         this.cb.onBuilding(id);
         return;
       }
       if (h.object === this.ground) {
-        this.walkTo(h.point.clone());
+        this.routeTo(h.point.clone());
         return;
       }
     }
   };
 
-  private walkTo(p: THREE.Vector3) {
+  private walkTo(p: THREE.Vector3, keepQueue = false) {
+    if (!keepQueue) this.queue = [];
     this.target = p;
     this.marker.position.set(p.x, terrainY(p.x, p.z) + 0.08, p.z);
     this.markerLife = 1;
@@ -853,7 +911,7 @@ export class CampusScene {
       if (this.keys.has("a") || this.keys.has("arrowleft")) move.sub(right);
     } else if (this.target) {
       const d = this.target.clone().sub(this.avatar.position).setY(0);
-      if (d.length() < 0.25) this.target = null;
+      if (d.length() < 0.25) this.target = this.queue.shift() ?? null;
       else move.copy(d);
     }
 
@@ -867,7 +925,8 @@ export class CampusScene {
         [move.x, 0],
         [0, move.z],
       ]) {
-        if ((mx || mz) && !this.blocked(p.x + mx, p.z + mz)) {
+        const rise = Math.abs(terrainY(p.x + mx, p.z + mz) - p.y) / (Math.hypot(mx, mz) || 1);
+        if ((mx || mz) && rise < 1 && !this.blocked(p.x + mx, p.z + mz)) {
           p.x += mx;
           p.z += mz;
           moved = true;
@@ -881,6 +940,22 @@ export class CampusScene {
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.avatar.rotation.y += diff * Math.min(1, dt * 12);
     }
+    // 엘리베이터 앞에 도착하면 알림 (떠났다가 다시 오면 또 알림)
+    const ap = this.avatar.position;
+    const dDown = Math.hypot(ap.x - this.liftDown.x, ap.z - this.liftDown.z);
+    const dUp = Math.hypot(ap.x - this.liftUp.x, ap.z - this.liftUp.z);
+    if (dDown > 4) this.armed.up = true;
+    if (dUp > 4) this.armed.down = true;
+    if (this.armed.up && dDown < 2 && !this.isHigh(ap)) {
+      this.armed.up = false;
+      this.target = null;
+      this.cb.onElevator("up");
+    } else if (this.armed.down && dUp < 2 && this.isHigh(ap)) {
+      this.armed.down = false;
+      this.target = null;
+      this.cb.onElevator("down");
+    }
+
     const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
     this.legs[0].rotation.x = swing;
     this.legs[1].rotation.x = -swing;

@@ -58,7 +58,7 @@ export function TourApp() {
   const [navOpen, setNavOpen] = useState(true);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
-  const [liftFor, setLiftFor] = useState<string | null>(null);
+  const [liftFor, setLiftFor] = useState<"up" | "down" | null>(null);
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const qc = useQueryClient();
@@ -71,11 +71,6 @@ export function TourApp() {
   const memos: Memo[] = memosQuery.data?.memos ?? [];
 
   const openBuilding = useCallback((id: string, fromList = false) => {
-    if (fromList && sceneRef.current?.needsElevator(id)) {
-      returnFocusRef.current = document.activeElement as HTMLElement | null;
-      setLiftFor(id);
-      return;
-    }
     if (fromList) {
       returnFocusRef.current = document.activeElement as HTMLElement | null;
       sceneRef.current?.focusBuilding(id);
@@ -104,7 +99,7 @@ export function TourApp() {
             {
               onBuilding: (id) => openBuilding(id),
               onMemoZone: () => setDialog("browse"),
-              onElevator: (id) => setLiftFor(id),
+              onElevator: (dir) => setLiftFor(dir),
             },
             { reducedMotion: reduced },
           );
@@ -263,18 +258,15 @@ export function TourApp() {
       <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
 
       <ElevatorDialog
-        targetId={liftFor}
+        dir={liftFor}
         onYes={() => {
-          if (!liftFor) return;
-          sceneRef.current?.rideElevator(liftFor);
-          openBuilding(liftFor);
+          if (liftFor) sceneRef.current?.rideElevator(liftFor);
           setLiftFor(null);
         }}
         onNo={() => {
-          if (liftFor) openBuilding(liftFor);
+          sceneRef.current?.cancelPending();
           setLiftFor(null);
         }}
-        onClose={() => setLiftFor(null)}
       />
       <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
@@ -364,32 +356,23 @@ function BuildingCard({
   );
 }
 
-function ElevatorDialog({
-  targetId,
-  onYes,
-  onNo,
-  onClose,
-}: {
-  targetId: string | null;
-  onYes: () => void;
-  onNo: () => void;
-  onClose: () => void;
-}) {
-  const ref = useDialog(targetId !== null, onClose);
-  const name = BUILDINGS.find((b) => b.id === targetId)?.shortName ?? "";
+function ElevatorDialog({ dir, onYes, onNo }: { dir: "up" | "down" | null; onYes: () => void; onNo: () => void }) {
+  const ref = useDialog(dir !== null, onNo);
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-lift-title" aria-describedby="ct-lift-desc">
       <p className="ct-lift-icon" aria-hidden="true">🛗</p>
-      <h2 id="ct-lift-title">{ELEVATOR.question}</h2>
+      <h2 id="ct-lift-title">{dir === "down" ? ELEVATOR.down : ELEVATOR.up}</h2>
       <p id="ct-lift-desc" className="ct-lift-desc">
-        {name}까지는 김수환관 엘리베이터로 4층에 올라가 윗길로 가는 게 편해요.
+        {dir === "down"
+          ? "1층으로 나가면 창업보육센터를 지나 정문으로 이어져요."
+          : "4층 출입구로 나가면 왼쪽이 예수성심성당, 오른쪽이 안드레아관이에요. 니콜스관·마리아관·밤비노관도 이쪽으로 가요."}
       </p>
       <div className="ct-form-actions">
         <button type="button" className="ct-cancel" onClick={onNo}>
-          아니요, 안내만 볼게요
+          아니요
         </button>
         <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
-          네, 4층으로 이동
+          {dir === "down" ? "네, 1층으로 이동" : "네, 4층으로 이동"}
         </button>
       </div>
     </dialog>
@@ -484,7 +467,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>엘리베이터</dt>
-          <dd>니콜스관·마리아관·밤비노관 등을 고르면 김수환관 엘리베이터로 4층까지 이동할지 물어봐요.</dd>
+          <dd>캠퍼스는 아래(정문·창업보육센터·김수환관 1층)와 위(김수환관 4층 높이)로 나뉘어요. 정문에서 창업보육센터를 왼쪽에 끼고 직진하면 김수환관 엘리베이터가 있고, 그 앞에 서면 4층으로 갈지 물어봐요. 위쪽 건물을 누르면 엘리베이터까지 알아서 걸어가요.</dd>
         </div>
         <div>
           <dt>전체 지도</dt>
