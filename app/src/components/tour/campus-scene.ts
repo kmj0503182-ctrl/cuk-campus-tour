@@ -21,6 +21,7 @@ type Geo = {
   buildings: Record<string, Pt[]>;
   context: Pt[][];
   plaza: Pt;
+  map: { href: string; width: number; height: number; origin: Pt; pxPerUnit: number };
   gate: [Pt, Pt];
   trees: [number, number, number][];
 };
@@ -30,6 +31,13 @@ const FLOOR = 1.1;
 function mat(color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   return new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0, ...extra });
 }
+
+// 월드 좌표 → 전체 캠퍼스맵 이미지에서의 비율(0~1)
+export function toMapRatio(x: number, z: number) {
+  const m = GEO.map;
+  return { left: (m.origin[0] + x * m.pxPerUnit) / m.width, top: (m.origin[1] + z * m.pxPerUnit) / m.height };
+}
+export const MAP_IMAGE = GEO.map;
 
 export function terrainY(x: number, z: number) {
   const { grid, min, max } = GEO.elev;
@@ -285,7 +293,7 @@ export class CampusScene {
     geo.computeVertexNormals();
     const tex = new THREE.TextureLoader().load(texture);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
     ground.receiveShadow = true;
     this.ground = ground;
@@ -522,11 +530,11 @@ export class CampusScene {
   }
 
   needsElevator(id: string) {
-    if (!ELEVATOR.targets.includes(id)) return false;
-    const p = this.avatar.position;
-    const dDown = Math.hypot(p.x - this.liftDown.x, p.z - this.liftDown.z);
-    const dUp = Math.hypot(p.x - this.liftUp.x, p.z - this.liftUp.z);
-    return dDown < dUp && dDown < 40;
+    return ELEVATOR.targets.includes(id);
+  }
+
+  getPosition() {
+    return { x: this.avatar.position.x, z: this.avatar.position.z };
   }
 
   rideElevator(id: string) {

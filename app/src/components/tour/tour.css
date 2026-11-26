@@ -593,3 +593,19 @@
 .ct-lift-desc { margin: 0 0 18px; color: var(--ct-ink-soft); line-height: 1.55; }
 .ct-dialog--lift .ct-form-actions { justify-content: center; flex-wrap: wrap; }
 .ct-lift-yes { border: 0; border-radius: 14px; padding: 11px 22px; min-height: 46px; background: #3b78c2; color: #fff; font-weight: 600; cursor: pointer; box-shadow: 0 4px 0 #24508a; }
+
+.ct-map-btn { display: flex; align-items: center; gap: 6px; border: 0; border-radius: 14px; padding: 11px 16px; min-height: 50px; background: #e4f1e0; color: #1f4a2a; font-weight: 600; cursor: pointer; box-shadow: 0 4px 0 #8fb98a, 0 10px 22px rgb(31 36 51 / 0.12); }
+.ct-dialog--map { width: min(980px, calc(100vw - 20px)); max-height: 92dvh; padding: 18px; }
+.ct-map-wrap { position: relative; margin-top: 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--ct-line); }
+.ct-map-wrap img { display: block; width: 100%; height: auto; }
+.ct-map-me { position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+.ct-map-dot { display: block; width: 18px; height: 18px; border-radius: 50%; background: #e0342b; border: 3px solid #fff; box-shadow: 0 0 0 3px rgb(224 52 43 / 0.35); animation: ct-pulse 1.6s ease-out infinite; }
+.ct-map-tag { position: absolute; left: 50%; top: -30px; transform: translateX(-50%); white-space: nowrap; background: #e0342b; color: #fff; font-size: 0.78rem; font-weight: 600; padding: 3px 8px; border-radius: 999px; }
+.ct-map-note { margin: 10px 0 0; font-size: 0.85rem; color: var(--ct-ink-soft); }
+@keyframes ct-pulse { 0% { box-shadow: 0 0 0 0 rgb(224 52 43 / 0.5); } 100% { box-shadow: 0 0 0 14px rgb(224 52 43 / 0); } }
+@media (prefers-reduced-motion: reduce) { .ct-map-dot { animation: none; } }
+@media (max-width: 899px) { .ct-map-btn { padding: 10px 12px; font-size: 0.9rem; } .ct-dock { gap: 6px; } }
+@media (max-width: 480px) {
+  .ct-dock { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); }
+  .ct-card { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 140px); max-height: 46dvh; }
+}

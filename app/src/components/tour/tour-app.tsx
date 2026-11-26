@@ -16,7 +16,7 @@ import {
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import type { CampusScene, Mood } from "./campus-scene";
 
-type DialogKind = "help" | "write" | "browse" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | null;
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -71,6 +71,11 @@ export function TourApp() {
   const memos: Memo[] = memosQuery.data?.memos ?? [];
 
   const openBuilding = useCallback((id: string, fromList = false) => {
+    if (fromList && sceneRef.current?.needsElevator(id)) {
+      returnFocusRef.current = document.activeElement as HTMLElement | null;
+      setLiftFor(id);
+      return;
+    }
     if (fromList) {
       returnFocusRef.current = document.activeElement as HTMLElement | null;
       sceneRef.current?.focusBuilding(id);
@@ -242,6 +247,9 @@ export function TourApp() {
         <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
           <span aria-hidden="true">✍️</span> 응원 메모 남기기
         </button>
+        <button type="button" className="ct-map-btn" onClick={() => setDialog("map")}>
+          <span aria-hidden="true">🗺️</span> 전체 지도 보기
+        </button>
         <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
           <span aria-hidden="true">🏮</span> 메모 구경하기
           <span className="ct-count">{memos.length}</span>
@@ -268,6 +276,7 @@ export function TourApp() {
         }}
         onClose={() => setLiftFor(null)}
       />
+      <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <WriteDialog
         open={dialog === "write"}
@@ -373,7 +382,7 @@ function ElevatorDialog({
       <p className="ct-lift-icon" aria-hidden="true">🛗</p>
       <h2 id="ct-lift-title">{ELEVATOR.question}</h2>
       <p id="ct-lift-desc" className="ct-lift-desc">
-        정문 쪽에서 {name}까지는 김수환관 엘리베이터로 4층에 올라가 윗길로 가는 게 편해요.
+        {name}까지는 김수환관 엘리베이터로 4층에 올라가 윗길로 가는 게 편해요.
       </p>
       <div className="ct-form-actions">
         <button type="button" className="ct-cancel" onClick={onNo}>
@@ -383,6 +392,66 @@ function ElevatorDialog({
           네, 4층으로 이동
         </button>
       </div>
+    </dialog>
+  );
+}
+
+function MapDialog({
+  open,
+  onClose,
+  sceneRef,
+}: {
+  open: boolean;
+  onClose: () => void;
+  sceneRef: React.RefObject<CampusScene | null>;
+}) {
+  const ref = useDialog(open, onClose);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [mapInfo, setMapInfo] = useState<{ href: string; width: number; height: number } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    let timer = 0;
+    import("./campus-scene").then(({ toMapRatio, MAP_IMAGE }) => {
+      if (!alive) return;
+      setMapInfo(MAP_IMAGE);
+      const tick = () => {
+        const p = sceneRef.current?.getPosition();
+        if (p) setPos(toMapRatio(p.x, p.z));
+      };
+      tick();
+      timer = window.setInterval(tick, 500);
+    });
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [open, sceneRef]);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--map" aria-labelledby="ct-map-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-map-title">전체 캠퍼스 지도</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="전체 지도 닫기">
+          ✕
+        </button>
+      </div>
+      <div className="ct-map-wrap">
+        {mapInfo && (
+          <img
+            src={mapInfo.href}
+            width={mapInfo.width}
+            height={mapInfo.height}
+            alt="가톨릭대학교 성심교정 배리어프리 캠퍼스맵. 건물 번호, 급한 경사로, 승강기 위치가 표시되어 있어요."
+          />
+        )}
+        {pos && (
+          <span className="ct-map-me" style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100}%` }}>
+            <span className="ct-map-dot" aria-hidden="true" />
+            <span className="ct-map-tag">지금 여기</span>
+          </span>
+        )}
+      </div>
+      <p className="ct-map-note">빨간 점이 지금 내 위치예요. 노란 길은 급한 경사로, 하늘색 칸은 승강기·리프트예요.</p>
     </dialog>
   );
 }
@@ -415,7 +484,11 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>엘리베이터</dt>
-          <dd>정문 쪽에서 니콜스관·마리아관·밤비노관 등을 누르면 김수환관 엘리베이터로 4층까지 이동할지 물어봐요.</dd>
+          <dd>니콜스관·마리아관·밤비노관 등을 고르면 김수환관 엘리베이터로 4층까지 이동할지 물어봐요.</dd>
+        </div>
+        <div>
+          <dt>전체 지도</dt>
+          <dd>아래 전체 지도 보기 버튼을 누르면 캠퍼스맵 위에 지금 내 위치가 표시돼요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
