@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import {
   ACCESS_SOURCE,
   BUILDINGS,
-  ELEVATOR,
+  ELEVATORS,
   SURVEY_2026,
   MEMO_BUILDING,
   DEFAULT_NICKNAME,
@@ -58,7 +58,7 @@ export function TourApp() {
   const [navOpen, setNavOpen] = useState(true);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
-  const [liftFor, setLiftFor] = useState<"up" | "down" | null>(null);
+  const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const qc = useQueryClient();
@@ -99,7 +99,7 @@ export function TourApp() {
             {
               onBuilding: (id) => openBuilding(id),
               onMemoZone: () => setDialog("browse"),
-              onElevator: (dir) => setLiftFor(dir),
+              onElevator: (id, dir) => setLiftFor({ id, dir }),
             },
             { reducedMotion: reduced },
           );
@@ -258,9 +258,9 @@ export function TourApp() {
       <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
 
       <ElevatorDialog
-        dir={liftFor}
+        lift={liftFor}
         onYes={() => {
-          if (liftFor) sceneRef.current?.rideElevator(liftFor);
+          if (liftFor) sceneRef.current?.rideElevator(liftFor.id, liftFor.dir);
           setLiftFor(null);
         }}
         onNo={() => {
@@ -356,23 +356,31 @@ function BuildingCard({
   );
 }
 
-function ElevatorDialog({ dir, onYes, onNo }: { dir: "up" | "down" | null; onYes: () => void; onNo: () => void }) {
-  const ref = useDialog(dir !== null, onNo);
+function ElevatorDialog({
+  lift,
+  onYes,
+  onNo,
+}: {
+  lift: { id: string; dir: "up" | "down" } | null;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const ref = useDialog(lift !== null, onNo);
+  const cfg = ELEVATORS.find((l) => l.id === lift?.id) ?? ELEVATORS[0];
+  const down = lift?.dir === "down";
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-lift-title" aria-describedby="ct-lift-desc">
       <p className="ct-lift-icon" aria-hidden="true">🛗</p>
-      <h2 id="ct-lift-title">{dir === "down" ? ELEVATOR.down : ELEVATOR.up}</h2>
+      <h2 id="ct-lift-title">{down ? cfg.down : cfg.up}</h2>
       <p id="ct-lift-desc" className="ct-lift-desc">
-        {dir === "down"
-          ? "1층으로 나가면 창업보육센터를 지나 정문으로 이어져요."
-          : "4층 출입구로 나가면 왼쪽이 예수성심성당, 오른쪽이 안드레아관이에요. 니콜스관·마리아관·밤비노관도 이쪽으로 가요."}
+        {down ? cfg.downDesc : cfg.upDesc}
       </p>
       <div className="ct-form-actions">
         <button type="button" className="ct-cancel" onClick={onNo}>
           아니요
         </button>
         <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
-          {dir === "down" ? "네, 1층으로 이동" : "네, 4층으로 이동"}
+          {down ? "네, 1층으로 이동" : "네, 4층으로 이동"}
         </button>
       </div>
     </dialog>
@@ -467,7 +475,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>엘리베이터</dt>
-          <dd>캠퍼스는 아래(정문·창업보육센터·김수환관 1층)와 위(김수환관 4층 높이)로 나뉘어요. 정문에서 창업보육센터를 왼쪽에 끼고 직진하면 김수환관 엘리베이터가 있고, 그 앞에 서면 4층으로 갈지 물어봐요. 위쪽 건물을 누르면 엘리베이터까지 알아서 걸어가요.</dd>
+          <dd>캠퍼스는 아래(정문·창업보육센터·진리의길)와 위(4층 높이 윗길)로 나뉘어요. 엘리베이터는 두 곳이에요. 정문에서 창업보육센터를 왼쪽에 끼고 직진하면 김수환관 엘리베이터, 진리의길을 따라가면 마리아관 엘리베이터가 있어요. 마리아관 4층은 니콜스관 4층과 이어지고, 나가면 다솔관과 학생미래인재관 사이 오르막길이 나와요. 엘리베이터 앞에 서면 몇 층으로 갈지 물어보고, 위쪽 건물을 누르면 가까운 엘리베이터까지 알아서 걸어가요.</dd>
         </div>
         <div>
           <dt>전체 지도</dt>
