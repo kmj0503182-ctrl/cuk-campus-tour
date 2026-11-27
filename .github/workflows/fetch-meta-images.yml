@@ -17,8 +17,8 @@ jobs:
       - name: Download images and rewrite app-meta.json
         run: |
           python3 - <<'PY'
-          import json, os, re, urllib.request
-          worker = re.search(r'"name"\s*:\s*"([^"]+)"', open("wrangler.jsonc").read()).group(1)
+          import json, os, re, subprocess
+          worker = re.search(r'"name"\s*:\s*"([^"]+)"', open("app/wrangler.jsonc" if os.path.exists("app/wrangler.jsonc") else "wrangler.jsonc").read()).group(1)
           base = f"https://{worker}.kmj0503182.workers.dev/meta/"
           path = "app/src/app-meta.json"
           meta = json.load(open(path))
@@ -28,7 +28,7 @@ jobs:
                   name = v.rsplit("/", 1)[-1]
                   dest = f"app/public/meta/{name}"
                   if not os.path.exists(dest):
-                      urllib.request.urlretrieve(v, dest)
+                      subprocess.run(["curl","-fsSL","-o",dest,v], check=True)
                       print("saved", dest, os.path.getsize(dest))
                   meta[k] = base + name
           open(path, "w").write(json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
