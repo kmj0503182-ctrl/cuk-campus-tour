@@ -12,8 +12,7 @@ OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이�
 - 라이선스: Open Database License 1.0 — https://opendatacommons.org/licenses/odbl/1-0/
 - 이 파일을 다시 쓰거나 고쳐 배포할 때도 같은 ODbL 조건과 출처 표기가 필요합니다.
 
-`campus-geo.json`의 `town`(주변 동네 건물)과 성심컨벤션센터·국제교류관·바오로관·수녀원 윤곽도 같은 OpenStreetMap 자료(Overture Maps 배포본)에서 가져왔습니다.
-주변 건물 높이는 층수 값이 있으면 그 값, 없으면 4층으로 어림했습니다.
+성심컨벤션센터·국제교류관·바오로관·수녀원 윤곽도 같은 OpenStreetMap 자료(Overture Maps 배포본)에서 가져왔습니다.
 
 가공 내용
 

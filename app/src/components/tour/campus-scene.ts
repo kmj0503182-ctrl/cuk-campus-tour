@@ -42,8 +42,7 @@ type Geo = {
   map: { href: string; width: number; height: number; origin: Pt; pxPerUnit: number };
   gate: [Pt, Pt];
   trees: [number, number, number][];
-  forest?: [number, number, number][];
-  town?: [number, Pt[]][]; // 주변 동네 건물 [층수(0 = 모름), 윤곽] // 숲(언덕·녹지) 나무: 바닥 그림의 녹지에서 길·포장면과 떨어진 곳만
+  forest?: [number, number, number][]; // 숲(언덕·녹지) 나무: 바닥 그림의 녹지에서 길·포장면과 떨어진 곳만
 };
 const GEO = geoJson as unknown as Geo;
 // 1칸 = unitMeters(3m). 한 층 높이를 투어 기본 층고(3.7m)에 맞춰요.
@@ -299,7 +298,6 @@ export class CampusScene {
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
     for (const poly of GEO.context) this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false);
-    this.buildTown();
     this.buildCornices();
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
@@ -509,42 +507,6 @@ export class CampusScene {
     this.solids.push(poly);
     if (windows) this.addCornice(poly, top, roof);
     return { mesh, top };
-  }
-
-  // 주변 동네 건물: 낮은 상자들을 한 덩어리로 합쳐 한 번에 그려요(그림자는 받기만).
-  // 투어 바닥 안에 있는 건물만 걸어서 지나갈 수 없게 막아요.
-  private buildTown() {
-    const list = GEO.town ?? [];
-    if (!list.length) return;
-    const { min, max } = GEO.ground;
-    const palette = ["#E4DDD0", "#D9D2C4", "#CFC9BE", "#C9B9A6", "#B98F7A", "#E8E4DC", "#D6CFC0"];
-    const geos: THREE.BufferGeometry[] = [];
-    list.forEach(([floors, poly], i) => {
-      const ys = poly.map(([x, z]) => terrainY(x, z));
-      const base = Math.min(...ys) - 0.4;
-      const top = Math.max(...ys) + ((floors || 4) * 3) / GEO.unitMeters;
-      const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-      const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
-      geo.rotateX(-Math.PI / 2);
-      geo.translate(0, base, 0);
-      geo.deleteAttribute("uv");
-      const flat = geo.toNonIndexed();
-      geo.dispose();
-      const col = new THREE.Color(palette[i % palette.length]);
-      const n = flat.attributes.position.count;
-      const colors = new Float32Array(n * 3);
-      for (let k = 0; k < n; k++) col.toArray(colors, k * 3);
-      flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      geos.push(flat);
-      const [cx, cz] = centroid(poly);
-      if (cx > min[0] && cx < max[0] && cz > min[1] && cz < max[1]) this.solids.push(poly);
-    });
-    const merged = mergeGeometries(geos, false);
-    for (const g of geos) g.dispose();
-    if (!merged) return;
-    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }));
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
   }
 
   // 지붕 끝선(처마·난간 느낌): 윤곽 둘레의 얇은 띠. 모든 건물 것을 한 덩어리로 합쳐 그려요.

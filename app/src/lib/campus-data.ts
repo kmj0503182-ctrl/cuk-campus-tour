@@ -138,7 +138,7 @@ export type Credit = { what: string; source: string; license?: string; href?: st
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
 export const CREDITS: Credit[] = [
   {
-    what: "건물 윤곽(캠퍼스와 주변 동네의 평면 모양과 위치)",
+    what: "건물 윤곽(평면 모양과 위치)",
     source: "© OpenStreetMap contributors",
     license: "ODbL 1.0. 이 투어의 campus-geo.json은 OpenStreetMap 데이터를 가공한 파생 데이터예요",
     href: OSM_COPYRIGHT_URL,
@@ -150,10 +150,6 @@ export const CREDITS: Credit[] = [
   {
     what: "건물 높이",
     source: "층수 × 층고 3.7m로 어림한 값이에요. 실제 높이와 다를 수 있어요",
-  },
-  {
-    what: "주변 동네 건물 높이",
-    source: "OpenStreetMap에 층수가 있으면 그 값, 없으면 4층으로 어림했어요",
   },
   {
     what: "지붕 색 · 태양광 패널, 운동장 · 코트 색",
