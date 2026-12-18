@@ -7,6 +7,7 @@ import geoJson from "../../lib/campus-geo.json";
 import {
   BUILDINGS,
   ELEVATORS,
+  FLOOR_HEIGHT_M,
   MEMO_BUILDING,
   UPHILL_PATH,
   memoHex,
@@ -24,6 +25,7 @@ export type SceneCallbacks = {
 
 type Pt = [number, number];
 type Geo = {
+  unitMeters: number;
   ground: { min: Pt; max: Pt; texture: string };
   elev: { grid: number[][]; min: Pt; max: Pt; levels: { low: number; high: number; top: number } };
   wings?: Record<string, Pt[][] | Pt[]>;
@@ -35,7 +37,16 @@ type Geo = {
   trees: [number, number, number][];
 };
 const GEO = geoJson as unknown as Geo;
-const FLOOR = 1.1;
+// 1칸 = unitMeters(3m). 한 층 높이를 투어 기본 층고(3.7m)에 맞춰요.
+const FLOOR = FLOOR_HEIGHT_M / GEO.unitMeters;
+// campus-geo.json의 지형 단(0 / 3.3 / 6.6)은 층고 3.3m(1.1칸) 기준으로 '김수환관 1층 → 4층', '니콜스관 1층 → 4층'
+// 높이 차이를 맞춘 값이에요. 층고를 바꾸면 출입구 높이가 계속 맞도록 지형도 같은 비율로 늘려요.
+// 걸을 수 있는 기울기 기준도 같은 비율로 늘려 길찾기 결과가 그대로 유지돼요.
+const ELEV_SCALE = FLOOR / 1.1;
+
+function storey(b: Building) {
+  return (b.floorHeight ?? FLOOR_HEIGHT_M) / GEO.unitMeters;
+}
 
 function mat(color: string, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   return new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85, metalness: 0, ...extra });
@@ -60,12 +71,13 @@ export function terrainY(x: number, z: number) {
   const fv = v - r0;
   const a = grid[r0][c0] * (1 - fu) + grid[r0][c0 + 1] * fu;
   const b = grid[r0 + 1][c0] * (1 - fu) + grid[r0 + 1][c0 + 1] * fu;
-  return a * (1 - fv) + b * fv;
+  return (a * (1 - fv) + b * fv) * ELEV_SCALE;
 }
 
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
 export function levelAt(x: number, z: number) {
-  const { low, high, top } = GEO.elev.levels;
+  const { levels } = GEO.elev;
+  const [low, high, top] = [levels.low, levels.high, levels.top].map((v) => v * ELEV_SCALE);
   const y = terrainY(x, z);
   return y < (low + high) / 2 ? 0 : y < (high + top) / 2 ? 1 : 2;
 }
@@ -260,7 +272,7 @@ export class CampusScene {
 
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
-    for (const poly of GEO.context) this.extrude(poly, 3, "#E6E2DA", "#D2CCC1", false);
+    for (const poly of GEO.context) this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false);
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
     this.buildUphillPath();
@@ -363,10 +375,11 @@ export class CampusScene {
     return out;
   }
 
-  private extrude(poly: Pt[], floors: number, wall: string, roof: string, windows = true, extraHeight = 0) {
+  // height: 윤곽 안 가장 높은 지면 위로 올라가는 높이(칸). 낮은 쪽은 지면까지 내려가요.
+  private extrude(poly: Pt[], height: number, wall: string, roof: string, windows = true) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     const base = Math.min(...ys) - 0.4;
-    const top = Math.max(...ys) + floors * FLOOR + extraHeight;
+    const top = Math.max(...ys) + height;
     const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
@@ -396,31 +409,33 @@ export class CampusScene {
     const poly = GEO.buildings[b.id];
     if (!poly) return;
     const group = new THREE.Group();
-    const { mesh, top } = this.extrude(poly, b.floors, b.wall, b.roof);
+    const fh = storey(b);
+    const { mesh, top } = this.extrude(poly, b.floors * fh, b.wall, b.roof);
     this.scene.remove(mesh);
     group.add(mesh);
     // 같은 건물의 별관(예: 김수환관 동관)
     for (const wing of (GEO.wings?.[b.id] ? [GEO.wings[b.id]] : []) as Pt[][]) {
-      const w = this.extrude(wing, b.floors, b.wall, b.roof);
+      const w = this.extrude(wing, b.floors * fh, b.wall, b.roof);
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }
     let labelY = top;
     const [cx, cz] = centroid(poly);
     const [sx, sz] = bboxSize(poly);
-    if (b.tower) {
+    if (b.tower && b.tower > b.floors) {
       const tw = Math.min(sx, sz) * 0.38;
+      const th = (b.tower - b.floors) * fh;
       const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(tw, (b.tower - b.floors) * FLOOR, tw),
+        new THREE.BoxGeometry(tw, th, tw),
         new THREE.MeshStandardMaterial({ map: this.facadeTextures(b.wall).map, roughness: 0.85 }),
       );
-      tower.position.set(cx, top + ((b.tower - b.floors) * FLOOR) / 2, cz);
+      tower.position.set(cx, top + th / 2, cz);
       tower.castShadow = true;
       group.add(tower);
       const cap = new THREE.Mesh(new THREE.BoxGeometry(tw + 0.3, 0.3, tw + 0.3), mat(b.roof));
-      cap.position.set(cx, top + (b.tower - b.floors) * FLOOR + 0.15, cz);
+      cap.position.set(cx, top + th + 0.15, cz);
       group.add(cap);
-      labelY = top + (b.tower - b.floors) * FLOOR;
+      labelY = top + th;
     }
     if (b.dome) {
       const r = Math.min(sx, sz) * 0.46;
@@ -606,7 +621,7 @@ export class CampusScene {
     } else {
       // 캠퍼스맵 승강기 자리: 건물 지붕 위로 승강기 탑이 솟아 보여요
       const b = BUILDINGS.find((x) => x.id === cfg.building);
-      const roof = Math.max(...poly.map(([x, z]) => terrainY(x, z))) + (b?.floors ?? 4) * FLOOR;
+      const roof = Math.max(...poly.map(([x, z]) => terrainY(x, z))) + (b ? b.floors * storey(b) : 4 * FLOOR);
       [sx, sz] = anchor;
       base = low.y - 0.3;
       h = roof - base + 1.3;
@@ -692,7 +707,7 @@ export class CampusScene {
       const x = a.x + ((b.x - a.x) * k) / n;
       const z = a.z + ((b.z - a.z) * k) / n;
       const y = terrainY(x, z);
-      if (Math.abs(y - py) / (Math.hypot(x - px, z - pz) || 1) >= 0.9 || this.blocked(x, z)) return false;
+      if (Math.abs(y - py) / (Math.hypot(x - px, z - pz) || 1) >= 0.9 * ELEV_SCALE || this.blocked(x, z)) return false;
       px = x;
       pz = z;
       py = y;
@@ -764,7 +779,7 @@ export class CampusScene {
           const nr = r + dr;
           if (!this.cellFree(nc, nr)) continue;
           const step = Math.hypot(dc, dr);
-          if (Math.abs(yAt(nc, nr) - y0) / step >= 0.8) continue;
+          if (Math.abs(yAt(nc, nr) - y0) / step >= 0.8 * ELEV_SCALE) continue;
           const ng = gc0 + step;
           const k = key(nc, nr);
           if (ng < (g.get(k) ?? Infinity)) {
@@ -1186,7 +1201,7 @@ export class CampusScene {
         [0, move.z],
       ]) {
         const rise = Math.abs(terrainY(p.x + mx, p.z + mz) - p.y) / (Math.hypot(mx, mz) || 1);
-        if ((mx || mz) && rise < 1 && !this.blocked(p.x + mx, p.z + mz)) {
+        if ((mx || mz) && rise < ELEV_SCALE && !this.blocked(p.x + mx, p.z + mz)) {
           p.x += mx;
           p.z += mz;
           moved = true;

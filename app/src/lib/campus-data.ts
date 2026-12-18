@@ -9,12 +9,35 @@ export type Building = {
   intro: string;
   details: string[];
   access: string[];
+  // 층수는 건물 윤곽에서 가장 높은 지면(위쪽 출입구 층 포함) 위로 센 값이에요.
+  // 예: 김수환관은 4층 출입구가 높은 쪽 지면에 닿으므로 4~16층 = 13층, 그 아래 1~3층이 floorsBelow.
   floors: number;
-  tower?: number; // 높은 탑 부분 층수
+  floorsBelow?: number; // 높은 쪽 지면보다 아래에 있는 층 (언덕에 걸친 건물)
+  floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
+  tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
+  unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유
+  heightNote?: string; // 층수 안내에 덧붙일 메모
   wall: string;
   roof: string;
 };
+
+// 투어 기본 층고. 성당·도서관·콘서트홀처럼 천장이 높은 건물은 현장 확인 후 floorHeight로 따로 맞춰요.
+export const FLOOR_HEIGHT_M = 3.7;
+
+// 화면에 보여 줄 총 층수 문장
+export function floorText(b: Building): string {
+  if (!b.floors) return "";
+  const above = b.tower ?? b.floors;
+  const below = b.floorsBelow ?? 0;
+  const total = above + below;
+  let t = below
+    ? `지상 ${total}층 (높은 쪽 출입구가 ${below + 1}층, 그 위로 ${above}개 층)`
+    : `${total}층 건물`;
+  if (b.heightNote) t += ` · ${b.heightNote}`;
+  if (b.unconfirmed) t += ` · 층수 미확정: ${b.unconfirmed}`;
+  return t;
+}
 
 export const ACCESS_SOURCE =
   "출처: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사, 학교 배리어프리 캠퍼스맵. 지금과 다를 수 있으니 장애학생지원센터(니콜스관 N109)에 확인해 주세요.";
@@ -106,6 +129,41 @@ export const SURVEY_2026: Record<string, string[]> = {
   concert: ["주출입구 접근로: 보행로와 차도 구분이 부족해 개선이 필요해요", "장애인 전용 주차구역: 적정"],
 };
 
+// 화면의 "출처·라이선스" 대화상자에 그대로 보여 줘요. 새 자료를 쓰면 여기에 한 줄 추가해 주세요.
+export type Credit = { what: string; source: string; license?: string; href?: string };
+export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
+export const CREDITS: Credit[] = [
+  {
+    what: "건물 윤곽(평면 모양과 위치)",
+    source: "© OpenStreetMap contributors",
+    license: "ODbL 1.0. 이 투어의 campus-geo.json은 OpenStreetMap 데이터를 가공한 파생 데이터예요",
+    href: OSM_COPYRIGHT_URL,
+  },
+  {
+    what: "건물 층수",
+    source: "제작자 현장 확인(2026). 확인 전인 건물은 안내 카드에 '층수 미확정'으로 표시해요",
+  },
+  {
+    what: "건물 높이",
+    source: "층수 × 층고 3.7m로 어림한 값이에요. 실제 높이와 다를 수 있어요",
+  },
+  {
+    what: "지면 높이",
+    source: "건물 출입구 층의 높이 차이를 기준으로 만든 단순화한 지형이에요. 실제 경사 수치는 현장 측정값만 안내해요",
+  },
+  {
+    what: "전체 지도 · 바닥 그림",
+    source: "가톨릭대학교 배리어프리 캠퍼스맵을 바탕으로 했어요. 저작권은 가톨릭대학교에 있어요",
+  },
+  {
+    what: "편의시설 · 접근성 정보",
+    source:
+      "2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사, 학교 배리어프리 캠퍼스맵",
+  },
+  { what: "가톨릭대학교 엠블럼", source: "저작권은 가톨릭대학교에 있어요" },
+  { what: "3D 그래픽", source: "three.js", license: "MIT 라이선스", href: "https://threejs.org/" },
+];
+
 export const MEMO_BUILDING = "church";
 
 export const BUILDINGS: Building[] = [
@@ -140,7 +198,8 @@ export const BUILDINGS: Building[] = [
       "성당 휠체어 출입·객석: 적정",
       "승강기: 2023년 조사 당시 미설치",
     ],
-    floors: 2,
+    floors: 1,
+    heightNote: "팔각 지붕",
     dome: true,
     wall: "#E8C79B",
     roof: "#7FB05A",
@@ -160,7 +219,9 @@ export const BUILDINGS: Building[] = [
       "점자 안내판: 1층 출입구 / 강의실 진입: 경사로 없음",
     ],
     floors: 6,
-    tower: 11,
+    tower: 13,
+    floorsBelow: 3,
+    heightNote: "1~3층 강의실, 4~16층 기숙사. 탑 아래 낮은 부분의 높이는 어림값",
     wall: "#D9775C",
     roof: "#F1EEE6",
   },
@@ -178,6 +239,7 @@ export const BUILDINGS: Building[] = [
       "주출입구 점형블록: 있음",
     ],
     floors: 8,
+    unconfirmed: "현장 확인 전",
     wall: "#C9604F",
     roof: "#F4F1EA",
   },
@@ -195,7 +257,7 @@ export const BUILDINGS: Building[] = [
       "주출입구 점형블록: 있음",
       "강의실 휠체어 좌석: 적정",
     ],
-    floors: 5,
+    floors: 4,
     wall: "#F2F1EC",
     roof: "#E7E3DA",
   },
@@ -234,6 +296,7 @@ export const BUILDINGS: Building[] = [
       "승강기·장애인 화장실: 2023년 조사 당시 미설치",
     ],
     floors: 3,
+    heightNote: "옥상 출입 가능(흡연 구역)",
     wall: "#F1F0EB",
     roof: "#E3DED4",
   },
@@ -250,7 +313,9 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: D233 옆",
       "강의실 진입: 경사로 없음 / 주출입구 점형블록: 미설치",
     ],
-    floors: 6,
+    floors: 5,
+    floorsBelow: 2,
+    heightNote: "메인 입구(2층)는 언덕 아래, 서브 입구(3층)는 언덕 위",
     wall: "#C65A4B",
     roof: "#ECE6DC",
   },
@@ -292,7 +357,7 @@ export const BUILDINGS: Building[] = [
     mapNo: "13",
     name: "미카엘관 (행정동)",
     shortName: "미카엘관",
-    intro: "흰 탑이 솟은 행정동이에요. 미카엘홀이 있어요.",
+    intro: "4층 행정동이에요. 미카엘홀이 있고, 서쪽에 9층 교수연구동이 붙어 있어요.",
     details: ["행정 부서", "미카엘홀", "옆에 미카엘관 교수연구동(14)"],
     access: [
       "주출입구: 1층, 계단 없이 들어갈 수 있어요",
@@ -300,8 +365,20 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: H105",
       "미카엘홀 휠체어 출입·객석: 적정 / 앞 장애인 주차 7면",
     ],
-    floors: 3,
-    tower: 8,
+    floors: 4,
+    wall: "#F3F3EF",
+    roof: "#5BBEC6",
+  },
+  {
+    id: "michael-lab",
+    mapNo: "14",
+    name: "미카엘관 교수연구동",
+    shortName: "교수연구동",
+    intro: "미카엘관 본관 서쪽에 붙은 9층 연구동이에요. 가운데 작은 마당이 있어요.",
+    details: ["교수 연구실", "미카엘관 본관(13)과 이어져 있어요"],
+    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
+    floors: 9,
+    heightNote: "미카엘관 본관 출입구 지면 기준",
     wall: "#F3F3EF",
     roof: "#5BBEC6",
   },
@@ -310,7 +387,7 @@ export const BUILDINGS: Building[] = [
     mapNo: "15",
     name: "중앙도서관 (베리타스관)",
     shortName: "중앙도서관",
-    intro: "초록 지붕선을 두른 3층 도서관이에요. 정문 출입구가 2층에 있어요.",
+    intro: "초록 지붕선을 두른 5층 도서관이에요. 정문 출입구가 2층에 있어요.",
     details: ["제1·제2열람실과 개가식 서가", "자료검색실", "휠체어 전용 책상과 전동 높낮이 책상"],
     access: [
       "주출입구: 2층 정문, 계단 없이 들어갈 수 있어요",
@@ -318,7 +395,7 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: L224 옆",
       "열람실·서가·자료검색실 휠체어 이용: 적정 / 점형블록·점자 안내판: 미설치",
     ],
-    floors: 3,
+    floors: 5,
     wall: "#ECE9F3",
     roof: "#3E7D5E",
   },
@@ -335,7 +412,7 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: SH111",
       "모니카홀 휠체어 출입·객석: 적정 / 지하1층 장애인 주차 5면(콘서트홀과 함께)",
     ],
-    floors: 5,
+    floors: 6,
     wall: "#D98A55",
     roof: "#7A3B2E",
   },
@@ -371,6 +448,7 @@ export const BUILDINGS: Building[] = [
       "승강기: 2023년 조사 당시 미설치",
     ],
     floors: 4,
+    unconfirmed: "현장 확인 전",
     wall: "#C65A4B",
     roof: "#2F6FB5",
   },
@@ -385,7 +463,7 @@ export const BUILDINGS: Building[] = [
       "주출입구: 1층, 계단 없이 들어갈 수 있어요",
       "승강기·장애인 화장실: 2023년 조사 당시 미설치",
     ],
-    floors: 5,
+    floors: 3,
     wall: "#F4F4F0",
     roof: "#E3DED4",
   },

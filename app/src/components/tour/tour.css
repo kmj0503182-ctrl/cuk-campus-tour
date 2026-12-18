@@ -360,10 +360,15 @@
   pointer-events: none;
 }
 .ct-foot::before { content: ""; }
+.ct-foot { line-height: 1.4; }
+.ct-attrib { pointer-events: auto; white-space: nowrap; }
+.ct-attrib a, .ct-attrib button { color: var(--ct-navy); text-decoration: underline; font: inherit; }
+.ct-attrib button { border: 0; background: none; padding: 0; cursor: pointer; }
 .ct-root .ct-foot { text-shadow: 0 0 6px var(--ct-cream), 0 0 2px var(--ct-cream); }
 
 /* 대화상자 공통 */
 .ct-dialog {
+  margin: auto; /* 전역 초기화(margin: 0) 때문에 모달이 왼쪽 위에 붙지 않도록 가운데 정렬 */
   border: 0;
   border-radius: 24px;
   padding: 24px;
@@ -609,3 +614,11 @@
   .ct-dock { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); }
   .ct-card { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 140px); max-height: 46dvh; }
 }
+
+.ct-card-floors { margin: -4px 0 10px; font-size: 0.88rem; line-height: 1.5; color: var(--ct-ink-soft); }
+.ct-credits { margin: 0; display: grid; gap: 12px; }
+.ct-credits dt { font-weight: 700; font-size: 0.92rem; color: var(--ct-navy); }
+.ct-credits dd { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.55; }
+.ct-credits a { color: var(--ct-navy); }
+.ct-credits-license { display: block; color: var(--ct-ink-soft); font-size: 0.82rem; }
+@media (max-width: 480px) { .ct-dock { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 36px); } }

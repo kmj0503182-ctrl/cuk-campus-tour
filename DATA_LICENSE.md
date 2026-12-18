@@ -1,0 +1,32 @@
+# 데이터 출처와 라이선스
+
+이 저장소의 코드와 별개로, 투어에 쓰인 데이터와 이미지는 아래 조건을 따릅니다.
+화면에서도 오른쪽 아래 "출처 · 라이선스"에서 같은 내용을 볼 수 있습니다(`app/src/lib/campus-data.ts`의 `CREDITS`).
+
+## OpenStreetMap 파생 데이터 (ODbL 1.0)
+
+`app/src/lib/campus-geo.json`의 건물 윤곽(`buildings`, `wings`, `context`)은
+OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이스입니다.
+
+- 출처: © OpenStreetMap contributors — https://www.openstreetmap.org/copyright
+- 라이선스: Open Database License 1.0 — https://opendatacommons.org/licenses/odbl/1-0/
+- 이 파일을 다시 쓰거나 고쳐 배포할 때도 같은 ODbL 조건과 출처 표기가 필요합니다.
+
+가공 내용
+
+- 위경도를 투어 좌표(1칸 = 3m)로 바꾸었습니다.
+- 미카엘관 윤곽을 본관(`michael`)과 교수연구동(`michael-lab`)으로 나누었습니다(학교 캠퍼스맵 13·14번 위치 기준).
+- 층수는 OpenStreetMap 값 대신 현장 확인 값을 씁니다(`app/src/lib/campus-data.ts`). 확인 전인 건물은 "층수 미확정"으로 표시합니다.
+
+## 지형(`elev`)
+
+출입구 층 사이 높이 차이(김수환관 1층↔4층, 니콜스관 1층↔4층)를 기준으로 만든 단순화한 단 모양 지형입니다.
+화면에서는 층고 3.7m에 맞춰 같은 비율로 늘려 씁니다. 실제 지반고와 다르며, 경사 수치 안내에는 쓰지 않습니다.
+
+## 학교 자료
+
+- `app/public/assets/campus-map-full.webp`, `app/public/assets/campus-ground.webp`: 가톨릭대학교 배리어프리 캠퍼스맵을 바탕으로 한 이미지입니다. 저작권은 가톨릭대학교에 있습니다.
+- `app/public/assets/cuk-emblem.png` 및 앱 아이콘: 가톨릭대학교 엠블럼. 저작권은 가톨릭대학교에 있습니다.
+- 편의시설 정보: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사.
+
+학교 자료는 오픈 라이선스가 아니므로 이 저장소 밖에서 다시 쓰려면 학교의 허락이 필요합니다.

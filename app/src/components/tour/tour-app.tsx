@@ -4,6 +4,9 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import {
   ACCESS_SOURCE,
   BUILDINGS,
+  CREDITS,
+  OSM_COPYRIGHT_URL,
+  floorText,
   ELEVATORS,
   SURVEY_2026,
   MEMO_BUILDING,
@@ -16,7 +19,7 @@ import {
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import type { CampusScene, Mood } from "./campus-scene";
 
-type DialogKind = "help" | "write" | "browse" | "map" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "credits" | null;
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -255,7 +258,19 @@ export function TourApp() {
         <span aria-hidden="true" /> 노란 길은 급한 경사로예요 (전동휠체어 권장)
       </p>
 
-      <p className="ct-foot">가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.</p>
+      <p className="ct-foot">
+        가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.{" "}
+        <span className="ct-attrib">
+          지도 데이터{" "}
+          <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
+            © OpenStreetMap contributors
+          </a>
+          {" · "}
+          <button type="button" onClick={() => setDialog("credits")}>
+            출처 · 라이선스
+          </button>
+        </span>
+      </p>
 
       <ElevatorDialog
         lift={liftFor}
@@ -270,6 +285,7 @@ export function TourApp() {
       />
       <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
+      <CreditsDialog open={dialog === "credits"} onClose={closeDialog} />
       <WriteDialog
         open={dialog === "write"}
         onClose={closeDialog}
@@ -318,6 +334,7 @@ function BuildingCard({
         </button>
       </div>
       <p className="ct-card-intro">{b.intro}</p>
+      {floorText(b) && <p className="ct-card-floors">{floorText(b)}</p>}
       <ul className="ct-card-details">
         {b.details.map((d) => (
           <li key={d}>{d}</li>
@@ -485,6 +502,37 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
       <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
         알겠어요
       </button>
+    </dialog>
+  );
+}
+
+function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useDialog(open, onClose);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--credits" aria-labelledby="ct-credits-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-credits-title">출처 · 라이선스</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="출처 · 라이선스 닫기">
+          ✕
+        </button>
+      </div>
+      <dl className="ct-credits">
+        {CREDITS.map((c) => (
+          <div key={c.what}>
+            <dt>{c.what}</dt>
+            <dd>
+              {c.href ? (
+                <a href={c.href} target="_blank" rel="noopener noreferrer">
+                  {c.source}
+                </a>
+              ) : (
+                c.source
+              )}
+              {c.license && <span className="ct-credits-license">{c.license}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </dialog>
   );
 }
