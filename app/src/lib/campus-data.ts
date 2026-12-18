@@ -18,6 +18,8 @@ export type Building = {
   dome?: boolean;
   facade?: "grid" | "vertical"; // 창 모양. 없으면 grid(층마다 네모 창)
   brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
+  roofPanels?: boolean; // 지붕 위 태양광 패널
+  roofTop?: string; // 지붕 면 색(없으면 roof). roof는 지붕 끝선 색으로도 써요
   unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유
   heightNote?: string; // 층수 안내에 덧붙일 메모
   wall: string;
@@ -136,7 +138,7 @@ export type Credit = { what: string; source: string; license?: string; href?: st
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
 export const CREDITS: Credit[] = [
   {
-    what: "건물 윤곽(평면 모양과 위치)",
+    what: "건물 윤곽(캠퍼스와 주변 동네의 평면 모양과 위치)",
     source: "© OpenStreetMap contributors",
     license: "ODbL 1.0. 이 투어의 campus-geo.json은 OpenStreetMap 데이터를 가공한 파생 데이터예요",
     href: OSM_COPYRIGHT_URL,
@@ -148,6 +150,14 @@ export const CREDITS: Credit[] = [
   {
     what: "건물 높이",
     source: "층수 × 층고 3.7m로 어림한 값이에요. 실제 높이와 다를 수 있어요",
+  },
+  {
+    what: "주변 동네 건물 높이",
+    source: "OpenStreetMap에 층수가 있으면 그 값, 없으면 4층으로 어림했어요",
+  },
+  {
+    what: "지붕 색 · 태양광 패널, 운동장 · 코트 색",
+    source: "위성사진을 보고 색과 재질만 참고했어요(사진을 그대로 쓰거나 따라 그리지 않았어요)",
   },
   {
     what: "지면 높이",
@@ -237,7 +247,7 @@ export const BUILDINGS: Building[] = [
     floorsBelow: 3,
     heightNote: "1~3층 강의실, 4~16층 기숙사. 탑 아래 낮은 부분의 높이는 어림값",
     wall: "#D9775C",
-    roof: "#F1EEE6",
+    roof: "#7DBFA8",
   },
   {
     id: "andrea",
@@ -274,7 +284,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 4,
     wall: "#F2F1EC",
-    roof: "#E7E3DA",
+    roof: "#8CC7A1",
   },
   {
     id: "nichols",
@@ -296,7 +306,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 5,
     wall: "#F3F3EF",
-    roof: "#C9CED8",
+    roof: "#8CC7A1",
   },
   {
     id: "bambino",
@@ -333,6 +343,8 @@ export const BUILDINGS: Building[] = [
     heightNote: "메인 입구(2층)는 언덕 아래, 서브 입구(3층)는 언덕 위",
     brick: true,
     wall: "#C65A4B",
+    roofPanels: true,
+    roofTop: "#CFCFCA",
     roof: "#ECE6DC",
   },
   {
@@ -367,6 +379,8 @@ export const BUILDINGS: Building[] = [
     floors: 4,
     brick: true,
     wall: "#C65A4B",
+    roofPanels: true,
+    roofTop: "#CFCFCA",
     roof: "#3F6FB5",
   },
   {
@@ -384,7 +398,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 4,
     wall: "#F3F3EF",
-    roof: "#5BBEC6",
+    roof: "#D5D8D6",
   },
   {
     id: "michael-lab",
@@ -397,7 +411,7 @@ export const BUILDINGS: Building[] = [
     floors: 9,
     heightNote: "미카엘관 본관 출입구 지면 기준",
     wall: "#F3F3EF",
-    roof: "#5BBEC6",
+    roof: "#D5D8D6",
   },
   {
     id: "library",
@@ -414,6 +428,8 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 5,
     wall: "#ECE9F3",
+    roofPanels: true,
+    roofTop: "#CFCFCA",
     roof: "#3E7D5E",
   },
   {
@@ -452,6 +468,8 @@ export const BUILDINGS: Building[] = [
     brick: true,
     facade: "vertical",
     wall: "#C65A4B",
+    roofPanels: true,
+    roofTop: "#CFCFCA",
     roof: "#ECE6DC",
   },
   {
@@ -486,6 +504,58 @@ export const BUILDINGS: Building[] = [
     floors: 3,
     wall: "#F4F4F0",
     roof: "#E3DED4",
+  },
+  {
+    id: "convention",
+    mapNo: "",
+    name: "성심컨벤션센터",
+    shortName: "컨벤션센터",
+    intro: "김수환관 바로 옆에 있는 컨벤션센터예요.",
+    details: ["행사·회의 공간"],
+    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
+    floors: 3,
+    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
+    wall: "#E8E6E0",
+    roof: "#7DBFA8",
+  },
+  {
+    id: "intl",
+    mapNo: "",
+    name: "국제교류관",
+    shortName: "국제교류관",
+    intro: "다솔관 가까이에 있는 건물이에요.",
+    details: [],
+    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
+    floors: 3,
+    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
+    wall: "#E8E6E0",
+    roof: "#C9CCCB",
+  },
+  {
+    id: "paul",
+    mapNo: "",
+    name: "바오로관",
+    shortName: "바오로관",
+    intro: "국제교류관 옆에 있는 건물이에요.",
+    details: [],
+    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
+    floors: 3,
+    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
+    wall: "#E8E6E0",
+    roof: "#C9CCCB",
+  },
+  {
+    id: "convent",
+    mapNo: "",
+    name: "수녀원",
+    shortName: "수녀원",
+    intro: "예수성심성당 가까이, 투어 지도 가장자리 바깥에 있는 수녀원이에요. 걸어서는 갈 수 없어요.",
+    details: [],
+    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
+    floors: 3,
+    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
+    wall: "#E8E6E0",
+    roof: "#C9CCCB",
   },
 ];
 

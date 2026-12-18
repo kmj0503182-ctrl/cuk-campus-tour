@@ -42,6 +42,8 @@ type Geo = {
   map: { href: string; width: number; height: number; origin: Pt; pxPerUnit: number };
   gate: [Pt, Pt];
   trees: [number, number, number][];
+  forest?: [number, number, number][];
+  town?: [number, Pt[]][]; // 주변 동네 건물 [층수(0 = 모름), 윤곽] // 숲(언덕·녹지) 나무: 바닥 그림의 녹지에서 길·포장면과 떨어진 곳만
 };
 const GEO = geoJson as unknown as Geo;
 // 1칸 = unitMeters(3m). 한 층 높이를 투어 기본 층고(3.7m)에 맞춰요.
@@ -216,6 +218,8 @@ export class CampusScene {
   private sunOffset = new THREE.Vector3(60, 90, 40);
   private sideMats: THREE.MeshStandardMaterial[] = [];
   private cornices: THREE.BufferGeometry[] = [];
+  private panelTex: THREE.Texture | null = null;
+  private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
   private legs: THREE.Mesh[] = [];
@@ -247,6 +251,7 @@ export class CampusScene {
     const w = container.clientWidth || 1;
     const h = container.clientHeight || 1;
     const lowEnd = w < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
+    this.lowEnd = lowEnd;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 1.75));
@@ -294,12 +299,14 @@ export class CampusScene {
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
     for (const poly of GEO.context) this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false);
+    this.buildTown();
     this.buildCornices();
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
     this.buildUphillPath();
     this.buildPlaza();
     this.buildTrees();
+    this.buildForest();
     this.buildAvatar();
     this.scene.add(this.memoGroup);
 
@@ -426,6 +433,32 @@ export class CampusScene {
     return out;
   }
 
+  // 태양광 패널 지붕 무늬 한 장(가로·세로 3칸 반복). 지붕 윗면 UV는 월드 좌표라 건물 크기와 상관없이 같은 크기로 깔려요.
+  private panelTexture() {
+    if (this.panelTex) return this.panelTex;
+    const S = 128;
+    const cv = document.createElement("canvas");
+    cv.width = S;
+    cv.height = S;
+    const c = cv.getContext("2d")!;
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, S, S);
+    for (const y of [10, 70]) {
+      c.fillStyle = "#33496E";
+      c.fillRect(8, y, S - 16, 46);
+      c.fillStyle = "rgba(190,210,235,0.55)";
+      for (let x = 8; x < S - 8; x += 19) c.fillRect(x, y, 1.5, 46);
+      c.fillRect(8, y + 23, S - 16, 1.5);
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(1 / 3, 1 / 3);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    this.panelTex = t;
+    return t;
+  }
+
   // 공유 무늬를 복제(이미지는 GPU에 한 번만 올라가요)해 건물마다 층 경계를 맞춰요.
   private placedTexture(t: THREE.Texture, wallHeight: number, fh: number) {
     const c = t.clone();
@@ -443,7 +476,7 @@ export class CampusScene {
     wall: string,
     roof: string,
     windows = true,
-    style: { facade?: "grid" | "vertical"; brick?: boolean; fh?: number } = {},
+    style: { facade?: "grid" | "vertical"; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean } = {},
   ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     const base = Math.min(...ys) - 0.4;
@@ -465,7 +498,10 @@ export class CampusScene {
       this.sideMats.push(m);
       side = m;
     } else side = mat(wall);
-    const mesh = new THREE.Mesh(geo, [mat(roof), side]);
+    const roofMat = style.panels
+      ? new THREE.MeshStandardMaterial({ color: style.roofTop ?? roof, map: this.panelTexture(), roughness: 0.6 })
+      : mat(style.roofTop ?? roof);
+    const mesh = new THREE.Mesh(geo, [roofMat, side]);
     mesh.position.y = base;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -475,12 +511,51 @@ export class CampusScene {
     return { mesh, top };
   }
 
-  // 지붕 끝선(처마·난간 느낌): 윤곽을 조금 키운 얇은 띠. 모든 건물 것을 한 덩어리로 합쳐 그려요.
+  // 주변 동네 건물: 낮은 상자들을 한 덩어리로 합쳐 한 번에 그려요(그림자는 받기만).
+  // 투어 바닥 안에 있는 건물만 걸어서 지나갈 수 없게 막아요.
+  private buildTown() {
+    const list = GEO.town ?? [];
+    if (!list.length) return;
+    const { min, max } = GEO.ground;
+    const palette = ["#E4DDD0", "#D9D2C4", "#CFC9BE", "#C9B9A6", "#B98F7A", "#E8E4DC", "#D6CFC0"];
+    const geos: THREE.BufferGeometry[] = [];
+    list.forEach(([floors, poly], i) => {
+      const ys = poly.map(([x, z]) => terrainY(x, z));
+      const base = Math.min(...ys) - 0.4;
+      const top = Math.max(...ys) + ((floors || 4) * 3) / GEO.unitMeters;
+      const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, base, 0);
+      geo.deleteAttribute("uv");
+      const flat = geo.toNonIndexed();
+      geo.dispose();
+      const col = new THREE.Color(palette[i % palette.length]);
+      const n = flat.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) col.toArray(colors, k * 3);
+      flat.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      geos.push(flat);
+      const [cx, cz] = centroid(poly);
+      if (cx > min[0] && cx < max[0] && cz > min[1] && cz < max[1]) this.solids.push(poly);
+    });
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9 }));
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+  }
+
+  // 지붕 끝선(처마·난간 느낌): 윤곽 둘레의 얇은 띠. 모든 건물 것을 한 덩어리로 합쳐 그려요.
   private addCornice(poly: Pt[], top: number, roof: string) {
     const [cx, cz] = centroid(poly);
     const r = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) || 1;
     const k = 1 + 0.3 / r;
     const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * k, -(cz + (z - cz) * k))));
+    // 가운데는 비워 띠 모양으로(지붕 면이 보이도록). 안쪽은 원래 윤곽보다 조금 안으로.
+    const ki = 1 - 0.25 / r;
+    shape.holes.push(new THREE.Path(poly.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * ki, -(cz + (z - cz) * ki)))));
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     geo.translate(0, top - 0.1, 0);
@@ -509,7 +584,7 @@ export class CampusScene {
     if (!poly) return;
     const group = new THREE.Group();
     const fh = storey(b);
-    const look = { facade: b.facade, brick: b.brick, fh };
+    const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels };
     const { mesh, top } = this.extrude(poly, b.floors * fh, b.wall, b.roof, true, look);
     this.scene.remove(mesh);
     group.add(mesh);
@@ -1029,6 +1104,28 @@ export class CampusScene {
       this.scene.add(bench);
       this.addLamp(px + Math.sin(a + 0.6) * 7.5, pz + Math.cos(a + 0.6) * 7.5);
     }
+  }
+
+  // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
+  private buildForest() {
+    const all = GEO.forest ?? [];
+    const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
+    if (!list.length) return;
+    const geo = new THREE.IcosahedronGeometry(1.25, 0);
+    const crown = new THREE.InstancedMesh(geo, mat("#ffffff"), list.length);
+    const greens = ["#5E9A63", "#6FAE6C", "#4F8A58", "#7DB474", "#668F55"];
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    list.forEach(([x, z, sc], i) => {
+      e.set(0, (i * 2.399) % (Math.PI * 2), 0);
+      q.setFromEuler(e);
+      m.compose(new THREE.Vector3(x, terrainY(x, z) + 1.4 * sc, z), q, new THREE.Vector3(sc, sc * 1.25, sc));
+      crown.setMatrixAt(i, m);
+      crown.setColorAt(i, new THREE.Color(greens[i % greens.length]));
+    });
+    crown.receiveShadow = true;
+    this.scene.add(crown);
   }
 
   private buildTrees() {
