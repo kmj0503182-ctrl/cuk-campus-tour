@@ -16,6 +16,8 @@ export type Building = {
   floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
   tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
+  facade?: "grid" | "vertical"; // 창 모양. 없으면 grid(층마다 네모 창)
+  brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
   unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유
   heightNote?: string; // 층수 안내에 덧붙일 메모
   wall: string;
@@ -158,8 +160,14 @@ export const CREDITS: Credit[] = [
     href: "https://registry.opendata.aws/terrain-tiles/",
   },
   {
-    what: "전체 지도 · 바닥 그림",
-    source: "가톨릭대학교 배리어프리 캠퍼스맵을 바탕으로 했어요. 저작권은 가톨릭대학교에 있어요",
+    what: "전체 지도",
+    source: "가톨릭대학교 배리어프리 캠퍼스맵. 저작권은 가톨릭대학교에 있어요",
+  },
+  {
+    what: "바닥 그림",
+    source:
+      "가톨릭대학교 배리어프리 캠퍼스맵(포장면·잔디·노란 경사로)에 © OpenStreetMap contributors의 도로·운동장·주거지 자료(Overture Maps 배포본)를 더해 그렸어요",
+    href: OSM_COPYRIGHT_URL,
   },
   {
     what: "편의시설 · 접근성 정보",
@@ -246,6 +254,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 8,
     unconfirmed: "현장 확인 전",
+    brick: true,
     wall: "#C9604F",
     roof: "#F4F1EA",
   },
@@ -322,6 +331,7 @@ export const BUILDINGS: Building[] = [
     floors: 5,
     floorsBelow: 2,
     heightNote: "메인 입구(2층)는 언덕 아래, 서브 입구(3층)는 언덕 위",
+    brick: true,
     wall: "#C65A4B",
     roof: "#ECE6DC",
   },
@@ -355,6 +365,7 @@ export const BUILDINGS: Building[] = [
       "Hall 1855 휠체어 출입·객석: 적정 / 식당 키오스크와 휠체어 좌석: 적정",
     ],
     floors: 4,
+    brick: true,
     wall: "#C65A4B",
     roof: "#3F6FB5",
   },
@@ -419,6 +430,7 @@ export const BUILDINGS: Building[] = [
       "모니카홀 휠체어 출입·객석: 적정 / 지하1층 장애인 주차 5면(콘서트홀과 함께)",
     ],
     floors: 6,
+    brick: true,
     wall: "#D98A55",
     roof: "#7A3B2E",
   },
@@ -437,6 +449,8 @@ export const BUILDINGS: Building[] = [
       "장애인 전용 주차구역: 2면",
     ],
     floors: 5,
+    brick: true,
+    facade: "vertical",
     wall: "#C65A4B",
     roof: "#ECE6DC",
   },

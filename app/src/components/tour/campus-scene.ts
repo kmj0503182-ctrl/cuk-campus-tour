@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import geoJson from "../../lib/campus-geo.json";
 import {
@@ -214,6 +215,7 @@ export class CampusScene {
   private plazaLight: THREE.PointLight;
   private sunOffset = new THREE.Vector3(60, 90, 40);
   private sideMats: THREE.MeshStandardMaterial[] = [];
+  private cornices: THREE.BufferGeometry[] = [];
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
   private legs: THREE.Mesh[] = [];
@@ -292,6 +294,7 @@ export class CampusScene {
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
     for (const poly of GEO.context) this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false);
+    this.buildCornices();
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
     this.buildUphillPath();
@@ -360,43 +363,88 @@ export class CampusScene {
     this.scene.add(skirt);
   }
 
-  private facadeTextures(wall: string) {
-    const hit = this.texCache.get(wall);
+  // 외벽 무늬 한 칸 = 가로 1.5칸 × 한 층. 색·창 모양·벽돌 여부가 같으면 캔버스를 함께 써요.
+  private facadeTextures(wall: string, facade: "grid" | "vertical" = "grid", brick = false) {
+    const key = `${wall}|${facade}|${brick ? 1 : 0}`;
+    const hit = this.texCache.get(key);
     if (hit) return hit;
+    const S = 128;
     const mk = (draw: (c: CanvasRenderingContext2D) => void) => {
       const cv = document.createElement("canvas");
-      cv.width = 64;
-      cv.height = 64;
+      cv.width = S;
+      cv.height = S;
       const ctx = cv.getContext("2d")!;
       draw(ctx);
       const t = new THREE.CanvasTexture(cv);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(1 / 1.5, 1 / FLOOR);
       t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
       return t;
     };
-    const win = (c: CanvasRenderingContext2D, color: string) => c.fillRect(14, 16, 36, 30);
+    // 창 자리 [x, y, w, h] (캔버스 위쪽이 그 층의 천장 쪽)
+    const panes: [number, number, number, number][] =
+      facade === "vertical"
+        ? [
+            [18, 18, 26, 92],
+            [84, 18, 26, 92],
+          ]
+        : [[24, 34, 80, 56]];
     const map = mk((c) => {
       c.fillStyle = wall;
-      c.fillRect(0, 0, 64, 64);
-      c.fillStyle = "#8DB4E2";
-      win(c, "");
-      c.fillStyle = "rgba(255,255,255,0.35)";
-      c.fillRect(14, 16, 36, 5);
+      c.fillRect(0, 0, S, S);
+      if (brick) {
+        // 옅은 줄눈: 멀리서는 결만 느껴지도록 대비를 낮게
+        c.fillStyle = "rgba(255,255,255,0.10)";
+        for (let y = 3; y < S; y += 6) c.fillRect(0, y, S, 1);
+      }
+      // 층 사이 슬래브 띠
+      c.fillStyle = "rgba(0,0,0,0.10)";
+      c.fillRect(0, S - 7, S, 7);
+      for (const [x, y, w, h] of panes) {
+        c.fillStyle = "rgba(0,0,0,0.18)"; // 창틀 그늘
+        c.fillRect(x - 3, y - 3, w + 6, h + 6);
+        c.fillStyle = "#7FA9D6";
+        c.fillRect(x, y, w, h);
+        c.fillStyle = "rgba(255,255,255,0.32)"; // 위쪽 반사
+        c.fillRect(x, y, w, Math.round(h * 0.22));
+        c.fillStyle = "rgba(40,55,80,0.55)"; // 창살
+        if (w > h) c.fillRect(x + w / 2 - 1.5, y, 3, h);
+        else c.fillRect(x, y + h / 2 - 1.5, w, 3);
+        c.fillStyle = "rgba(255,255,255,0.55)"; // 창턱
+        c.fillRect(x - 4, y + h + 3, w + 8, 3);
+      }
     });
     const glow = mk((c) => {
       c.fillStyle = "#000";
-      c.fillRect(0, 0, 64, 64);
+      c.fillRect(0, 0, S, S);
       c.fillStyle = "#fff";
-      win(c, "");
+      for (const [x, y, w, h] of panes) c.fillRect(x, y, w, h);
     });
     const out = { map, glow };
-    this.texCache.set(wall, out);
+    this.texCache.set(key, out);
     return out;
   }
 
+  // 공유 무늬를 복제(이미지는 GPU에 한 번만 올라가요)해 건물마다 층 경계를 맞춰요.
+  private placedTexture(t: THREE.Texture, wallHeight: number, fh: number) {
+    const c = t.clone();
+    c.repeat.set(1 / 1.5, 1 / fh);
+    // 옆면 v = (1 - 깊이) / 층높이. 지붕 높이(깊이 = wallHeight)가 층 경계에 오도록 맞춰요.
+    const v = (1 - wallHeight) / fh;
+    c.offset.set(0, -(v - Math.floor(v)));
+    return c;
+  }
+
   // height: 윤곽 안 가장 높은 지면 위로 올라가는 높이(칸). 낮은 쪽은 지면까지 내려가요.
-  private extrude(poly: Pt[], height: number, wall: string, roof: string, windows = true) {
+  private extrude(
+    poly: Pt[],
+    height: number,
+    wall: string,
+    roof: string,
+    windows = true,
+    style: { facade?: "grid" | "vertical"; brick?: boolean; fh?: number } = {},
+  ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     const base = Math.min(...ys) - 0.4;
     const top = Math.max(...ys) + height;
@@ -405,11 +453,12 @@ export class CampusScene {
     geo.rotateX(-Math.PI / 2);
     let side: THREE.Material;
     if (windows) {
-      const t = this.facadeTextures(wall);
+      const t = this.facadeTextures(wall, style.facade, style.brick);
+      const fh = style.fh ?? FLOOR;
       const m = new THREE.MeshStandardMaterial({
-        map: t.map,
+        map: this.placedTexture(t.map, top - base, fh),
         emissive: "#FFC56B",
-        emissiveMap: t.glow,
+        emissiveMap: this.placedTexture(t.glow, top - base, fh),
         emissiveIntensity: 0,
         roughness: 0.85,
       });
@@ -422,7 +471,37 @@ export class CampusScene {
     mesh.receiveShadow = true;
     this.scene.add(mesh);
     this.solids.push(poly);
+    if (windows) this.addCornice(poly, top, roof);
     return { mesh, top };
+  }
+
+  // 지붕 끝선(처마·난간 느낌): 윤곽을 조금 키운 얇은 띠. 모든 건물 것을 한 덩어리로 합쳐 그려요.
+  private addCornice(poly: Pt[], top: number, roof: string) {
+    const [cx, cz] = centroid(poly);
+    const r = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) || 1;
+    const k = 1 + 0.3 / r;
+    const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * k, -(cz + (z - cz) * k))));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: false });
+    geo.rotateX(-Math.PI / 2);
+    geo.translate(0, top - 0.1, 0);
+    geo.deleteAttribute("uv");
+    const col = new THREE.Color(roof).multiplyScalar(0.82);
+    const n = geo.attributes.position.count;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    this.cornices.push(geo.index ? geo.toNonIndexed() : geo);
+  }
+
+  private buildCornices() {
+    if (!this.cornices.length) return;
+    const merged = mergeGeometries(this.cornices, false);
+    for (const g of this.cornices) g.dispose();
+    this.cornices = [];
+    if (!merged) return;
+    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }));
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
   }
 
   private buildBuilding(b: Building) {
@@ -430,12 +509,13 @@ export class CampusScene {
     if (!poly) return;
     const group = new THREE.Group();
     const fh = storey(b);
-    const { mesh, top } = this.extrude(poly, b.floors * fh, b.wall, b.roof);
+    const look = { facade: b.facade, brick: b.brick, fh };
+    const { mesh, top } = this.extrude(poly, b.floors * fh, b.wall, b.roof, true, look);
     this.scene.remove(mesh);
     group.add(mesh);
     // 같은 건물의 별관(예: 김수환관 동관)
     for (const wing of (GEO.wings?.[b.id] ? [GEO.wings[b.id]] : []) as Pt[][]) {
-      const w = this.extrude(wing, b.floors * fh, b.wall, b.roof);
+      const w = this.extrude(wing, b.floors * fh, b.wall, b.roof, true, look);
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }
@@ -445,10 +525,21 @@ export class CampusScene {
     if (b.tower && b.tower > b.floors) {
       const tw = Math.min(sx, sz) * 0.38;
       const th = (b.tower - b.floors) * fh;
-      const tower = new THREE.Mesh(
-        new THREE.BoxGeometry(tw, th, tw),
-        new THREE.MeshStandardMaterial({ map: this.facadeTextures(b.wall).map, roughness: 0.85 }),
-      );
+      // 상자 옆면 UV는 0~1이라, 무늬가 늘어나지 않게 탑 크기만큼 반복해요.
+      const tt = this.facadeTextures(b.wall, b.facade, b.brick);
+      const tmap = tt.map.clone();
+      tmap.repeat.set(tw / 1.5, th / fh);
+      const tglow = tt.glow.clone();
+      tglow.repeat.copy(tmap.repeat);
+      const tmat = new THREE.MeshStandardMaterial({
+        map: tmap,
+        emissive: "#FFC56B",
+        emissiveMap: tglow,
+        emissiveIntensity: 0,
+        roughness: 0.85,
+      });
+      this.sideMats.push(tmat);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, tw), tmat);
       tower.position.set(cx, top + th / 2, cz);
       tower.castShadow = true;
       group.add(tower);
@@ -913,7 +1004,6 @@ export class CampusScene {
     const y = terrainY(x, z);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 6), mat("#2E3A55"));
     post.position.set(x, y + 0.9, z);
-    post.castShadow = true;
     const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), this.lampMat);
     bulb.position.set(x, y + 1.9, z);
     this.scene.add(post, bulb);

@@ -29,7 +29,10 @@ OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이�
 
 ## 학교 자료
 
-- `app/public/assets/campus-map-full.webp`, `app/public/assets/campus-ground.webp`: 가톨릭대학교 배리어프리 캠퍼스맵을 바탕으로 한 이미지입니다. 저작권은 가톨릭대학교에 있습니다.
+- `app/public/assets/campus-map-full.webp`: 가톨릭대학교 배리어프리 캠퍼스맵. 저작권은 가톨릭대학교에 있습니다.
+- `app/public/assets/campus-ground.webp`: 위 캠퍼스맵을 바탕으로 한 바닥 그림입니다(포장면, 잔디, 노란 급경사로는 캠퍼스맵 그대로).
+  여기에 OpenStreetMap 자료(Overture Maps 배포본, ODbL)의 차도, 운동장·코트, 캠퍼스 밖 주거지 구역을 `geoRef`로 옮겨 그렸습니다.
+  운동장은 캠퍼스맵보다 약 25m 남서쪽인 OpenStreetMap 위치에 그렸습니다(건물 윤곽과 같은 자료 기준).
 - `app/public/assets/cuk-emblem.png` 및 앱 아이콘: 가톨릭대학교 엠블럼. 저작권은 가톨릭대학교에 있습니다.
 - 편의시설 정보: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사.
 
