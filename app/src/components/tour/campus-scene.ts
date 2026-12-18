@@ -552,7 +552,7 @@ export class CampusScene {
     group.add(mesh);
     // 같은 건물의 별관(예: 김수환관 동관)
     for (const wing of (GEO.wings?.[b.id] ? [GEO.wings[b.id]] : []) as Pt[][]) {
-      const w = this.extrude(wing, b.floors * fh, b.wall, b.roof, true, look);
+      const w = this.extrude(wing, (b.wingFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }

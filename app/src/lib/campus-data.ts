@@ -13,6 +13,7 @@ export type Building = {
   // 예: 김수환관은 4층 출입구가 높은 쪽 지면에 닿으므로 4~16층 = 13층, 그 아래 1~3층이 floorsBelow.
   floors: number;
   floorsBelow?: number; // 높은 쪽 지면보다 아래에 있는 층 (언덕에 걸친 건물)
+  wingFloors?: number; // 별관(wings) 층수(높은 쪽 지면 위). 없으면 floors
   floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
   tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
@@ -238,10 +239,9 @@ export const BUILDINGS: Building[] = [
       "장애인 전용 주차구역: B1 주차장 10면",
       "점자 안내판: 1층 출입구 / 강의실 진입: 경사로 없음",
     ],
-    floors: 6,
-    tower: 13,
+    floors: 13,
     floorsBelow: 3,
-    heightNote: "1~3층 강의실, 4~16층 기숙사. 탑 아래 낮은 부분의 높이는 어림값",
+    heightNote: "1~3층 강의실·컨벤션, 4~16층 기숙사",
     wall: "#D9775C",
     roof: "#7DBFA8",
   },
@@ -258,8 +258,8 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: B103 옆",
       "주출입구 점형블록: 있음",
     ],
-    floors: 8,
-    unconfirmed: "현장 확인 전",
+    floors: 10,
+    heightNote: "지하 2층, 지상 10층",
     brick: true,
     wall: "#C9604F",
     roof: "#F4F1EA",
@@ -482,7 +482,7 @@ export const BUILDINGS: Building[] = [
       "승강기: 2023년 조사 당시 미설치",
     ],
     floors: 4,
-    unconfirmed: "현장 확인 전",
+    unconfirmed: "약 4층 추정, 현장 확인 전",
     wall: "#C65A4B",
     roof: "#2F6FB5",
   },
@@ -506,11 +506,12 @@ export const BUILDINGS: Building[] = [
     mapNo: "",
     name: "성심컨벤션센터",
     shortName: "컨벤션센터",
-    intro: "김수환관 바로 옆에 있는 컨벤션센터예요.",
+    intro: "김수환관 바로 옆(동관)에 있는 컨벤션센터예요.",
     details: ["행사·회의 공간"],
     access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
-    floors: 3,
-    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
+    floors: 1,
+    floorsBelow: 3,
+    unconfirmed: "사진·OSM 기준 추정, 현장 확인 전",
     wall: "#E8E6E0",
     roof: "#7DBFA8",
   },
