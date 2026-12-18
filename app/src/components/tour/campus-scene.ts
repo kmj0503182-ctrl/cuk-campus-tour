@@ -321,6 +321,7 @@ export class CampusScene {
     this.buildStairs();
     this.buildUphillPath();
     this.buildPlaza();
+    this.buildPlaygroundStructures();
     this.buildTrees();
     this.buildForest();
     this.buildAvatar();
@@ -1190,6 +1191,197 @@ export class CampusScene {
     const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), this.lampMat);
     bulb.position.set(x, y + 1.9, z);
     this.scene.add(post, bulb);
+  }
+
+  // 대운동장 구조물: 구령대, ㄷ자 계단식 스탠드, 남서쪽 주차장
+  private buildPlaygroundStructures() {
+    // 대운동장 로컬 좌표계: 원점 NW(34.5, -5.0), u=북동(긴 변), v=남서(짧은 변)
+    const nwX = 34.5;
+    const nwZ = -5.0;
+    const ux = 0.8367;
+    const uz = -0.5476;
+    const vx = 0.5476;
+    const vz = 0.8367;
+    const yaw = Math.atan2(ux, uz);
+    const pgPt = (s: number, t: number): Pt => [nwX + ux * s + vx * t, nwZ + uz * s + vz * t];
+    // 로컬 (s, t) 중심의 상자 지오메트리를 월드 좌표로 배치
+    const makeBox = (wS: number, h: number, wT: number, s: number, yCenter: number, t: number) => {
+      const g = new THREE.BoxGeometry(wT, h, wS);
+      g.rotateY(yaw);
+      const [wx, wz] = pgPt(s, t);
+      g.translate(wx, yCenter, wz);
+      return g.index ? g.toNonIndexed() : g;
+    };
+    const pushColored = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry, hex: string) => {
+      const col = new THREE.Color(hex);
+      const n = g.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.toArray(colors, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      g.deleteAttribute("uv");
+      list.push(g);
+    };
+
+    // 1. 계단식 스탠드 (노란 칠 4구간: 북서 좌·우, 남서, 북동)
+    const standGeos: THREE.BufferGeometry[] = [];
+    const addStandRun = (
+      s0: number,
+      s1: number,
+      t0: number,
+      t1: number,
+      steps: number,
+      maxH: number,
+      riseDir: "negT" | "negS" | "posS",
+    ) => {
+      const lenS = s1 - s0;
+      const lenT = t1 - t0;
+      const [mx, mz] = pgPt((s0 + s1) / 2, (t0 + t1) / 2);
+      const refY = terrainY(mx, mz);
+      const base = refY - 1.2;
+      for (let i = 0; i < steps; i++) {
+        const f0 = i / steps;
+        const f1 = (i + 1) / steps;
+        const topY = refY + maxH * f1;
+        const h = Math.max(0.25, topY - base);
+        let cs = (s0 + s1) / 2;
+        let ct = (t0 + t1) / 2;
+        let ws = lenS;
+        let wt = lenT;
+        if (riseDir === "negT") {
+          // t1(운동장 쪽)에서 t0(바깥쪽)으로 올라감
+          const ta = t1 - lenT * f0;
+          const tb = t1 - lenT * f1;
+          ct = (ta + tb) / 2;
+          wt = Math.abs(ta - tb) + 0.04;
+        } else if (riseDir === "negS") {
+          // s1(운동장 쪽)에서 s0(주차장 쪽)으로 올라감
+          const sa = s1 - lenS * f0;
+          const sb = s1 - lenS * f1;
+          cs = (sa + sb) / 2;
+          ws = Math.abs(sa - sb) + 0.04;
+        } else {
+          // s0(운동장 쪽)에서 s1(콘서트홀 쪽)으로 올라감
+          const sa = s0 + lenS * f0;
+          const sb = s0 + lenS * f1;
+          cs = (sa + sb) / 2;
+          ws = Math.abs(sb - sa) + 0.04;
+        }
+        standGeos.push(makeBox(ws, h, wt, cs, base + h / 2, ct));
+      }
+    };
+    addStandRun(-1.2, 10.2, -2.8, -0.2, 6, 1.05, "negT"); // 북서 좌측
+    addStandRun(15.4, 33.6, -2.8, -0.2, 6, 1.05, "negT"); // 북서 우측
+    addStandRun(-2.5, -0.2, 0.2, 11.2, 5, 0.88, "negS"); // 남서쪽(주차장 옆)
+    addStandRun(33.0, 35.4, -0.4, 19.0, 6, 1.05, "posS"); // 북동쪽(콘서트홀 쪽)
+
+    const mergedStands = mergeGeometries(standGeos, false);
+    for (const g of standGeos) g.dispose();
+    if (mergedStands) {
+      const m = new THREE.Mesh(mergedStands, mat("#BFBDB6", { roughness: 0.86 }));
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.scene.add(m);
+    }
+
+    // 2. 구령대 (빨간 네모: 북서 변 중앙 좌측, 기단 + 앞계단 + 흰 기둥 + 평지붕)
+    const podGeos: THREE.BufferGeometry[] = [];
+    const ps0 = 10.4;
+    const ps1 = 15.2;
+    const pt0 = -2.5;
+    const pt1 = -0.3;
+    const pCs = (ps0 + ps1) / 2;
+    const pCt = (pt0 + pt1) / 2;
+    const pW = ps1 - ps0;
+    const pD = pt1 - pt0;
+    const [pmx, pmz] = pgPt(pCs, pCt);
+    const pGround = terrainY(pmx, pmz);
+    const pBase = pGround - 0.8;
+    const deckY = pGround + 0.58;
+    // 기단 본체
+    pushColored(podGeos, makeBox(pW, deckY - pBase, pD, pCs, (deckY + pBase) / 2, pCt), "#D8D6D0");
+    // 앞쪽 소계단 3단
+    for (let i = 0; i < 3; i++) {
+      const sy = pGround + ((deckY - pGround) * (3 - i)) / 3;
+      const sh = Math.max(0.15, sy - pBase);
+      pushColored(podGeos, makeBox(1.8, sh, 0.26, pCs, pBase + sh / 2, pt1 + 0.13 + i * 0.24), "#E5E3DD");
+    }
+    // 흰색 기둥 6개 (앞3, 뒤3)
+    const colH = 0.95;
+    for (const sc of [ps0 + 0.25, pCs, ps1 - 0.25]) {
+      for (const tc of [pt0 + 0.22, pt1 - 0.22]) {
+        pushColored(podGeos, makeBox(0.13, colH, 0.13, sc, deckY + colH / 2, tc), "#EFEFEC");
+      }
+    }
+    // 평평한 흰색 지붕(캐노피)
+    const roofY = deckY + colH;
+    pushColored(podGeos, makeBox(pW + 0.35, 0.16, pD + 0.35, pCs, roofY + 0.08, pCt), "#F5F5F2");
+    // 뒤쪽 난간/벽
+    pushColored(podGeos, makeBox(pW, 0.32, 0.1, pCs, deckY + 0.16, pt0 + 0.08), "#E4E2DC");
+
+    const mergedPod = mergeGeometries(podGeos, false);
+    for (const g of podGeos) g.dispose();
+    if (mergedPod) {
+      const m = new THREE.Mesh(
+        mergedPod,
+        new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.78 }),
+      );
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.scene.add(m);
+    }
+    // 구령대 충돌 영역 등록
+    this.solids.push([pgPt(ps0, pt0), pgPt(ps1, pt0), pgPt(ps1, pt1), pgPt(ps0, pt1)]);
+
+    // 3. 대운동장 주차장 (파란 네모: 아스팔트 + 구획선 + 파란 표지판 + 주차 차량)
+    const pkS0 = -9.6;
+    const pkS1 = -3.4;
+    const pkT0 = 1.8;
+    const pkT1 = 13.0;
+    const pkCs = (pkS0 + pkS1) / 2;
+    const pkCt = (pkT0 + pkT1) / 2;
+    const pkW = pkS1 - pkS0;
+    const pkL = pkT1 - pkT0;
+    const [pkx, pkz] = pgPt(pkCs, pkCt);
+    const pkY = terrainY(pkx, pkz);
+
+    const lotGeos: THREE.BufferGeometry[] = [];
+    // 아스팔트 바닥판 (아래쪽을 지형 속으로 충분히 내려 붕 뜨지 않게)
+    pushColored(lotGeos, makeBox(pkW, 0.24, pkL, pkCs, pkY - 0.02, pkCt), "#7B7F87");
+    // 주차 구획선 (양쪽 각 6면)
+    for (let i = 0; i <= 6; i++) {
+      const tt = pkT0 + 0.9 + i * 1.55;
+      pushColored(lotGeos, makeBox(1.9, 0.03, 0.08, pkS0 + 1.15, pkY + 0.115, tt), "#F2F2EE");
+      pushColored(lotGeos, makeBox(1.9, 0.03, 0.08, pkS1 - 1.15, pkY + 0.115, tt), "#F2F2EE");
+    }
+    // 파란 주차장 표지판 (입구 남쪽 모서리)
+    pushColored(lotGeos, makeBox(0.08, 1.1, 0.08, pkS0 + 0.35, pkY + 0.55, pkT1 - 0.35), "#9CA3AF");
+    pushColored(lotGeos, makeBox(0.45, 0.45, 0.08, pkS0 + 0.35, pkY + 1.15, pkT1 - 0.35), "#2563EB");
+
+    // 주차된 로우폴리 자동차 5대
+    const cars: [number, number, string][] = [
+      [pkS0 + 1.2, pkT0 + 1.65, "#C83E3B"], // 붉은 차
+      [pkS0 + 1.2, pkT0 + 3.2, "#E8EAEF"], // 흰 차
+      [pkS0 + 1.2, pkT0 + 6.3, "#4B5563"], // 진회색 차
+      [pkS1 - 1.2, pkT0 + 4.75, "#D1D5DB"], // 은색 차
+      [pkS1 - 1.2, pkT0 + 9.4, "#F3F4F6"], // 흰 차
+    ];
+    for (const [cs, ct, color] of cars) {
+      const cy = pkY + 0.1;
+      pushColored(lotGeos, makeBox(1.35, 0.34, 0.68, cs, cy + 0.19, ct), color);
+      pushColored(lotGeos, makeBox(0.75, 0.24, 0.58, cs - 0.05, cy + 0.46, ct), "#DCE4EE");
+    }
+
+    const mergedLot = mergeGeometries(lotGeos, false);
+    for (const g of lotGeos) g.dispose();
+    if (mergedLot) {
+      const m = new THREE.Mesh(
+        mergedLot,
+        new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82 }),
+      );
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.scene.add(m);
+    }
   }
 
   private buildPlaza() {
