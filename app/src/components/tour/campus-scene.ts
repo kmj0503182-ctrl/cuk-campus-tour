@@ -27,7 +27,13 @@ type Pt = [number, number];
 type Geo = {
   unitMeters: number;
   ground: { min: Pt; max: Pt; texture: string };
-  elev: { grid: number[][]; min: Pt; max: Pt; levels: { low: number; high: number; top: number } };
+  elev: {
+    grid: number[][];
+    min: Pt;
+    max: Pt;
+    levels: { low: number; high: number; top: number };
+    trendM?: { a: number; bx: number; bz: number };
+  };
   wings?: Record<string, Pt[][] | Pt[]>;
   buildings: Record<string, Pt[]>;
   context: Pt[][];
@@ -59,7 +65,8 @@ export function toMapRatio(x: number, z: number) {
 }
 export const MAP_IMAGE = GEO.map;
 
-export function terrainY(x: number, z: number) {
+// 출입구 층 관계로 만든 계단식 단 높이(칸). 높이 단계(levelAt) 판정은 이 값으로 해요.
+function tierY(x: number, z: number) {
   const { grid, min, max } = GEO.elev;
   const rows = grid.length - 1;
   const cols = grid[0].length - 1;
@@ -74,11 +81,23 @@ export function terrainY(x: number, z: number) {
   return (a * (1 - fv) + b * fv) * ELEV_SCALE;
 }
 
+// 실제 지반고의 큰 흐름(정문 쪽이 낮고 북쪽 성심관·약학관 쪽이 높음)을 단 높이에 더해요.
+// trendM은 AWS Terrain Tiles(SRTM 기반) 고도를 건물 밖 지점에서 비교해 맞춘 완만한 평면(m, 정문 = 0)이에요.
+// 30m 해상도 지표면 모델이라 지붕 높이가 섞이므로 큰 흐름만 쓰고, 출입구 사이 높이 차이는 단 높이를 그대로 따라요.
+function trendY(x: number, z: number) {
+  const t = GEO.elev.trendM;
+  return t ? (t.a + t.bx * x + t.bz * z) / GEO.unitMeters : 0;
+}
+
+export function terrainY(x: number, z: number) {
+  return tierY(x, z) + trendY(x, z);
+}
+
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
 export function levelAt(x: number, z: number) {
   const { levels } = GEO.elev;
   const [low, high, top] = [levels.low, levels.high, levels.top].map((v) => v * ELEV_SCALE);
-  const y = terrainY(x, z);
+  const y = tierY(x, z);
   return y < (low + high) / 2 ? 0 : y < (high + top) / 2 ? 1 : 2;
 }
 
@@ -335,7 +354,8 @@ export class CampusScene {
     // 바깥 녹지
     const skirt = new THREE.Mesh(new THREE.CircleGeometry(420, 48), mat("#A9D49B"));
     skirt.rotation.x = -Math.PI / 2;
-    skirt.position.set(min[0] + W / 2, -0.6, min[1] + D / 2);
+    const edgeLow = Math.min(...[min, max, [min[0], max[1]], [max[0], min[1]]].map(([x, z]) => trendY(x, z)), 0);
+    skirt.position.set(min[0] + W / 2, edgeLow - 0.6, min[1] + D / 2);
     skirt.receiveShadow = true;
     this.scene.add(skirt);
   }

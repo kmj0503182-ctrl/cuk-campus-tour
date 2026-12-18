@@ -149,7 +149,13 @@ export const CREDITS: Credit[] = [
   },
   {
     what: "지면 높이",
-    source: "건물 출입구 층의 높이 차이를 기준으로 만든 단순화한 지형이에요. 실제 경사 수치는 현장 측정값만 안내해요",
+    source:
+      "출입구 층 사이 높이 차이로 만든 단 모양 지형에, 실제 고도의 큰 흐름(정문 약 40m → 북쪽 약 85m)을 완만하게 더했어요. 실제 경사 수치는 현장 측정값만 안내해요",
+  },
+  {
+    what: "고도 자료",
+    source: "AWS Terrain Tiles (Mapzen/Tilezen, SRTM 등 공개 고도 자료 기반)",
+    href: "https://registry.opendata.aws/terrain-tiles/",
   },
   {
     what: "전체 지도 · 바닥 그림",
