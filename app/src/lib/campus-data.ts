@@ -109,6 +109,29 @@ export const UPHILL_PATH = {
   ] as [number, number][],
 };
 
+// 엘리베이터를 타지 않고 걸어서 층 사이를 오갈 수 있는 야외 계단
+export type Stair = {
+  id: string;
+  label: string;
+  from: [number, number]; // 아래쪽 입구(월드 좌표 [x, z])
+  to: [number, number]; // 계단 끝(월드 좌표 [x, z])
+  landing?: [number, number]; // 위쪽 참 끝(선택)
+  width: number; // 계단 폭(칸)
+  steps: number; // 단 수
+};
+
+export const STAIRS: Stair[] = [
+  {
+    id: "kimsuhwan-stairs",
+    label: "계단 (1층 ↔ 4층 사잇길)",
+    from: [-43.9, 43.2],
+    to: [-43.5, 38.8],
+    landing: [-43.3, 37.6],
+    width: 1.5,
+    steps: 16,
+  },
+];
+
 // 2026 장애학생지원센터 시설조사(진행 중) 중 접근로·주차 항목 메모
 export const SURVEY_2026: Record<string, string[]> = {
   kimsuhwan: [

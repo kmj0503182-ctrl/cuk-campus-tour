@@ -10,10 +10,12 @@ import {
   ELEVATORS,
   FLOOR_HEIGHT_M,
   MEMO_BUILDING,
+  STAIRS,
   UPHILL_PATH,
   memoHex,
   type Building,
   type Lift,
+  type Stair,
 } from "../../lib/campus-data";
 
 export type Mood = "day" | "sunset";
@@ -238,6 +240,21 @@ export class CampusScene {
   private pointer = new THREE.Vector2();
   private texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>();
   private lifts: { cfg: Lift; low: THREE.Vector3; high: THREE.Vector3; armed: { up: boolean; down: boolean } }[] = [];
+  private stairZones: {
+    cfg: Stair;
+    ax: number;
+    az: number;
+    bx: number;
+    bz: number;
+    ex: number;
+    ez: number;
+    ux: number;
+    uz: number;
+    len: number;
+    totalLen: number;
+    y0: number;
+    y1: number;
+  }[] = [];
   private pending: THREE.Vector3 | null = null;
   private queue: THREE.Vector3[] = [];
   private walkGrid: Int8Array | null = null;
@@ -301,6 +318,7 @@ export class CampusScene {
     this.buildCornices();
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
+    this.buildStairs();
     this.buildUphillPath();
     this.buildPlaza();
     this.buildTrees();
@@ -790,6 +808,134 @@ export class CampusScene {
     }
   }
 
+  // 엘리베이터를 타지 않고 걸어서 오르내리는 흰색 야외 계단
+  private buildStairs() {
+    for (const cfg of STAIRS) {
+      const [ax, az] = cfg.from;
+      const [bx, bz] = cfg.to;
+      const [ex, ez] = cfg.landing ?? cfg.to;
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len;
+      const uz = dz / len;
+      const yaw = Math.atan2(dx, dz);
+      const totalLen = Math.hypot(ex - ax, ez - az) || len;
+      const y0 = terrainY(ax, az);
+      const y1 = terrainY(ex, ez);
+      const base = Math.min(y0, y1) - 0.6;
+
+      this.stairZones.push({ cfg, ax, az, bx, bz, ex, ez, ux, uz, len, totalLen, y0, y1 });
+
+      const stepGeos: THREE.BufferGeometry[] = [];
+      const tread = len / cfg.steps;
+      for (let i = 0; i < cfg.steps; i++) {
+        const t = (i + 0.5) / cfg.steps;
+        const topY = y0 + ((y1 - y0) * (i + 1)) / cfg.steps;
+        const h = Math.max(0.2, topY - base);
+        const g = new THREE.BoxGeometry(cfg.width, h, tread + 0.04);
+        g.rotateY(yaw);
+        g.translate(ax + dx * t, base + h / 2, az + dz * t);
+        stepGeos.push(g.index ? g.toNonIndexed() : g);
+      }
+      if (cfg.landing) {
+        const landLen = Math.hypot(ex - bx, ez - bz) + 0.12;
+        const lh = Math.max(0.3, y1 - base);
+        const lg = new THREE.BoxGeometry(cfg.width, lh, landLen);
+        lg.rotateY(yaw);
+        lg.translate((bx + ex) / 2, base + lh / 2, (bz + ez) / 2);
+        stepGeos.push(lg.index ? lg.toNonIndexed() : lg);
+      }
+      const mergedSteps = mergeGeometries(stepGeos, false);
+      for (const g of stepGeos) g.dispose();
+
+      const railGeos: THREE.BufferGeometry[] = [];
+      const railH = 0.42;
+      const slopeLen = Math.hypot(len, y1 - y0);
+      const pitch = Math.atan2(y1 - y0, len);
+      const rx = -uz;
+      const rz = ux;
+      for (const side of [-1, 1]) {
+        const off = side * (cfg.width / 2 + 0.05);
+        // 경사 손잡이
+        const bar = new THREE.BoxGeometry(0.08, 0.08, slopeLen);
+        bar.rotateX(-pitch);
+        bar.rotateY(yaw);
+        bar.translate(ax + dx * 0.5 + rx * off, (y0 + y1) / 2 + railH, az + dz * 0.5 + rz * off);
+        railGeos.push(bar.index ? bar.toNonIndexed() : bar);
+        // 난간 기둥
+        for (const t of [0.05, 0.35, 0.68, 0.98]) {
+          const py = y0 + (y1 - y0) * t;
+          const post = new THREE.BoxGeometry(0.08, railH + 0.1, 0.08);
+          post.rotateY(yaw);
+          post.translate(ax + dx * t + rx * off, py + railH / 2, az + dz * t + rz * off);
+          railGeos.push(post.index ? post.toNonIndexed() : post);
+        }
+      }
+      const mergedRails = mergeGeometries(railGeos, false);
+      for (const g of railGeos) g.dispose();
+
+      const group = new THREE.Group();
+      if (mergedSteps) {
+        const mesh = new THREE.Mesh(mergedSteps, mat("#F5F4F0", { roughness: 0.78 }));
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+      if (mergedRails) {
+        const rail = new THREE.Mesh(mergedRails, mat("#DDE1E6", { roughness: 0.55, metalness: 0.12 }));
+        rail.castShadow = true;
+        group.add(rail);
+      }
+      group.traverse((o) => {
+        o.userData.stairId = cfg.id;
+      });
+      this.scene.add(group);
+      this.pickables.push(group);
+      this.addLabel(cfg.label, new THREE.Vector3(ax + dx * 0.5, (y0 + y1) / 2 + 1.9, az + dz * 0.5), "lift");
+    }
+  }
+
+  private stairSurfaceY(x: number, z: number): number | null {
+    for (const s of this.stairZones) {
+      const rx = x - s.ax;
+      const rz = z - s.az;
+      const along = rx * s.ux + rz * s.uz;
+      const across = Math.abs(rx * -s.uz + rz * s.ux);
+      if (along >= -0.75 && along <= s.totalLen + 0.75 && across <= s.cfg.width / 2 + 0.45) {
+        const t = Math.max(0, Math.min(1, along / s.len));
+        return s.y0 + (s.y1 - s.y0) * t;
+      }
+    }
+    return null;
+  }
+
+  private surfaceY(x: number, z: number) {
+    const sy = this.stairSurfaceY(x, z);
+    return sy === null ? terrainY(x, z) : Math.max(terrainY(x, z), sy);
+  }
+
+  private walkStair(id: string) {
+    const s = this.stairZones.find((z) => z.cfg.id === id);
+    if (!s) return;
+    const ap = this.avatar.position;
+    const bx = s.ax - s.ux * 1.1;
+    const bz = s.az - s.uz * 1.1;
+    const tx = s.ex + s.ux * 1.4;
+    const tz = s.ez + s.uz * 1.4;
+    const bottom = new THREE.Vector3(bx, terrainY(bx, bz), bz);
+    const top = new THREE.Vector3(tx, terrainY(tx, tz), tz);
+    const goUp = Math.hypot(ap.x - bx, ap.z - bz) <= Math.hypot(ap.x - tx, ap.z - tz);
+    this.pending = null;
+    if (goUp) {
+      const approach = this.findPath(ap, bottom);
+      this.walkPath([...approach, new THREE.Vector3(s.ax, s.y0, s.az), new THREE.Vector3(s.bx, s.y1, s.bz), top]);
+    } else {
+      const approach = this.findPath(ap, top);
+      this.walkPath([...approach, new THREE.Vector3(s.bx, s.y1, s.bz), new THREE.Vector3(s.ax, s.y0, s.az), bottom]);
+    }
+  }
+
   // 니콜스관 4층 출입구에서 다솔관·학생미래인재관 사이로 오르는 길 표시
   private buildUphillPath() {
     const pts = UPHILL_PATH.points;
@@ -1274,6 +1420,11 @@ export class CampusScene {
         this.cb.onMemoZone();
         return;
       }
+      const stairId = h.object.userData.stairId as string | undefined;
+      if (stairId) {
+        this.walkStair(stairId);
+        return;
+      }
       const id = h.object.userData.buildingId as string | undefined;
       if (id) {
         const b = BUILDINGS.find((x) => x.id === id);
@@ -1369,16 +1520,19 @@ export class CampusScene {
         [move.x, 0],
         [0, move.z],
       ]) {
-        const rise = Math.abs(terrainY(p.x + mx, p.z + mz) - p.y) / (Math.hypot(mx, mz) || 1);
-        if ((mx || mz) && rise < ELEV_SCALE && !this.blocked(p.x + mx, p.z + mz)) {
-          p.x += mx;
-          p.z += mz;
+        const nx = p.x + mx;
+        const nz = p.z + mz;
+        const onStair = this.stairSurfaceY(p.x, p.z) !== null || this.stairSurfaceY(nx, nz) !== null;
+        const rise = Math.abs(this.surfaceY(nx, nz) - p.y) / (Math.hypot(mx, mz) || 1);
+        if ((mx || mz) && (onStair || rise < ELEV_SCALE) && !this.blocked(nx, nz)) {
+          p.x = nx;
+          p.z = nz;
           moved = true;
           break;
         }
       }
       if (!moved) this.target = null;
-      p.y = terrainY(p.x, p.z);
+      p.y = this.surfaceY(p.x, p.z);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
