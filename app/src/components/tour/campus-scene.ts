@@ -13,6 +13,7 @@ import {
   LIBRARY_RAMP,
   MEMO_BUILDING,
   NO_AUTO_ROUTE,
+  SMOKING_AREA,
   STAIRS,
   STEEP_DRIVE,
   UPHILL_PATH,
@@ -208,6 +209,9 @@ export function frontPoint(b: Building): THREE.Vector3 {
   return new THREE.Vector3(best[0], terrainY(best[0], best[1]), best[1]);
 }
 
+// 벤치 앉는 높이(칸)
+const SEAT_H = 0.4;
+
 export class CampusScene {
   private container: HTMLElement;
   private cb: SceneCallbacks;
@@ -228,7 +232,13 @@ export class CampusScene {
   private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
-  private legs: THREE.Mesh[] = [];
+  private legs: THREE.Group[] = []; // 엉덩이 관절. 안쪽 shin이 무릎 아래
+  private shins: THREE.Group[] = [];
+  // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
+  private walkways: { pts: Pt[]; half: number; lift: number; tread?: number }[] = [];
+  private benches: { x: number; z: number; yaw: number; y: number }[] = [];
+  private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
+  private leftBench = -1; // 방금 일어난 벤치(충분히 멀어지기 전에는 다시 앉지 않아요)
   private body!: THREE.Group;
   private target: THREE.Vector3 | null = null;
   private keys = new Set<string>();
@@ -326,7 +336,9 @@ export class CampusScene {
     this.buildStairs();
     this.buildUphillPath();
     this.buildPhotoDetails();
+    this.buildLandmarks();
     this.buildPlaza();
+    this.buildBenches();
     this.buildPlaygroundStructures();
     this.buildTrees();
     this.buildForest();
@@ -844,8 +856,8 @@ export class CampusScene {
       const yaw = Math.atan2(dx, dz);
       const totalLen = Math.hypot(ex - ax, ez - az) || len;
       const y0 = terrainY(ax, az);
-      const y1 = terrainY(ex, ez);
-      const base = Math.min(y0, y1) - 0.6;
+      const y1 = terrainY(ex, ez) + (cfg.rise ?? 0);
+      const base = Math.min(y0, y1 - (cfg.rise ?? 0)) - 0.6;
 
       this.stairZones.push({ cfg, ax, az, bx, bz, ex, ez, ux, uz, len, totalLen, y0, y1 });
 
@@ -951,6 +963,7 @@ export class CampusScene {
 
     // 벽돌 계단: 꺾이는 길을 따라 계단 판과 양쪽 벽돌 담
     const pts = BRICK_STAIRS.points;
+    this.walkways.push({ pts, half: 0.62, lift: 0.1, tread: 0.42 });
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i];
       const [bx, bz] = pts[i + 1];
@@ -992,36 +1005,59 @@ export class CampusScene {
     }
     this.addLabel(STEEP_DRIVE.label, new THREE.Vector3((sx + ex) / 2, terrainY((sx + ex) / 2, sz) + 2, sz), "lift");
 
-    // 클러스터 입구 계단과 차양, 1층 출입구 기둥
-    const cy = terrainY(-3, -28.9);
-    const gy = terrainY(8.8, -23.8);
-    const steps = 10;
-    for (let k = 0; k < steps; k++) {
-      const h = ((cy - gy) * (k + 1)) / steps + 0.5;
-      box("#C9C7C0", 0.24, h, 2, 9.0 - k * 0.24, gy - 0.5, -23.8);
-    }
-    box("#33373D", 0.12, 0.75, 1.2, 6.34, cy, -23.8);
-    box("#8E4036", 1.1, 0.16, 2.2, 6.9, cy + 0.95, -23.8);
-    box("#33373D", 1.6, 0.12, 0.8, 0.4, cy + 0.85, -27.55);
-    box("#33373D", 0.9, 0.7, 0.1, 0.4, cy, -27.24);
+    // 첨단학과클러스터 문과 차양: 앞마당 계단 참 앞
+    const cy = terrainY(-4, -28.3) + 0.3;
+    box("#C9C7C0", 1.4, 0.7, 0.5, -4, cy - 0.7, -27.6);
+    box("#33373D", 1.1, 0.95, 0.12, -4, cy, -27.4);
+    box("#8FB7CC", 0.44, 0.8, 0.04, -4.26, cy + 0.03, -27.48);
+    box("#8FB7CC", 0.44, 0.8, 0.04, -3.74, cy + 0.03, -27.48);
+    box("#23272C", 1.7, 0.1, 0.8, -4, cy + 1.02, -27.7);
 
     // 도서관 뒤쪽 경사로: 판과 양쪽 난간
     const [rx, rz0] = LIBRARY_RAMP.from;
     const rz1 = LIBRARY_RAMP.to[1];
     const rn = 8;
+    this.walkways.push({ pts: [LIBRARY_RAMP.from, LIBRARY_RAMP.to], half: 0.5, lift: 0.12 });
     for (let k = 0; k < rn; k++) {
       const z = rz0 + ((rz1 - rz0) * (k + 0.5)) / rn;
       const y = terrainY(rx, z);
       const d = Math.abs(rz1 - rz0) / rn;
-      box("#CFCFC8", 0.9, 0.12, d + 0.02, rx, y, z);
-      for (const o of [-0.48, 0.48]) {
+      box("#CFCFC8", 1.04, 0.12, d + 0.02, rx, y, z);
+      for (const o of [-0.55, 0.55]) {
         box("#9AA3AD", 0.05, 0.05, d + 0.04, rx + o, y + 0.42, z);
         if (k % 2 === 0) box("#9AA3AD", 0.05, 0.45, 0.05, rx + o, y, z);
       }
     }
-    const ly = terrainY(21.4, -47);
-    box("#33373D", 0.1, 0.75, 1.6, 21.98, ly, -47);
-    box("#D8D2C4", 0.7, 0.12, 2, 21.75, ly + 0.9, -47);
+    const ly = terrainY(23.4, -46.8);
+    box("#33373D", 0.12, 1.05, 1.9, 24.02, ly, -46.8);
+    for (const o of [-0.46, 0.46]) box("#8FB7CC", 0.04, 0.85, 0.8, 23.94, ly + 0.05, -46.8 + o);
+    box("#2E5FA8", 0.05, 0.08, 1.7, 23.92, ly + 0.45, -46.8);
+    box("#D8D2C4", 0.8, 0.14, 2.3, 23.7, ly + 1.1, -46.8);
+
+    // 흡연구역 (사진 3984 오른쪽): 미카엘관 벽에 붙은 지붕, 초록 유리 벽, 재떨이
+    const [mx, mz] = SMOKING_AREA.at;
+    const my = terrainY(mx, mz);
+    box("#6B7178", 1.15, 0.07, 2.4, mx, my + 1.95, mz);
+    box("#4C5258", 1.2, 0.05, 2.45, mx, my + 2.02, mz);
+    for (const ox of [-0.5, 0.5]) for (const oz of [-1.12, 1.12]) box("#8B9299", 0.06, 1.95, 0.06, mx + ox, my, mz + oz);
+    box("#3F8F4E", 0.04, 1.5, 2.18, mx - 0.5, my + 0.3, mz);
+    for (const oz of [-1.12, 1.12]) box("#3F8F4E", 0.94, 1.5, 0.04, mx, my + 0.3, mz + oz);
+    box("#F4F6F4", 0.02, 0.4, 0.4, mx - 0.46, my + 1.15, mz);
+    box("#C8352F", 0.02, 0.07, 0.3, mx - 0.445, my + 1.32, mz);
+    box("#A7AEB4", 0.22, 0.62, 0.22, mx + 0.3, my, mz + 1.4);
+    box("#3A3F45", 0.24, 0.05, 0.24, mx + 0.3, my + 0.62, mz + 1.4);
+    this.props.push([[mx - 0.55, mz - 1.16], [mx + 0.5, mz - 1.16], [mx + 0.5, mz - 1.08], [mx - 0.45, mz - 1.08], [mx - 0.45, mz + 1.08], [mx + 0.5, mz + 1.08], [mx + 0.5, mz + 1.16], [mx - 0.55, mz + 1.16]]);
+    this.addLabel(SMOKING_AREA.label, new THREE.Vector3(mx, my + 2.7, mz), "lift");
+    // 계단 양옆 화단
+    for (let k = 0; k < 4; k++) {
+      for (const sx of [19.75, 23.35]) {
+        const z = -42.8 + k * 0.95;
+        const bush = new THREE.IcosahedronGeometry(0.5, 0);
+        bush.scale(0.9, 0.85, 1.05);
+        bush.translate(sx, terrainY(sx, z) + 0.22, z);
+        put(k % 2 ? "#6E9A5B" : "#5C8A52", bush);
+      }
+    }
     this.addLabel(LIBRARY_RAMP.label, new THREE.Vector3(rx, terrainY(rx, rz1) + 2, rz1), "lift");
 
     // 다솜길 야외 테이블
@@ -1036,16 +1072,329 @@ export class CampusScene {
     for (const [x, z] of [[9.9, -3.3], [11.4, -3.3], [12.9, -3.3], [14.4, -3.3], [10.6, -2.3], [12.1, -2.3], [13.6, -2.3]] as Pt[]) table(x, z, 0);
     for (const [x, z] of [[-1.2, -10.6], [-2.8, -10.7], [-4.4, -10.8]] as Pt[]) table(x, z, 0.1);
 
-    // 도서관 광장: 시계탑과 국기게양대
-    const ty = terrainY(35.5, -30.6);
-    box("#C9C9C4", 0.45, 3, 0.45, 35.5, ty, -30.6);
-    box("#ECEBE6", 0.75, 0.75, 0.75, 35.5, ty + 2.6, -30.6);
-    [23.2, 24.2, 25.2].forEach((x) => {
-      const y = terrainY(x, -31);
-      box("#D5D9DE", 0.08, 4.2, 0.08, x, y, -31);
-      box("#F4F4F4", 0.9, 0.5, 0.04, x + 0.48, y + 3.6, -31);
-    });
     flush();
+  }
+
+  // 사진을 보고 만든 상징물: 플루트 부는 동상, 시계탑, 국기게양대, 두 갈래 가로등, 벤치, 성모동산 단상과 '가톨릭대학교' 글자
+  private buildLandmarks() {
+    const parts = new Map<string, THREE.BufferGeometry[]>();
+    const base = new THREE.Matrix4();
+    const place = (x: number, y: number, z: number, yaw = 0) => {
+      base.makeRotationY(yaw);
+      base.setPosition(x, y, z);
+    };
+    const put = (hex: string, g: THREE.BufferGeometry) => {
+      const flat = g.index ? g.toNonIndexed() : g;
+      if (flat !== g) g.dispose();
+      flat.deleteAttribute("uv");
+      flat.applyMatrix4(base);
+      const list = parts.get(hex);
+      if (list) list.push(flat);
+      else parts.set(hex, [flat]);
+    };
+    // y는 상자 아랫면
+    const box = (hex: string, w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.translate(x, y + h / 2, z);
+      put(hex, g);
+    };
+    const ball = (hex: string, r: number, x: number, y: number, z: number, sy = 1) => {
+      const g = new THREE.IcosahedronGeometry(r, 1);
+      g.scale(1, sy, 1);
+      g.translate(x, y, z);
+      put(hex, g);
+    };
+    const up = new THREE.Vector3(0, 1, 0);
+    // 두 점을 잇는 둥근 막대(ra: 시작 굵기, rb: 끝 굵기)
+    const rod = (hex: string, a: number[], b: number[], ra: number, rb = ra, seg = 7) => {
+      const va = new THREE.Vector3(...(a as [number, number, number]));
+      const dir = new THREE.Vector3(...(b as [number, number, number])).sub(va);
+      const len = dir.length();
+      const g = new THREE.CylinderGeometry(rb, ra, len, seg);
+      g.translate(0, len / 2, 0);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize()));
+      g.translate(va.x, va.y, va.z);
+      put(hex, g);
+    };
+    const ground = (x: number, z: number) => terrainY(x, z);
+
+    // ① 플루트 부는 동상 (사진 3986·3990): 돌 받침, 긴 치마, 옆으로 든 플루트. 앞 = +z, 멀리서도 보이게 실제보다 조금 크게
+    {
+      const [x, z] = [23.2, -34.2];
+      this.props.push([[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]]);
+      const bronze = "#4F8274";
+      place(x, ground(x, z), z, Math.PI + 0.2);
+      box("#BDBBB3", 0.72, 0.5, 0.62, 0, -0.1, 0);
+      box("#CFCDC6", 0.8, 0.07, 0.7, 0, 0.4, 0);
+      const lift = new THREE.Matrix4().makeTranslation(0, 0.47, 0);
+      base.multiply(lift);
+      ball(bronze, 0.27, 0, 0.02, 0, 0.22);
+      for (const [fx, fz, kx, kz] of [[-0.09, 0.05, -0.08, 0.02], [0.1, -0.08, 0.07, -0.02]]) {
+        rod(bronze, [fx, 0.05, fz], [kx, 0.42, kz], 0.045, 0.07);
+        box(bronze, 0.075, 0.05, 0.17, fx, 0.04, fz + 0.04);
+      }
+      const gown = new THREE.LatheGeometry(
+        [[0.0, 0.3], [0.21, 0.3], [0.235, 0.36], [0.2, 0.52], [0.195, 0.72], [0.185, 0.82], [0.125, 0.98], [0.15, 1.1], [0.165, 1.19], [0.12, 1.25], [0.05, 1.28], [0, 1.28]].map(([r, y]) => new THREE.Vector2(r, y)),
+        10,
+      );
+      gown.scale(1, 1, 0.8);
+      put(bronze, gown);
+      // 바람에 뒤로 날리는 치맛단
+      const hem = new THREE.ConeGeometry(0.27, 0.42, 9, 1, true);
+      hem.scale(1, 1, 0.75);
+      hem.rotateX(0.16);
+      hem.translate(0.03, 0.43, -0.05);
+      put(bronze, hem);
+      rod(bronze, [0, 1.24, 0], [0, 1.36, 0.02], 0.05, 0.045);
+      ball(bronze, 0.105, 0, 1.44, 0.03, 1.2);
+      ball(bronze, 0.115, 0, 1.48, -0.015, 0.95);
+      ball(bronze, 0.055, 0, 1.46, -0.13);
+      // 오른팔·왼팔(팔꿈치에서 꺾어 플루트를 받쳐요)
+      rod(bronze, [-0.16, 1.18, 0], [-0.38, 1.08, 0.12], 0.05, 0.042);
+      rod(bronze, [-0.38, 1.08, 0.12], [-0.45, 1.37, 0.2], 0.042, 0.03);
+      ball(bronze, 0.045, -0.45, 1.39, 0.2);
+      rod(bronze, [0.16, 1.18, 0], [0.2, 1.02, 0.2], 0.05, 0.042);
+      rod(bronze, [0.2, 1.02, 0.2], [-0.12, 1.34, 0.19], 0.042, 0.03);
+      ball(bronze, 0.045, -0.13, 1.36, 0.19);
+      rod("#3F6C60", [0.13, 1.37, 0.14], [-0.68, 1.46, 0.23], 0.02);
+    }
+
+    // ② 시계탑 (사진 3992): 돌 받침, 홈이 있는 금속 기둥, 네 면 시계
+    {
+      const [x, z] = [36, -30.8];
+      this.props.push([[x - 0.4, z - 0.4], [x + 0.4, z - 0.4], [x + 0.4, z + 0.4], [x - 0.4, z + 0.4]]);
+      place(x, ground(x, z), z, 0.25);
+      box("#C4C2BA", 0.95, 0.3, 0.95, 0, -0.12, 0);
+      box("#D8D6CF", 0.8, 0.07, 0.8, 0, 0.18, 0);
+      box("#7E858A", 0.3, 3.3, 0.3, 0, 0.25, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) box("#B9BEC1", 0.12, 3.3, 0.12, sx * 0.14, 0.25, sz * 0.14);
+      box("#D9DBD8", 0.36, 0.14, 0.03, 0, 1.95, 0.2);
+      box("#A9AEB0", 0.66, 0.06, 0.66, 0, 2.42, 0);
+      box("#D7D7CF", 0.6, 0.62, 0.6, 0, 2.48, 0);
+      box("#A9AEB0", 0.66, 0.06, 0.66, 0, 3.1, 0);
+      box("#D7D7CF", 0.42, 0.05, 0.42, 0, 3.55, 0);
+      const turned = base.clone();
+      for (let f = 0; f < 4; f++) {
+        base.copy(turned).multiply(new THREE.Matrix4().makeRotationY((f * Math.PI) / 2));
+        box("#8E9496", 0.56, 0.56, 0.03, 0, 2.51, 0.305);
+        box("#FBFAF4", 0.5, 0.5, 0.03, 0, 2.54, 0.315);
+        for (let h = 0; h < 12; h++) {
+          const a = (h / 12) * Math.PI * 2;
+          const big = h % 3 === 0;
+          const s = big ? 0.045 : 0.025;
+          box("#33373D", s, s, 0.012, Math.sin(a) * 0.2, 2.79 + Math.cos(a) * 0.2 - s / 2, 0.334);
+        }
+        for (const [a, len, w] of [[(2.57 / 12) * Math.PI * 2, 0.11, 0.02], [(34 / 60) * Math.PI * 2, 0.17, 0.013]]) {
+          rod("#1F2329", [0, 2.79, 0.34], [Math.sin(a) * len, 2.79 + Math.cos(a) * len, 0.34], w, w * 0.6, 4);
+        }
+        ball("#1F2329", 0.022, 0, 2.79, 0.342);
+      }
+      // 옆 안내판과 노란 차단대
+      place(x - 1, ground(x - 1, z + 0.7), z + 0.7, 0.25);
+      box("#8D959D", 0.26, 1.1, 0.1, 0, 0, 0);
+      box("#2F5FB3", 0.28, 0.22, 0.12, 0, 0.95, 0);
+      box("#F3F5F7", 0.2, 0.26, 0.13, 0, 0.64, 0);
+      place(x + 1.2, ground(x + 1.2, z + 1.1), z + 1.1, 0.1);
+      box("#F0B92B", 1, 0.09, 0.09, 0, 0.32, 0);
+      box("#F0B92B", 0.09, 0.32, 0.09, 0.32, 0, 0);
+    }
+
+    // ③ 국기게양대 (사진 3993): 위로 가늘어지는 깃대, 둥근 꼭지, 늘어진 깃발
+    ["#F2F3F4", "#F2F3F4", "#27356B"].forEach((flag, k) => {
+      const x = 24.6 + k * 1.15;
+      const z = -31.4;
+      const h = 4.4 + k * 0.35;
+      place(x, ground(x, z), z, 0.4);
+      rod("#C4C2BA", [0, -0.1, 0], [0, 0.12, 0], 0.17, 0.15, 8);
+      rod("#D3D7DB", [0, 0.1, 0], [0, h, 0], 0.05, 0.028, 8);
+      ball("#B99A4B", 0.065, 0, h + 0.05, 0);
+      const cloth = new THREE.BufferGeometry();
+      const t = h - 0.12;
+      const v = [[0.03, t, 0], [0.22, t - 0.28, 0.07], [0.03, t - 0.62, 0], [0.34, t - 0.92, -0.04], [0.12, t - 1.12, 0.05]];
+      const tri = [[0, 2, 1], [2, 3, 1], [2, 4, 3]];
+      const arr: number[] = [];
+      for (const [a, b, c] of tri) arr.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[b]);
+      cloth.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+      cloth.computeVertexNormals();
+      put(flag, cloth);
+    });
+
+    // ④ 두 갈래 가로등 (사진 3991)과 광장 벤치·돌 볼라드
+    const globes: THREE.BufferGeometry[] = [];
+    for (const [x, z, yaw] of [[27.8, -30.6, 0.2], [34.2, -31.6, -0.1], [18.6, -34.5, 1.4]]) {
+      place(x, ground(x, z), z, yaw);
+      const iron = "#5A4236";
+      rod(iron, [0, 0, 0], [0, 0.35, 0], 0.13, 0.08, 8);
+      rod(iron, [0, 0.35, 0], [0, 1.75, 0], 0.055, 0.045, 8);
+      rod(iron, [0, 1.72, 0], [0, 1.86, 0], 0.1, 0.05, 8);
+      rod(iron, [0, 1.86, 0], [0, 2.25, 0], 0.035, 0.02, 6);
+      rod(iron, [-0.42, 2.12, 0], [0.42, 2.12, 0], 0.022, 0.022, 5);
+      for (const s of [-1, 1]) {
+        rod(iron, [s * 0.4, 1.98, 0], [s * 0.4, 2.12, 0], 0.09, 0.03, 8);
+        const g = new THREE.IcosahedronGeometry(0.16, 1);
+        g.translate(s * 0.4, 1.87, 0);
+        g.applyMatrix4(base);
+        globes.push(g);
+      }
+    }
+    const bulbs = mergeGeometries(globes, false);
+    for (const g of globes) g.dispose();
+    if (bulbs) this.scene.add(new THREE.Mesh(bulbs, this.lampMat));
+    this.addBench(21.8, -32.9, -Math.PI / 2);
+    this.addBench(28.8, -31.9, 0);
+    this.addBench(33.2, -33, 0);
+    this.addBench(17.4, -36.2, Math.PI / 2);
+    for (let x = 29; x <= 34; x += 1) {
+      const z = -29.4;
+      place(x, ground(x, z), z);
+      box("#CBC8BF", 0.3, 0.27, 0.3, 0, 0, 0);
+    }
+
+    // ⑤ 성모동산 단상 (캠퍼스맵 회색 자리, 사진 4015·4016): 앞이 언덕 쪽(+z)인 나무 무대, 뒤쪽 X자 난간, 흰 글자
+    {
+      const yaw = Math.atan2(0.359, -0.933);
+      const corners: Pt[] = [[2.7, 14.3], [9.2, 16.8], [10.8, 12.7], [4.2, 10.3]];
+      const [cx, cz] = centroid(corners);
+      const ys = corners.map(([x, z]) => ground(x, z));
+      const top = Math.max(...ys) + 0.12;
+      const drop = top - Math.min(...ys) + 0.3;
+      place(cx, top, cz, yaw);
+      const W = 6.9;
+      const D = 4.2;
+      // 앞쪽이 완만하게 휜 무대 판
+      const outline = new THREE.Shape();
+      outline.moveTo(-W / 2, D / 2);
+      outline.lineTo(W / 2, D / 2);
+      outline.lineTo(W / 2 - 0.1, -D / 2 + 0.35);
+      outline.quadraticCurveTo(0, -D / 2 - 0.35, -W / 2 + 0.1, -D / 2 + 0.35);
+      const deck = new THREE.ExtrudeGeometry(outline, { depth: drop, bevelEnabled: false, curveSegments: 10 });
+      deck.rotateX(-Math.PI / 2);
+      deck.translate(0, -drop, 0);
+      put("#5B4A41", deck);
+      // 판자 줄눈
+      for (let k = 1; k < 9; k++) box("#46382F", W - 0.3, 0.012, 0.03, 0, 0.002, -D / 2 + 0.2 + k * 0.4);
+      // 뒤·옆 난간
+      const wood = "#4A3A31";
+      const rail = (ax: number, az: number, bx: number, bz: number) => {
+        const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 0.75));
+        rod(wood, [ax, 0.42, az], [bx, 0.42, bz], 0.028, 0.028, 5);
+        rod(wood, [ax, 0.06, az], [bx, 0.06, bz], 0.022, 0.022, 5);
+        for (let k = 0; k <= n; k++) {
+          const px = ax + ((bx - ax) * k) / n;
+          const pz = az + ((bz - az) * k) / n;
+          box(wood, 0.07, 0.5, 0.07, px, 0, pz);
+          if (k === n) break;
+          const qx = ax + ((bx - ax) * (k + 1)) / n;
+          const qz = az + ((bz - az) * (k + 1)) / n;
+          rod(wood, [px, 0.07, pz], [qx, 0.41, qz], 0.018, 0.018, 4);
+          rod(wood, [px, 0.41, pz], [qx, 0.07, qz], 0.018, 0.018, 4);
+        }
+      };
+      rail(-W / 2 + 0.1, -D / 2 + 0.1, W / 2 - 0.1, -D / 2 + 0.1);
+      rail(-W / 2 + 0.1, -D / 2 + 0.1, -W / 2 + 0.1, 0.2);
+      rail(W / 2 - 0.1, -D / 2 + 0.1, W / 2 - 0.1, 0.2);
+      // 글자: 한 칸(가로·세로 0~1) 안의 획 [왼쪽, 아래, 오른쪽, 위]
+      const glyphs: [number, number, number, number][][] = [
+        [[0.02, 0.76, 0.54, 0.92], [0.38, 0.14, 0.54, 0.92], [0.66, 0, 0.82, 1], [0.82, 0.44, 1, 0.6]],
+        [[0.12, 0.93, 0.88, 1], [0.12, 0.8, 0.88, 0.87], [0.12, 0.66, 0.88, 0.74], [0.12, 0.66, 0.25, 1], [0.43, 0.5, 0.57, 0.62], [0, 0.42, 1, 0.51], [0.12, 0.28, 0.88, 0.35], [0.75, 0.14, 0.88, 0.35], [0.12, 0.14, 0.88, 0.21], [0.12, 0, 0.25, 0.21], [0.12, 0, 0.9, 0.07]],
+        [[0.02, 0.89, 0.62, 1], [0.48, 0.68, 0.62, 1], [0.02, 0.68, 0.62, 0.78], [0.02, 0.46, 0.16, 0.78], [0.02, 0.46, 0.64, 0.56], [0.76, 0.42, 0.92, 1], [0.14, 0.22, 0.92, 0.35], [0.76, 0, 0.92, 0.35]],
+        [[0.02, 0.78, 0.44, 0.93], [0.02, 0.1, 0.17, 0.93], [0.02, 0.1, 0.46, 0.25], [0.52, 0.02, 0.66, 0.98], [0.66, 0.44, 0.8, 0.58], [0.8, 0, 0.95, 1]],
+        [[0.2, 0.92, 0.46, 1], [0.02, 0.81, 0.64, 0.89], [0.1, 0.68, 0.56, 0.76], [0.1, 0.44, 0.56, 0.52], [0.1, 0.44, 0.22, 0.76], [0.44, 0.44, 0.56, 0.76], [0.7, 0.42, 0.85, 1], [0.85, 0.64, 1, 0.77], [0.14, 0.22, 0.85, 0.35], [0.7, 0, 0.85, 0.35]],
+        [[0.12, 0.84, 0.88, 0.99], [0.72, 0.42, 0.88, 0.99], [0.28, 0.12, 0.42, 0.52], [0.54, 0.12, 0.68, 0.42], [0, 0, 1, 0.15]],
+      ];
+      const S = 0.78; // 글자 너비(칸)
+      const SH = 1; // 글자 높이(칸)
+      const step = 0.86;
+      glyphs.forEach((strokes, i) => {
+        const ox = (i - glyphs.length / 2) * step + (step - S) / 2;
+        for (const [x0, y0, x1, y1] of strokes) {
+          box("#FBFCFC", (x1 - x0) * S, (y1 - y0) * SH, 0.14, ox + ((x0 + x1) / 2) * S, 0.14 + y0 * SH, -D / 2 + 0.5);
+        }
+      });
+      box("#8B8F92", glyphs.length * step, 0.12, 0.1, 0, 0, -D / 2 + 0.5);
+      this.solids.push(corners);
+      this.addLabel("성모동산(스동) 단상", new THREE.Vector3(cx, top + 2, cz), "lift");
+    }
+
+    // 그늘에서도 색이 보이도록 살짝 밝게
+    const glow: Record<string, Partial<THREE.MeshStandardMaterialParameters>> = {
+      "#FBFCFC": { emissive: "#FFFFFF", emissiveIntensity: 0.45 },
+      "#4F8274": { emissive: "#4F8274", emissiveIntensity: 0.28, roughness: 0.6 },
+    };
+    for (const [hex, list] of parts) {
+      const merged = mergeGeometries(list, false);
+      for (const g of list) g.dispose();
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat(hex, glow[hex] ?? {}));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    }
+  }
+
+  private addBench(x: number, z: number, yaw: number) {
+    this.benches.push({ x, z, yaw, y: terrainY(x, z) });
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    this.props.push(([[-0.78, -0.3], [0.78, -0.3], [0.78, 0.26], [-0.78, 0.26]] as Pt[]).map(([u, v]) => [x + u * c + v * s, z - u * s + v * c] as Pt));
+  }
+
+  // 사진 3987·3988·3990의 벤치: 팔걸이 없이, 곧은 나무 널 등받이·좌판과 S자 무쇠 옆다리. 앞 = +z
+  private buildBenches() {
+    const wood: THREE.BufferGeometry[] = [];
+    const iron: THREE.BufferGeometry[] = [];
+    // 옆에서 본 모양 [앞뒤 z, 높이 y]: 등받이 기둥, 좌판 받침, 앞다리, 뒷다리, 아래 아치
+    const lines: [number, number][][] = [
+      [[-0.36, 0.98], [-0.33, 0.93], [-0.28, 0.7], [-0.23, 0.48], [-0.17, 0.38]],
+      [[-0.17, 0.38], [0.05, 0.36], [0.2, 0.37], [0.28, 0.36]],
+      [[0.28, 0.36], [0.29, 0.3], [0.22, 0.18], [0.21, 0.08], [0.27, 0.0]],
+      [[-0.2, 0.42], [-0.23, 0.25], [-0.24, 0.1], [-0.3, 0.0]],
+      [[-0.235, 0.12], [-0.1, 0.2], [0.05, 0.21], [0.215, 0.12]],
+    ];
+    for (const b of this.benches) {
+      const m = new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, b.y, b.z);
+      const add = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry) => {
+        g.applyMatrix4(m);
+        list.push(g);
+      };
+      for (let k = 0; k < 4; k++) {
+        const g = new THREE.BoxGeometry(1.5, 0.04, 0.105);
+        g.translate(0, SEAT_H, -0.13 + k * 0.115);
+        add(wood, g);
+      }
+      for (let k = 0; k < 5; k++) {
+        const g = new THREE.BoxGeometry(1.5, 0.095, 0.035);
+        g.rotateX(-0.2);
+        g.translate(0, SEAT_H + 0.09 + k * 0.105, -0.2 - k * 0.0215);
+        add(wood, g);
+      }
+      for (const side of [-0.72, 0.72]) {
+        for (const line of lines) {
+          for (let k = 0; k < line.length - 1; k++) {
+            const [z0, y0] = line[k];
+            const [z1, y1] = line[k + 1];
+            const g = new THREE.BoxGeometry(0.06, 0.05, Math.hypot(z1 - z0, y1 - y0) + 0.03);
+            g.rotateX(-Math.atan2(y1 - y0, z1 - z0));
+            g.translate(side, (y0 + y1) / 2, (z0 + z1) / 2);
+            add(iron, g);
+          }
+        }
+      }
+      const bar = new THREE.BoxGeometry(1.44, 0.03, 0.03);
+      bar.translate(0, 0.2, -0.02);
+      add(iron, bar);
+    }
+    for (const [list, hex] of [[wood, "#DDAA6B"], [iron, "#1F2327"]] as const) {
+      const merged = mergeGeometries(list, false);
+      for (const g of list) g.dispose();
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat(hex));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.bench = true;
+      this.scene.add(mesh);
+      this.pickables.push(mesh);
+    }
   }
 
   // 벽돌 계단을 누르면 가까운 끝에서 반대쪽 끝까지 걸어가요
@@ -1062,23 +1411,75 @@ export class CampusScene {
     this.walkPath([...this.findPath(ap, way[0]), ...way.slice(1)]);
   }
 
+  // 계단·경사로 위의 발 디딜 높이. 계단은 단마다 딱 디딤판 높이를 돌려줘요.
   private stairSurfaceY(x: number, z: number): number | null {
     for (const s of this.stairZones) {
       const rx = x - s.ax;
       const rz = z - s.az;
       const along = rx * s.ux + rz * s.uz;
       const across = Math.abs(rx * -s.uz + rz * s.ux);
-      if (along >= -0.75 && along <= s.totalLen + 0.75 && across <= s.cfg.width / 2 + 0.45) {
-        const t = Math.max(0, Math.min(1, along / s.len));
-        return s.y0 + (s.y1 - s.y0) * t;
+      if (along >= 0 && along <= s.totalLen + 0.1 && across <= s.cfg.width / 2 + 0.05) {
+        const k = Math.min(s.cfg.steps, Math.floor((along / s.len) * s.cfg.steps) + 1);
+        return s.y0 + ((s.y1 - s.y0) * k) / s.cfg.steps;
       }
+    }
+    for (const w of this.walkways) {
+      const hit = this.onWalkway(w, x, z);
+      if (hit) return hit.y;
     }
     return null;
   }
 
+  private onWalkway(w: { pts: Pt[]; half: number; lift: number; tread?: number }, x: number, z: number) {
+    for (let i = 0; i < w.pts.length - 1; i++) {
+      const [ax, az] = w.pts[i];
+      const [bx, bz] = w.pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (len * len);
+      if (t < 0 || t > 1) continue;
+      const off = Math.abs(((x - ax) * (bz - az) - (z - az) * (bx - ax)) / len);
+      if (off > w.half) continue;
+      let u = t;
+      if (w.tread) {
+        const n = Math.max(2, Math.round(len / w.tread));
+        u = (Math.min(n - 1, Math.floor(t * n)) + 0.5) / n;
+      }
+      return { y: terrainY(ax + (bx - ax) * u, az + (bz - az) * u) + w.lift };
+    }
+    // 꺾이는 곳의 참
+    for (let i = 1; i < w.pts.length - 1; i++) {
+      const [px, pz] = w.pts[i];
+      if (Math.hypot(x - px, z - pz) <= w.half) return { y: terrainY(px, pz) + w.lift };
+    }
+    return null;
+  }
+
+  // 계단 난간과 벽돌 담은 옆으로 뚫고 지나갈 수 없어요
+  private railed(x: number, z: number) {
+    for (const s of this.stairZones) {
+      const rx = x - s.ax;
+      const rz = z - s.az;
+      const along = rx * s.ux + rz * s.uz;
+      const across = Math.abs(rx * -s.uz + rz * s.ux) - s.cfg.width / 2;
+      if (along > 0.15 && along < s.len - 0.05 && across > 0 && across < 0.32) return true;
+    }
+    for (const w of this.walkways) {
+      if (this.onWalkway(w, x, z)) continue;
+      for (let i = 0; i < w.pts.length - 1; i++) {
+        const [ax, az] = w.pts[i];
+        const [bx, bz] = w.pts[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (len * len);
+        const off = Math.abs(((x - ax) * (bz - az) - (z - az) * (bx - ax)) / len) - w.half;
+        if (t > 0.03 && t < 0.97 && off > 0 && off < 0.32) return true;
+      }
+    }
+    return false;
+  }
+
   private surfaceY(x: number, z: number) {
     const sy = this.stairSurfaceY(x, z);
-    return sy === null ? terrainY(x, z) : Math.max(terrainY(x, z), sy);
+    return sy === null ? terrainY(x, z) : sy;
   }
 
   private walkStair(id: string) {
@@ -1090,7 +1491,8 @@ export class CampusScene {
     const tx = s.ex + s.ux * 1.4;
     const tz = s.ez + s.uz * 1.4;
     const bottom = new THREE.Vector3(bx, terrainY(bx, bz), bz);
-    const top = new THREE.Vector3(tx, terrainY(tx, tz), tz);
+    // 출입구 앞 참으로 끝나는 계단은 참 위에서 멈춰요
+    const top = s.cfg.rise ? new THREE.Vector3(s.ex, s.y1, s.ez) : new THREE.Vector3(tx, terrainY(tx, tz), tz);
     const goUp = Math.hypot(ap.x - bx, ap.z - bz) <= Math.hypot(ap.x - tx, ap.z - tz);
     this.pending = null;
     if (goUp) {
@@ -1128,6 +1530,47 @@ export class CampusScene {
     }
     const [lx, lz] = pts[Math.floor(pts.length / 2)];
     this.addLabel(UPHILL_PATH.label, new THREE.Vector3(lx, terrainY(lx, lz) + 2.4, lz), "lift");
+  }
+
+  // 벤치에 가까이 가면 저절로 앉아요. 지나가는 길(자동 이동 중 목적지가 멀 때)에는 앉지 않아요.
+  private trySit() {
+    const p = this.avatar.position;
+    const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
+    this.benches.forEach((b, i) => {
+      const d = Math.hypot(p.x - b.x, p.z - b.z);
+      if (this.leftBench === i) {
+        if (d > 1.7) this.leftBench = -1;
+        return;
+      }
+      if (this.seated || d > 1.05) return;
+      if (goal && Math.hypot(goal.x - b.x, goal.z - b.z) > 1.5) return;
+      this.seated = { ready: false };
+      this.leftBench = i;
+      this.target = null;
+      this.queue = [];
+      this.pending = null;
+      p.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.36, b.z + Math.cos(b.yaw) * 0.02);
+      this.avatar.rotation.y = b.yaw;
+      // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
+      for (const leg of this.legs) {
+        leg.rotation.x = -1.5;
+        leg.position.z = 0.36;
+      }
+      for (const shin of this.shins) shin.rotation.x = 1.45;
+    });
+  }
+
+  private standUp(step = true) {
+    if (!this.seated) return;
+    this.seated = null;
+    for (const g of [...this.legs, ...this.shins]) g.rotation.x = 0;
+    for (const leg of this.legs) leg.position.z = 0;
+    const b = this.benches[this.leftBench];
+    if (step && b) {
+      const x = b.x + Math.sin(b.yaw) * 0.72;
+      const z = b.z + Math.cos(b.yaw) * 0.72;
+      this.avatar.position.set(x, this.surfaceY(x, z), z);
+    }
   }
 
   private level(p: { x: number; z: number }) {
@@ -1175,6 +1618,7 @@ export class CampusScene {
     return true;
   }
 
+  private props: Pt[][] = []; // 벤치·동상처럼 작은 시설물의 바닥 자리
   private avoid: Pt[][] = []; // 이번 길찾기에서 피할 구역
   private avoided(x: number, z: number) {
     return this.avoid.some((p) => inside(p, x, z));
@@ -1337,6 +1781,7 @@ export class CampusScene {
     const lf = this.lifts.find((l) => l.cfg.id === liftId);
     if (!lf) return;
     const to = dir === "up" ? lf.high : lf.low;
+    this.standUp(false);
     this.avatar.position.copy(to);
     this.target = null;
     this.queue = [];
@@ -1559,21 +2004,11 @@ export class CampusScene {
   private buildPlaza() {
     // 예수성심광장: 벤치와 등불
     const [px, pz] = GEO.plaza;
-    const benchMat = mat("#B98157");
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
       const x = px + Math.sin(a) * 6.5;
       const z = pz + Math.cos(a) * 6.5;
-      const bench = new THREE.Group();
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.5), benchMat);
-      seat.position.y = 0.4;
-      const back = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.1), benchMat);
-      back.position.set(0, 0.7, -0.22);
-      bench.add(seat, back);
-      bench.position.set(x, terrainY(x, z), z);
-      bench.rotation.y = a + Math.PI;
-      bench.traverse((o) => (o.castShadow = true));
-      this.scene.add(bench);
+      this.addBench(x, z, a + Math.PI);
       this.addLamp(px + Math.sin(a + 0.6) * 7.5, pz + Math.cos(a + 0.6) * 7.5);
     }
   }
@@ -1648,10 +2083,18 @@ export class CampusScene {
     }
     body.add(torso, head, hair, pack);
     for (const x of [-0.2, 0.2]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.7, 0.28), mat("#2E3A55"));
-      leg.geometry.translate(0, -0.35, 0);
+      const leg = new THREE.Group();
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.37, 0.28), mat("#2E3A55"));
+      thigh.position.y = -0.175;
+      const shin = new THREE.Group();
+      shin.position.y = -0.35;
+      const calf = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.35, 0.27), mat("#2E3A55"));
+      calf.position.y = -0.175;
+      shin.add(calf);
+      leg.add(thigh, shin);
       leg.position.set(x, 0.7, 0);
       this.legs.push(leg);
+      this.shins.push(shin);
       this.avatar.add(leg);
     }
     this.body = body;
@@ -1688,6 +2131,7 @@ export class CampusScene {
     if (!b) return;
     const p = id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b);
     this.target = null;
+    this.standUp(false);
     this.avatar.position.copy(p);
     const poly = GEO.buildings[id];
     const [cx, cz] = poly ? centroid(poly) : gateMid;
@@ -1793,6 +2237,14 @@ export class CampusScene {
         this.walkStair(stairId);
         return;
       }
+      if (h.object.userData.bench) {
+        let near = this.benches[0];
+        for (const b of this.benches) if (Math.hypot(h.point.x - b.x, h.point.z - b.z) < Math.hypot(h.point.x - near.x, h.point.z - near.z)) near = b;
+        const fx = near.x + Math.sin(near.yaw) * 0.72;
+        const fz = near.z + Math.cos(near.yaw) * 0.72;
+        this.routeTo(new THREE.Vector3(fx, terrainY(fx, fz), fz));
+        return;
+      }
       const id = h.object.userData.buildingId as string | undefined;
       if (id) {
         const b = BUILDINGS.find((x) => x.id === id);
@@ -1854,7 +2306,8 @@ export class CampusScene {
   private blocked(x: number, z: number) {
     const { min, max } = GEO.ground;
     if (x < min[0] + 1 || x > max[0] - 1 || z < min[1] + 1 || z > max[1] - 1) return true;
-    return this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.45);
+    if (this.railed(x, z)) return true;
+    return this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.45) || this.props.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.3);
   }
 
   private tick = () => {
@@ -1862,7 +2315,13 @@ export class CampusScene {
     const t = this.clock.elapsedTime;
     const move = new THREE.Vector3();
 
-    if (this.keys.size) {
+    if (this.seated) {
+      if (!this.keys.size) this.seated.ready = true;
+      if ((this.keys.size && this.seated.ready) || this.target) this.standUp();
+    }
+    if (this.seated) {
+      // 앉아 있는 동안에는 움직이지 않아요
+    } else if (this.keys.size) {
       const fwd = new THREE.Vector3();
       this.camera.getWorldDirection(fwd);
       fwd.y = 0;
@@ -1891,8 +2350,9 @@ export class CampusScene {
         const nx = p.x + mx;
         const nz = p.z + mz;
         const onStair = this.stairSurfaceY(p.x, p.z) !== null || this.stairSurfaceY(nx, nz) !== null;
-        const rise = Math.abs(this.surfaceY(nx, nz) - p.y) / (Math.hypot(mx, mz) || 1);
-        if ((mx || mz) && (onStair || rise < ELEV_SCALE) && !this.blocked(nx, nz)) {
+        const dy = Math.abs(this.surfaceY(nx, nz) - this.surfaceY(p.x, p.z));
+        const rise = dy / (Math.hypot(mx, mz) || 1);
+        if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && !this.blocked(nx, nz)) {
           p.x = nx;
           p.z = nz;
           moved = true;
@@ -1900,11 +2360,17 @@ export class CampusScene {
         }
       }
       if (!moved) this.target = null;
-      p.y = this.surfaceY(p.x, p.z);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.avatar.rotation.y += diff * Math.min(1, dt * 12);
+      this.trySit();
+    }
+    if (!this.seated) {
+      // 계단에서는 단을 밟을 때마다 부드럽게 올라서요
+      const p = this.avatar.position;
+      const y = this.surfaceY(p.x, p.z);
+      p.y = this.stairSurfaceY(p.x, p.z) === null && Math.abs(p.y - y) < 0.05 ? y : p.y + (y - p.y) * Math.min(1, dt * 18);
     }
     // 엘리베이터 앞에 도착하면 알림 (떠났다가 다시 오면 또 알림)
     const ap = this.avatar.position;
@@ -1931,8 +2397,12 @@ export class CampusScene {
     }
 
     const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
-    this.legs[0].rotation.x = swing;
-    this.legs[1].rotation.x = -swing;
+    if (!this.seated) {
+      this.legs[0].rotation.x = swing;
+      this.legs[1].rotation.x = -swing;
+      this.shins[0].rotation.x = Math.max(0, -swing) * 0.9;
+      this.shins[1].rotation.x = Math.max(0, swing) * 0.9;
+    }
     this.body.position.y = walking && !this.reduced ? Math.abs(Math.sin(t * 11)) * 0.08 : 0;
 
     const desired = this.avatar.position.clone().add(new THREE.Vector3(0, 1, 0));

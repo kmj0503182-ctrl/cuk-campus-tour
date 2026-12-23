@@ -483,6 +483,10 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
           <dd>마우스 휠을 굴리거나 두 손가락으로 벌리고 오므려요.</dd>
         </div>
         <div>
+          <dt>벤치와 계단</dt>
+          <dd>벤치에 가까이 다가가면 자동으로 앉고, 다시 움직이면 일어서요. 계단은 직접 걸어서 오르내리거나 계단을 눌러도 돼요.</dd>
+        </div>
+        <div>
           <dt>건물 안내</dt>
           <dd>건물을 누르거나 왼쪽 건물 바로가기 목록에서 이름을 고르세요.</dd>
         </div>
