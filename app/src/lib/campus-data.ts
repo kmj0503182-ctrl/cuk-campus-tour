@@ -207,6 +207,14 @@ export const LIBRARY_RAMP = {
 // 도서관 1층 출입구 맞은편(미카엘관 벽 쪽) 흡연구역
 export const SMOKING_AREA = { label: "흡연구역", at: [19.85, -47] as [number, number] };
 
+// 믿음의길: 니콜스관과 안드레아관 사이 길. 마리아관이 위를 다리처럼 지나가요 (2026-12-23 사진 4027~4030)
+export const UNDERPASS = {
+  label: "믿음의길 · 마리아관 아래 통로",
+  bridge: { x: [-15.5, -9.75], z: [9.4, 14.95] } as { x: [number, number]; z: [number, number] },
+  entrance: { x: [-15.6, -9.85], z: [8.35, 11.4] } as { x: [number, number]; z: [number, number] }, // 니콜스관 1층 출입구 앞
+  terrace: { x: [-9.82, -3], z: [9.75, 11.7] } as { x: [number, number]; z: [number, number] },
+};
+
 // 자동 길찾기가 지나가지 않는 곳(계단·풀밭 언덕). 방향키나 계단을 눌러서는 갈 수 있어요.
 export const NO_AUTO_ROUTE: [number, number][][] = [
   [[-3.8, -10.6], [1, -8.8], [3.4, -4.2], [3, 2.8], [-3.8, 2.8]],
@@ -375,8 +383,9 @@ export const BUILDINGS: Building[] = [
     mapNo: "6",
     name: "마리아관",
     shortName: "마리아관",
-    intro: "길게 뻗은 흰 강의동이에요. 니콜스관 옆에서 남북으로 이어져요.",
-    details: ["강의실", "장애인 호출벨, 전동보장구 충전기 설치"],
+    intro: "길게 뻗은 붉은 벽돌 강의동이에요. 니콜스관 옆에서 남북으로 이어져요.",
+    details: [
+      "3~4층이 믿음의길 위를 다리처럼 지나 니콜스관과 이어지고, 그 아래로 걸어서 지나갈 수 있어요","강의실", "장애인 호출벨, 전동보장구 충전기 설치"],
     access: [
       "주출입구: 1층, 계단 없이 들어갈 수 있어요",
       "승강기: 있음 (정문 쪽)",
@@ -385,7 +394,8 @@ export const BUILDINGS: Building[] = [
       "강의실 휠체어 좌석: 적정",
     ],
     floors: 4,
-    wall: "#F2F1EC",
+    brick: true,
+    wall: "#BC6550",
     roof: "#8CC7A1",
   },
   {
@@ -401,12 +411,14 @@ export const BUILDINGS: Building[] = [
     ],
     access: [
       "주출입구: 1층 자동문, 계단 없이 들어갈 수 있어요",
+      "1층 출입구(믿음의길, 마리아관 아래): 낮은 계단 옆에 난간 있는 경사로가 있어요",
       "승강기: 있음",
       "장애인 화장실: N115",
       "점형블록·점자 안내판: 1층 출입구(학생지원팀 쪽)",
       "강의실 휠체어 좌석: 적정",
     ],
     floors: 5,
+    front: [-12.4, 10.9],
     wall: "#F3F3EF",
     roof: "#8CC7A1",
   },

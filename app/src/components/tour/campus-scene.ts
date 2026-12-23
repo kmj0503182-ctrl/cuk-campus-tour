@@ -16,6 +16,7 @@ import {
   SMOKING_AREA,
   STAIRS,
   STEEP_DRIVE,
+  UNDERPASS,
   UPHILL_PATH,
   memoHex,
   type Building,
@@ -235,7 +236,9 @@ export class CampusScene {
   private legs: THREE.Group[] = []; // 엉덩이 관절. 안쪽 shin이 무릎 아래
   private shins: THREE.Group[] = [];
   // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
-  private walkways: { pts: Pt[]; half: number; lift: number; tread?: number }[] = [];
+  private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
+  private platforms: { poly: Pt[]; lift: number }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
+  private bridgeMats: THREE.Material[] = []; // 마리아관 연결부. 그 아래를 지날 때 흐려져요
   private benches: { x: number; z: number; yaw: number; y: number }[] = [];
   private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
   private leftBench = -1; // 방금 일어난 벤치(충분히 멀어지기 전에는 다시 앉지 않아요)
@@ -337,6 +340,7 @@ export class CampusScene {
     this.buildUphillPath();
     this.buildPhotoDetails();
     this.buildLandmarks();
+    this.buildUnderpass();
     this.buildPlaza();
     this.buildBenches();
     this.buildPlaygroundStructures();
@@ -1332,6 +1336,306 @@ export class CampusScene {
     }
   }
 
+  // 마리아관이 믿음의길 위로 지나는 연결부(3~4층)와 벽돌 기둥, 니콜스관 앞 벽돌 단, 출입 통제 시설
+  private buildUnderpass() {
+    const b = BUILDINGS.find((v) => v.id === "maria");
+    const poly = GEO.buildings.maria;
+    if (!b || !poly) return;
+    const fh = storey(b);
+    const top = Math.max(...poly.map(([x, z]) => terrainY(x, z))) + b.floors * fh;
+    const { x: [x0, x1], z: [z0, z1] } = UNDERPASS.bridge;
+    const w = x1 - x0;
+    const d = z1 - z0;
+    const h = fh * 2;
+    const bottom = top - h;
+    const cx = (x0 + x1) / 2;
+    const cz = (z0 + z1) / 2;
+    const tex = this.facadeTextures(b.wall, b.facade, b.brick);
+    const map = tex.map.clone();
+    map.repeat.set(w / 1.5, 2);
+    const glow = tex.glow.clone();
+    glow.repeat.copy(map.repeat);
+    const side = new THREE.MeshStandardMaterial({ map, emissive: "#FFC56B", emissiveMap: glow, emissiveIntensity: 0, roughness: 0.85 });
+    this.sideMats.push(side);
+    const roof = mat(b.roofTop ?? b.roof);
+    const ceiling = mat("#E9E9E5");
+    const trim = mat(b.roof);
+    const lintel = mat("#8F4636");
+    this.bridgeMats.push(side, roof, ceiling, trim, lintel);
+    const group = new THREE.Group();
+    const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roof, ceiling, side, side]);
+    block.position.set(cx, bottom + h / 2, cz);
+    group.add(block);
+    for (const ex of [x0, x1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.32, d), trim);
+      edge.position.set(ex, top + 0.06, cz);
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, d), lintel);
+      beam.position.set(ex, bottom + 0.1, cz);
+      group.add(edge, beam);
+    }
+    group.traverse((o) => {
+      o.castShadow = true;
+      o.receiveShadow = true;
+      o.userData.buildingId = "maria";
+    });
+    this.scene.add(group);
+    this.pickables.push(group);
+
+    const parts = new Map<string, THREE.BufferGeometry[]>();
+    const put = (hex: string, g: THREE.BufferGeometry) => {
+      const flat = g.index ? g.toNonIndexed() : g;
+      const list = parts.get(hex);
+      if (list) list.push(flat);
+      else parts.set(hex, [flat]);
+    };
+    const box = (hex: string, bw: number, bh: number, bd: number, x: number, y: number, z: number) => {
+      const g = new THREE.BoxGeometry(bw, bh, bd);
+      g.translate(x, y + bh / 2, z);
+      put(hex, g);
+    };
+    // 기둥: 길 북쪽(니콜스관 쪽) 벽돌 기둥 줄, 남쪽 유리 계단실 기둥
+    const column = (hex: string, x: number, z: number, s: number) => {
+      const y = terrainY(x, z) - 0.2;
+      box(hex, s, bottom - y + 0.05, s, x, y, z);
+      this.props.push([[x - s / 2, z - s / 2], [x + s / 2, z - s / 2], [x + s / 2, z + s / 2], [x - s / 2, z + s / 2]]);
+    };
+    for (const x of [x1 - 1.25, x1 - 0.3]) column("#A9553F", x, 14.5, 0.42);
+    column("#ECECE7", x0 + 0.3, 14.5, 0.2);
+    const gy = terrainY(x1 - 0.78, 14.5);
+    box("#3A4650", 0.55, bottom - gy - 0.9, 0.1, x1 - 0.78, gy + 0.9, 14.55);
+    box("#E7E7E2", 0.6, 0.2, 0.14, x1 - 0.78, gy + 0.72, 14.55);
+
+    // ---- 니콜스관 1층 출입구 (사진 4031~4033) ----
+    const [e0, e1] = UNDERPASS.entrance.x;
+    const [q0, q1] = UNDERPASS.entrance.z;
+    const nic = BUILDINGS.find((v) => v.id === "nichols");
+    const nicPoly = GEO.buildings.nichols;
+    if (nic && nicPoly) {
+      // 출입구 위층은 원래 벽 선까지 나와 있어요
+      const nTop = Math.max(...nicPoly.map(([x, z]) => terrainY(x, z))) + nic.floors * storey(nic);
+      const nh = nTop - bottom;
+      const nt = this.facadeTextures(nic.wall, nic.facade, nic.brick);
+      const nMap = nt.map.clone();
+      nMap.repeat.set((e1 - e0) / 1.5, nh / storey(nic));
+      const nGlow = nt.glow.clone();
+      nGlow.repeat.copy(nMap.repeat);
+      const nSide = new THREE.MeshStandardMaterial({ map: nMap, emissive: "#FFC56B", emissiveMap: nGlow, emissiveIntensity: 0, roughness: 0.85 });
+      this.sideMats.push(nSide);
+      const nRoof = mat(nic.roof);
+      const soffit = mat("#4A3A30");
+      this.bridgeMats.push(nSide, nRoof, soffit);
+      const over = new THREE.Mesh(new THREE.BoxGeometry(e1 - e0, nh, 9.55 - q0), [nSide, nSide, nRoof, soffit, nSide, nSide]);
+      over.position.set((e0 + e1) / 2, bottom + nh / 2, (q0 + 9.55) / 2);
+      over.castShadow = true;
+      over.userData.buildingId = "nichols";
+      this.scene.add(over);
+      this.pickables.push(over);
+    }
+    const floor = (hex: string, a0: number, a1: number, c0: number, c1: number, lift: number, walk = true) => {
+      const g = new THREE.PlaneGeometry(a1 - a0, c1 - c0, 6, 2);
+      g.rotateX(-Math.PI / 2);
+      g.translate((a0 + a1) / 2, 0, (c0 + c1) / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) + lift);
+      g.computeVertexNormals();
+      put(hex, g);
+      if (walk) this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift });
+    };
+    const LAND = 0.24; // 출입문 앞 단 높이(칸)
+    const s0 = -13.6; // 계단 왼쪽 끝(그 왼쪽은 경사로)
+    // 문 앞 참과 세 단짜리 낮은 돌계단, 그 앞 보도블록
+    floor("#B9B6AE", e0, e1, q0, 9.6, LAND);
+    floor("#B9B6AE", s0, e1, 9.6, 9.82, LAND * 0.67);
+    floor("#ADA9A0", s0, e1, 9.82, 10.04, LAND * 0.34);
+    floor("#C4AD97", s0, e1, 10.04, q1, 0.03);
+    [[9.6, LAND], [9.82, LAND * 0.67], [10.04, LAND * 0.34]].forEach(([z, top2]) => {
+      for (let x = s0; x < e1 - 0.01; x += 0.75) {
+        const m = Math.min(x + 0.375, e1 - 0.375);
+        box("#8F8C84", 0.76, top2 + 0.05, 0.03, m, terrainY(m, z) - 0.055, z);
+      }
+    });
+    // 경사로: 길에서 문 앞 참까지, 양쪽 흰 턱과 난간
+    const rx = -14.6;
+    const ramp = { z0: q1 - 0.1, z1: 9.6, half: 0.5 };
+    this.walkways.push({ pts: [[rx, ramp.z0], [rx, ramp.z1]], half: ramp.half, lift: 0.03, liftTo: LAND });
+    const rn = 8;
+    for (let k = 0; k < rn; k++) {
+      const u = (k + 0.5) / rn;
+      const z = ramp.z0 + (ramp.z1 - ramp.z0) * u;
+      const len = Math.abs(ramp.z1 - ramp.z0) / rn;
+      const y = terrainY(rx, z) + 0.03 + (LAND - 0.03) * u;
+      box("#C4AD97", ramp.half * 2, 0.3, len + 0.02, rx, y - 0.3, z);
+      for (const o of [-1, 1]) {
+        const ex = rx + o * (ramp.half + 0.05);
+        box("#F0F0EC", 0.08, 0.38, len + 0.02, ex, y - 0.3, z);
+        box("#8B8078", 0.045, 0.045, len + 0.03, ex, y + 0.52, z);
+        box("#8B8078", 0.03, 0.03, len + 0.03, ex, y + 0.3, z);
+        if (k % 2 === 0 || k === rn - 1) box("#8B8078", 0.04, 0.46, 0.04, ex, y + 0.07, z);
+      }
+    }
+    // 유리 출입문: 여섯 칸, 파란 띠, 가운데 두 칸이 문
+    const g0 = -14.1;
+    const g1 = -10.7;
+    const doorY = terrainY((g0 + g1) / 2, q0) + LAND;
+    const doorH = 1.9;
+    box("#3A2F29", g1 - g0 + 0.3, 0.16, 1.1, (g0 + g1) / 2, doorY + doorH, q0 + 0.55);
+    box("#8A8074", g1 - g0 + 0.12, 0.07, 0.1, (g0 + g1) / 2, doorY + doorH - 0.07, q0 + 0.05);
+    box("#8A8074", g1 - g0 + 0.12, 0.05, 0.1, (g0 + g1) / 2, doorY + 1.5, q0 + 0.05);
+    for (let k = 0; k <= 6; k++) box("#8A8074", 0.055, doorH, 0.1, g0 + ((g1 - g0) * k) / 6, doorY, q0 + 0.05);
+    for (let k = 0; k < 6; k++) {
+      const x = g0 + ((g1 - g0) * (k + 0.5)) / 6;
+      box("#9CC3D2", (g1 - g0) / 6 - 0.05, doorH, 0.03, x, doorY, q0 + 0.03);
+      box("#1F4E9E", (g1 - g0) / 6 - 0.05, 0.07, 0.035, x, doorY + 0.72, q0 + 0.045);
+      if (k === 2 || k === 3) box("#23272C", 0.03, 0.42, 0.05, x + (k === 2 ? 0.19 : -0.19), doorY + 0.62, q0 + 0.08);
+    }
+    // 문 앞 노란 점형블록
+    const ty = terrainY(-12.4, 8.95) + LAND;
+    box("#E9B32C", 1.1, 0.02, 0.24, -12.4, ty, 8.95);
+    // 기둥: 길가 흰 기둥·벽돌 기둥 둘, 안쪽 흰 기둥·벽돌 기둥
+    column("#EFEFEB", e0 + 0.25, 11.25, 0.34);
+    column("#A9553F", -11.35, 11.2, 0.44);
+    column("#A9553F", -10.1, 11.2, 0.44);
+    column("#A9553F", -10.1, 9.75, 0.36);
+    column("#EFEFEB", e0 + 0.2, 9.3, 0.26);
+    column("#EFEFEB", -10.75, 9.3, 0.26);
+    // 흰 보와 벽돌 기둥 사이 계단실 유리
+    const by = bottom - 0.62;
+    box("#F1F1ED", -11.35 - e0 - 0.4, 0.26, 0.2, (e0 + -11.35) / 2, by, 11.25);
+    box("#F1F1ED", 0.2, 0.26, 2, e0 + 0.25, by, 10.25);
+    box("#F1F1ED", 0.2, 0.26, 2, -11.35, by, 10.2);
+    box("#33404A", 0.82, 0.58, 0.08, -10.72, bottom - 0.6, 11.25);
+    box("#22282D", 0.03, 0.58, 0.1, -10.72, bottom - 0.6, 11.25);
+    box("#F1F1ED", 0.82, 0.16, 0.12, -10.72, bottom - 0.76, 11.25);
+    // 금색 현판과 실외기
+    const py = terrainY(-11.35, 11.4);
+    box("#C9A24A", 0.28, 0.2, 0.02, -11.35, py + 0.85, 11.43);
+    const ay = terrainY(e0 + 0.3, 8.7) + LAND;
+    box("#E8E8E4", 0.4, 0.42, 0.2, e0 + 0.28, ay, 8.55);
+    // '믿음의길' 표지판
+    this.addWallSign("믿음의길", e0 + 0.25, terrainY(e0 + 0.25, 11.25) + 1.45, 11.44);
+    // 길 건너 마리아관 1층 출입구
+    const my = terrainY(-13.2, 14.7);
+    box("#B9B6AE", 2.3, 0.1, 0.36, -13.2, my - 0.03, 14.62);
+    box("#9CC3D2", 1.9, 1.5, 0.04, -13.2, my + 0.07, 14.77);
+    for (let k = 0; k <= 4; k++) box("#8A8074", 0.05, 1.5, 0.07, -14.15 + k * 0.475, my + 0.07, 14.76);
+    box("#1F4E9E", 1.9, 0.07, 0.05, -13.2, my + 0.75, 14.75);
+    box("#3A2F29", 2.2, 0.12, 0.4, -13.2, my + 1.58, 14.62);
+    this.addLabel("니콜스관 1층 출입구 · 경사로", new THREE.Vector3(-12.4, doorY + 1.5, 10.2), "lift");
+
+    // 니콜스관 앞 벽돌 단: 지면을 따라 놓은 판 + 길 쪽 두 단
+    const slab = (hex: string, a0: number, a1: number, c0: number, c1: number, lift: number) => {
+      const n = Math.max(1, Math.round((a1 - a0) / 0.8));
+      const g = new THREE.PlaneGeometry(a1 - a0, c1 - c0, n, 2);
+      g.rotateX(-Math.PI / 2);
+      g.translate((a0 + a1) / 2, 0, (c0 + c1) / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) + lift);
+      g.computeVertexNormals();
+      put(hex, g);
+      this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift });
+    };
+    const { x: [t0, t1], z: [u0, u1] } = UNDERPASS.terrace;
+    slab("#C99C82", t0, t1, u0, u1, 0.2);
+    slab("#B4533C", t0, t1, u1, u1 + 0.3, 0.11);
+    for (let x = t0; x < t1 - 0.01; x += 0.7) {
+      const mx = Math.min(x + 0.35, t1 - 0.35);
+      box("#B4533C", 0.72, 0.26, 0.08, mx, terrainY(mx, u1) - 0.06, u1);
+      box("#8E3F2D", 0.72, 0.17, 0.06, mx, terrainY(mx, u1 + 0.3) - 0.06, u1 + 0.3);
+      box("#A34B36", 0.72, 0.42, 0.14, mx, terrainY(mx, u0) - 0.05, u0 + 0.02);
+    }
+    box("#A34B36", 0.08, 0.26, u1 - u0, t1, terrainY(t1, u0) - 0.06, (u0 + u1) / 2);
+    // 길가 벽돌 화단과 노란 제설함
+    const [fx, fz] = [-1.7, 12.1];
+    const fy = terrainY(fx, fz);
+    box("#A34B36", 2.2, 0.5, 1.5, fx, fy - 0.1, fz);
+    box("#7A5B45", 1.96, 0.04, 1.26, fx, fy + 0.4, fz);
+    for (const [ox, oz, r] of [[-0.6, 0.1, 0.38], [0.15, -0.15, 0.46], [0.7, 0.2, 0.34]]) {
+      const bush = new THREE.IcosahedronGeometry(r, 0);
+      bush.translate(fx + ox, fy + 0.6, fz + oz);
+      put("#6E8F5A", bush);
+    }
+    this.props.push([[fx - 1.1, fz - 0.75], [fx + 1.1, fz - 0.75], [fx + 1.1, fz + 0.75], [fx - 1.1, fz + 0.75]]);
+    box("#EDB92E", 0.6, 0.32, 0.4, fx - 1.7, terrainY(fx - 1.7, fz + 0.9), fz + 0.9);
+    box("#D9A51F", 0.66, 0.08, 0.46, fx - 1.7, terrainY(fx - 1.7, fz + 0.9) + 0.32, fz + 0.9);
+
+    // 차량 통제: 고깔과 막대, 파란 안내판, 주차 차단기 (사람은 지나갈 수 있어요)
+    const cxr = x1 + 0.55;
+    const cone = (z: number) => {
+      const y = terrainY(cxr, z);
+      box("#D9502B", 0.34, 0.04, 0.34, cxr, y, z);
+      const c = new THREE.CylinderGeometry(0.03, 0.12, 0.6, 8);
+      c.translate(cxr, y + 0.32, z);
+      put("#F0643A", c);
+      const ring = new THREE.CylinderGeometry(0.07, 0.09, 0.1, 8);
+      ring.translate(cxr, y + 0.36, z);
+      put("#FAFAF7", ring);
+    };
+    for (const [a, c] of [[11.8, 12.4], [13.35, 13.95]]) {
+      cone(a);
+      cone(c);
+      box("#2A2D31", 0.04, 0.04, c - a, cxr, terrainY(cxr, a) + 0.56, (a + c) / 2);
+      box("#F2C230", 0.045, 0.045, 0.18, cxr, terrainY(cxr, a) + 0.558, (a + c) / 2);
+    }
+    for (const z of [11.5, 14.25]) {
+      const y = terrainY(cxr, z);
+      box("#8B9299", 0.05, 0.9, 0.05, cxr, y, z);
+      box("#1F5FC0", 0.06, 0.62, 0.22, cxr + 0.02, y + 0.35, z);
+    }
+    const ky = terrainY(x1 + 0.7, 15.3);
+    box("#F1F2F2", 0.3, 0.72, 0.3, x1 + 0.7, ky, 15.3);
+    box("#2A2D31", 0.32, 0.1, 0.32, x1 + 0.7, ky + 0.72, 15.3);
+
+    for (const [hex, list] of parts) {
+      for (const g of list) g.deleteAttribute("uv");
+      const merged = mergeGeometries(list, false);
+      for (const g of list) g.dispose();
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, mat(hex));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    }
+    this.addLabel(UNDERPASS.label, new THREE.Vector3(x1 + 1, terrainY(x1, cz) + 2.4, cz), "lift");
+  }
+
+  // 벽에 붙는 파란 길 이름 표지판 (앞 = +z)
+  private addWallSign(text: string, x: number, y: number, z: number) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 96;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#23418F";
+    ctx.fillRect(0, 0, 256, 96);
+    ctx.strokeStyle = "#FFFFFF";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 240, 80);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "bold 50px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 128, 51);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.23), new THREE.MeshBasicMaterial({ map: tex }));
+    sign.position.set(x, y, z);
+    this.scene.add(sign);
+  }
+
+  // 다리 아래에 있으면 위쪽 건물이 캐릭터를 가리지 않게 흐려요
+  private fadeBridge() {
+    if (!this.bridgeMats.length) return;
+    const p = this.avatar.position;
+    const { x, z } = UNDERPASS.bridge;
+    const under = p.x > x[0] - 2.2 && p.x < x[1] + 1 && p.z > UNDERPASS.entrance.z[0] && p.z < z[1];
+    for (const m of this.bridgeMats) {
+      if (m.transparent === under) continue;
+      m.transparent = under;
+      m.opacity = under ? 0.22 : 1;
+      m.depthWrite = !under;
+      m.needsUpdate = true;
+    }
+  }
+
   private addBench(x: number, z: number, yaw: number) {
     this.benches.push({ x, z, yaw, y: terrainY(x, z) });
     const c = Math.cos(yaw);
@@ -1427,10 +1731,11 @@ export class CampusScene {
       const hit = this.onWalkway(w, x, z);
       if (hit) return hit.y;
     }
+    for (const f of this.platforms) if (inside(f.poly, x, z)) return terrainY(x, z) + f.lift;
     return null;
   }
 
-  private onWalkway(w: { pts: Pt[]; half: number; lift: number; tread?: number }, x: number, z: number) {
+  private onWalkway(w: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }, x: number, z: number) {
     for (let i = 0; i < w.pts.length - 1; i++) {
       const [ax, az] = w.pts[i];
       const [bx, bz] = w.pts[i + 1];
@@ -1444,7 +1749,7 @@ export class CampusScene {
         const n = Math.max(2, Math.round(len / w.tread));
         u = (Math.min(n - 1, Math.floor(t * n)) + 0.5) / n;
       }
-      return { y: terrainY(ax + (bx - ax) * u, az + (bz - az) * u) + w.lift };
+      return { y: terrainY(ax + (bx - ax) * u, az + (bz - az) * u) + w.lift + ((w.liftTo ?? w.lift) - w.lift) * u };
     }
     // 꺾이는 곳의 참
     for (let i = 1; i < w.pts.length - 1; i++) {
@@ -2372,6 +2677,7 @@ export class CampusScene {
       const y = this.surfaceY(p.x, p.z);
       p.y = this.stairSurfaceY(p.x, p.z) === null && Math.abs(p.y - y) < 0.05 ? y : p.y + (y - p.y) * Math.min(1, dt * 18);
     }
+    this.fadeBridge();
     // 엘리베이터 앞에 도착하면 알림 (떠났다가 다시 오면 또 알림)
     const ap = this.avatar.position;
     const lvNow = this.level(ap);
