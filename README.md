@@ -1,29 +1,52 @@
-# cuk-campus-tour — Cloudflare 배포 안내
+# 성심교정 3D 투어
 
-힉스필드에서 독립한 버전입니다. `main` 브랜치에 푸시하면 GitHub Actions가 Cloudflare Workers에 자동 배포합니다.
-앱 코드는 `app/` 폴더에 있습니다.
+가톨릭대학교 성심교정을 **로우폴리 3D로 걸어 다니며 건물과 이동 경로를 살펴보는** 온라인 캠퍼스 투어입니다.
+언덕 위 캠퍼스가 낯선 신입생과 장애학생이 계단을 피해 이동하는 길을 미리 볼 수 있도록 만들었습니다.
 
-## 처음 한 번만: 자동 배포 준비
+- 바로가기: https://cuk-campus-tour.kmj0503182.workers.dev/
 
-1. **Cloudflare 가입** (무료): https://dash.cloudflare.com/sign-up — 가입 후 **Workers & Pages**를 한 번 열어 `xxx.workers.dev` 주소를 만들어 두세요.
-2. **Account ID**: 이미 배포 설정에 들어 있습니다 (`4aa6ed7c0af80548e4117d000e9add36`). 따로 등록하지 않아도 됩니다.
-3. **API 토큰 만들기**: https://dash.cloudflare.com/profile/api-tokens → Create Token → **Edit Cloudflare Workers** 템플릿 → *Permissions*에 `Account / D1 / Edit` 추가 → Create.
-   (작은 책방 때 만든 토큰이 있으면 그대로 써도 됩니다.)
-4. **깃허브에 등록**: 이 저장소 → Settings → Secrets and variables → Actions → New repository secret
+## 주요 기능
 
-   | 이름 | 값 | 필요 여부 |
-   |---|---|---|
-   | `CLOUDFLARE_API_TOKEN` | 3번 토큰 | 필수 |
+- **3D 캠퍼스**: 건물 위치, 층수, 지형의 높낮이를 반영한 캠퍼스 (낮·노을 분위기)
+- **건물 안내**: 건물별 편의시설과 접근성 정보, 2026 시설조사 메모
+- **엘리베이터 경로**: 정문에서 김수환관 엘리베이터를 타고 윗길 건물로 이어지는 길
+- **급경사로 표시**: 전동휠체어를 권장하는 급한 경사로를 노란색으로 표시
+- **전체 지도**: 캠퍼스맵 위에서 내 위치 확인
+- **응원 메모**: 성당 앞 광장에 메모를 남기고 읽기
 
+## 사용 방법
 
-5. **Actions** 탭 → *Deploy to Cloudflare* → **Run workflow**. 끝나면 `https://cuk-campus-tour.<내 이름>.workers.dev`에서 열립니다.
-데이터베이스는 첫 배포 때 자동으로 만들어지고, `app/migrations`의 표 구조가 적용됩니다.
+| 하고 싶은 것 | 방법 |
+| --- | --- |
+| 걷기 | 바닥을 클릭하거나 터치, PC는 W A S D 또는 방향키 |
+| 둘러보기 | 화면을 드래그 |
+| 확대·축소 | 마우스 휠, 두 손가락 벌리기·오므리기 |
+| 건물 안내 보기 | 건물을 누르거나 '건물 바로가기'에서 선택 |
 
-## 커서에서 고치기
+> 학생이 만든 투어라 실제 배치나 경사와 다를 수 있습니다. 층수를 확인하지 못한 건물은 "층수 미확정"으로 표시합니다.
+
+## 사용 기술
+
+- 3D: Three.js
+- 화면·서버: React 19, TypeScript, TanStack Start, Tailwind CSS
+- 데이터베이스·배포: Cloudflare D1(응원 메모), Cloudflare Workers, GitHub Actions
+
+## 개발과 배포
 
 ```bash
 cd app
 bun install
-bun run dev        # 로컬 미리보기
-bun run typecheck  # 올리기 전 오류 확인
+bun run build && bunx wrangler@4 dev --local  # 로컬에서 확인
+bun run typecheck                             # 올리기 전 오류 확인
 ```
+
+`main` 브랜치에 푸시하면 GitHub Actions가 Cloudflare Workers에 자동 배포합니다. 처음 준비하는 방법은 [DEPLOY.md](./DEPLOY.md)에 있습니다.
+
+## 자료 출처
+
+지도 데이터는 © OpenStreetMap contributors (ODbL)입니다. 캠퍼스맵과 엠블럼의 저작권은 가톨릭대학교에 있습니다. 자세한 조건은 [DATA_LICENSE.md](./DATA_LICENSE.md)에 있습니다.
+
+## 만든 사람
+
+김민주 · 가톨릭대학교 사회복지학과 ([GitHub](https://github.com/kmj0503182-ctrl))
+장애학생지원센터 직무인턴으로 활동하며 만들었습니다.
