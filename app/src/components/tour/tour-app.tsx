@@ -18,8 +18,17 @@ import {
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import type { CampusScene, Mood } from "./campus-scene";
+import type { CharacterId } from "./characters";
 
-type DialogKind = "help" | "write" | "browse" | "map" | "credits" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | null;
+
+// 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
+const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
+  { id: "short", name: "짧은 머리", note: "초록 옷" },
+  { id: "long", name: "긴 머리", note: "주황 옷" },
+  { id: "wheel", name: "휠체어", note: "노랑 옷" },
+];
+const LOOK_KEY = "cuk-tour-look";
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -62,6 +71,10 @@ export function TourApp() {
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
+  const [character, setCharacter] = useState<CharacterId>("short");
+  const [jacket, setJacket] = useState(false);
+  const [firstPerson, setFirstPerson] = useState(false);
+  const [caution, setCaution] = useState(false);
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const qc = useQueryClient();
@@ -103,6 +116,8 @@ export function TourApp() {
               onBuilding: (id) => openBuilding(id),
               onMemoZone: () => setDialog("browse"),
               onElevator: (id, dir) => setLiftFor({ id, dir }),
+              onNotice: (text) => setToast(text),
+              onCaution: (on) => setCaution(on),
             },
             { reducedMotion: reduced },
           );
@@ -120,6 +135,41 @@ export function TourApp() {
       sceneRef.current = null;
     };
   }, [openBuilding]);
+
+  // 지난번에 고른 캐릭터와 학잠을 이 기기에서 기억해요
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as { character?: string; jacket?: boolean } | null;
+      const found = CHARACTER_LIST.find((c) => c.id === saved?.character);
+      if (found) setCharacter(found.id);
+      if (saved?.jacket) setJacket(true);
+    } catch {
+      // 저장소를 쓸 수 없으면 기본 모습으로 시작해요
+    }
+  }, []);
+
+  const saveLook = (next: { character: CharacterId; jacket: boolean }) => {
+    try {
+      window.localStorage.setItem(LOOK_KEY, JSON.stringify(next));
+    } catch {
+      // 기억하지 못해도 이번 산책에는 그대로 적용돼요
+    }
+  };
+
+  useEffect(() => {
+    sceneRef.current?.setCharacter(character);
+  }, [character, status]);
+
+  useEffect(() => {
+    sceneRef.current?.setJacket(jacket);
+  }, [jacket, status]);
+
+  useEffect(() => {
+    sceneRef.current?.setFirstPerson(firstPerson);
+  }, [firstPerson, status]);
+
+  // 버튼을 누른 뒤 바로 방향키로 움직일 수 있게 지도로 초점을 돌려요
+  const backToStage = () => stageRef.current?.focus({ preventScroll: true });
 
   useEffect(() => {
     sceneRef.current?.setMood(mood);
@@ -155,7 +205,7 @@ export function TourApp() {
   const closeDialog = useCallback(() => setDialog(null), []);
 
   return (
-    <div className="ct-root" data-mood={mood}>
+    <div className="ct-root" data-mood={mood} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined}>
       <div
         ref={stageRef}
         className="ct-stage"
@@ -241,6 +291,53 @@ export function TourApp() {
         />
       )}
 
+      <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
+        <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
+          <ToolIcon kind="character" />
+          <span>캐릭터</span>
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          data-on={jacket}
+          onClick={() => {
+            const next = !jacket;
+            setJacket(next);
+            saveLook({ character, jacket: next });
+            backToStage();
+          }}
+        >
+          <ToolIcon kind="jacket" />
+          <span>{jacket ? "학잠 벗기" : "학잠 입기"}</span>
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          data-on={firstPerson}
+          onClick={() => {
+            setFirstPerson((v) => !v);
+            backToStage();
+          }}
+        >
+          <ToolIcon kind="eye" />
+          <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
+        </button>
+      </div>
+
+      <div className="ct-caution" role="status" aria-live="polite">
+        {caution && (
+          <p>
+            <span aria-hidden="true">⚠️</span>
+            <span>
+              <strong>주의: 급한 경사로예요</strong>
+              휠체어로 이동하기 어려워요
+            </span>
+          </p>
+        )}
+      </div>
+
+      {firstPerson && status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
+
       <div className="ct-dock">
         <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
           <span aria-hidden="true">✍️</span> 응원 메모 남기기
@@ -284,6 +381,18 @@ export function TourApp() {
         }}
       />
       <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
+      <CharacterDialog
+        open={dialog === "character"}
+        current={character}
+        jacket={jacket}
+        onClose={closeDialog}
+        onPick={(id) => {
+          setCharacter(id);
+          saveLook({ character: id, jacket });
+          setDialog(null);
+          if (id === "wheel") setToast("휠체어는 경사로와 엘리베이터로 이동해요");
+        }}
+      />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <CreditsDialog open={dialog === "credits"} onClose={closeDialog} />
       <WriteDialog
@@ -307,6 +416,136 @@ export function TourApp() {
         {toast}
       </div>
     </div>
+  );
+}
+
+function ToolIcon({ kind }: { kind: "character" | "jacket" | "eye" }) {
+  return (
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {kind === "character" && (
+        <>
+          <circle cx="12" cy="7.5" r="3.8" />
+          <path d="M4.8 20.2c.6-4.2 3.4-6.4 7.2-6.4s6.6 2.2 7.2 6.4" />
+        </>
+      )}
+      {kind === "jacket" && (
+        <>
+          <path d="M8.6 3.8 4 6.4 2.8 17h3.4V11M15.4 3.8 20 6.4 21.2 17h-3.4V11" />
+          <path d="M8.6 3.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M6.2 11v9.2h11.6V11M12 6v14.2M6.2 17.6h11.6" />
+        </>
+      )}
+      {kind === "eye" && (
+        <>
+          <path d="M2.4 12S6 5.8 12 5.8 21.6 12 21.6 12 18 18.2 12 18.2 2.4 12 2.4 12Z" />
+          <circle cx="12" cy="12" r="2.9" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+// 1인칭에서 손가락으로 움직이는 막대(터치 화면에서만 보여요)
+function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const active = useRef<number | null>(null);
+  const move = useRef(onMove);
+  move.current = onMove;
+  useEffect(() => () => move.current(0, 0), []);
+  const set = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const half = r.width / 2;
+    let x = (e.clientX - r.left - half) / (half * 0.7);
+    let y = (e.clientY - r.top - half) / (half * 0.7);
+    const len = Math.hypot(x, y);
+    if (len > 1) {
+      x /= len;
+      y /= len;
+    }
+    setKnob({ x, y });
+    move.current(len < 0.15 ? 0 : x, len < 0.15 ? 0 : -y);
+  };
+  const end = () => {
+    active.current = null;
+    setKnob({ x: 0, y: 0 });
+    move.current(0, 0);
+  };
+  return (
+    <div
+      className="ct-stick"
+      aria-hidden="true"
+      onPointerDown={(e) => {
+        active.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        set(e);
+      }}
+      onPointerMove={(e) => {
+        if (active.current === e.pointerId) set(e);
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
+    >
+      <span style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+    </div>
+  );
+}
+
+function CharacterDialog({
+  open,
+  current,
+  jacket,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  current: CharacterId;
+  jacket: boolean;
+  onClose: () => void;
+  onPick: (id: CharacterId) => void;
+}) {
+  const ref = useDialog(open, onClose);
+  const cache = useRef<Record<string, Record<CharacterId, string>>>({});
+  const [pics, setPics] = useState<Record<CharacterId, string> | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = jacket ? "on" : "off";
+    if (cache.current[key]) {
+      setPics(cache.current[key]);
+      return;
+    }
+    let alive = true;
+    import("./characters")
+      .then(({ renderPortraits }) => {
+        const made = renderPortraits(jacket);
+        cache.current[key] = made;
+        if (alive) setPics(made);
+      })
+      .catch(() => undefined); // 그림을 못 그려도 이름으로 고를 수 있어요
+    return () => {
+      alive = false;
+    };
+  }, [open, jacket]);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--character" aria-labelledby="ct-character-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-character-title">캐릭터 고르기</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="캐릭터 고르기 닫기">
+          ✕
+        </button>
+      </div>
+      <ul className="ct-character-list">
+        {CHARACTER_LIST.map((c) => (
+          <li key={c.id}>
+            <button type="button" aria-pressed={c.id === current} onClick={() => onPick(c.id)}>
+              <span className="ct-character-pic">{pics && <img src={pics[c.id]} alt="" width={120} height={140} />}</span>
+              <strong>{c.name}</strong>
+              <small>{c.id === current ? "지금 이 모습" : c.note}</small>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="ct-character-note">휠체어는 계단을 지나지 못해요. 경사로와 엘리베이터로 다니고, 노란 급경사로에서는 주의 표시가 떠요.</p>
+    </dialog>
   );
 }
 
@@ -481,6 +720,14 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div>
           <dt>확대 · 축소</dt>
           <dd>마우스 휠을 굴리거나 두 손가락으로 벌리고 오므려요.</dd>
+        </div>
+        <div>
+          <dt>캐릭터</dt>
+          <dd>오른쪽 버튼으로 캐릭터를 바꾸고 학잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
+        </div>
+        <div>
+          <dt>1인칭</dt>
+          <dd>화면을 끌어 둘러보고, 가고 싶은 바닥을 누르면 걸어가요. 휴대폰은 왼쪽 아래 막대로, 컴퓨터는 위아래 화살표로 걷고 좌우 화살표로 고개를 돌려요.</dd>
         </div>
         <div>
           <dt>벤치와 계단</dt>

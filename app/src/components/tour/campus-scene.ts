@@ -5,6 +5,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import geoJson from "../../lib/campus-geo.json";
+import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import {
   BRICK_STAIRS,
   BUILDINGS,
@@ -30,6 +31,8 @@ export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onMemoZone: () => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
+  onNotice: (text: string) => void; // 잠깐 보여 줄 안내
+  onCaution: (on: boolean) => void; // 휠체어로 노란 급경사로에 있을 때
 };
 
 type Pt = [number, number];
@@ -213,6 +216,8 @@ export function frontPoint(b: Building): THREE.Vector3 {
 // 벤치 앉는 높이(칸)
 const SEAT_H = 0.4;
 
+const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 경사로나 엘리베이터를 이용해 주세요";
+
 export class CampusScene {
   private container: HTMLElement;
   private cb: SceneCallbacks;
@@ -233,16 +238,29 @@ export class CampusScene {
   private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
-  private legs: THREE.Group[] = []; // 엉덩이 관절. 안쪽 shin이 무릎 아래
-  private shins: THREE.Group[] = [];
+  private rig!: Rig;
+  private character: CharacterId = "short";
+  private jacket = false;
+  private meLabel!: CSS2DObject;
+  private labelList: CSS2DObject[] = [];
+  private wheelTurn = 0;
+  private yellow: { data: Uint8ClampedArray; w: number; h: number } | null = null; // 바닥 그림(노란 길 판정용)
+  private caution = false;
+  private cautionHold = 0;
+  private noticeAt = -10;
+  // 1인칭 시점: 보는 방향(yaw, pitch)과 화면 끌기, 휴대폰 이동 막대
+  private fp = false;
+  private lookYaw = 0;
+  private lookPitch = 0;
+  private lookDrag: { id: number; x: number; y: number } | null = null;
+  private stick = { x: 0, y: 0 };
   // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
   private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
-  private platforms: { poly: Pt[]; lift: number }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
+  private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private bridgeMats: THREE.Material[] = []; // 마리아관 연결부. 그 아래를 지날 때 흐려져요
   private benches: { x: number; z: number; yaw: number; y: number }[] = [];
   private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
   private leftBench = -1; // 방금 일어난 벤치(충분히 멀어지기 전에는 다시 앉지 않아요)
-  private body!: THREE.Group;
   private target: THREE.Vector3 | null = null;
   private keys = new Set<string>();
   private keyboardOn = true;
@@ -347,6 +365,7 @@ export class CampusScene {
     this.buildTrees();
     this.buildForest();
     this.buildAvatar();
+    this.loadYellow();
     this.scene.add(this.memoGroup);
 
     this.marker = new THREE.Mesh(
@@ -374,6 +393,8 @@ export class CampusScene {
     const el = this.renderer.domElement;
     el.addEventListener("pointerdown", this.onDown);
     el.addEventListener("pointerup", this.onUp);
+    el.addEventListener("pointermove", this.onLook);
+    el.addEventListener("pointercancel", this.onCancel);
     window.addEventListener("keydown", this.onKeyDown);
     window.addEventListener("keyup", this.onKeyUp);
     window.addEventListener("blur", this.onBlur);
@@ -1021,12 +1042,12 @@ export class CampusScene {
     const [rx, rz0] = LIBRARY_RAMP.from;
     const rz1 = LIBRARY_RAMP.to[1];
     const rn = 8;
-    this.walkways.push({ pts: [LIBRARY_RAMP.from, LIBRARY_RAMP.to], half: 0.5, lift: 0.12 });
+    this.walkways.push({ pts: [LIBRARY_RAMP.from, LIBRARY_RAMP.to], half: 0.5, lift: 0.03 });
     for (let k = 0; k < rn; k++) {
       const z = rz0 + ((rz1 - rz0) * (k + 0.5)) / rn;
       const y = terrainY(rx, z);
       const d = Math.abs(rz1 - rz0) / rn;
-      box("#CFCFC8", 1.04, 0.12, d + 0.02, rx, y, z);
+      box("#CFCFC8", 1.04, 0.12, d + 0.02, rx, y - 0.09, z);
       for (const o of [-0.55, 0.55]) {
         box("#9AA3AD", 0.05, 0.05, d + 0.04, rx + o, y + 0.42, z);
         if (k % 2 === 0) box("#9AA3AD", 0.05, 0.45, 0.05, rx + o, y, z);
@@ -1439,7 +1460,7 @@ export class CampusScene {
       for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) + lift);
       g.computeVertexNormals();
       put(hex, g);
-      if (walk) this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift });
+      if (walk) this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift, step: lift > 0.05 && lift < LAND });
     };
     const LAND = 0.24; // 출입문 앞 단 높이(칸)
     const s0 = -13.6; // 계단 왼쪽 끝(그 왼쪽은 경사로)
@@ -1532,7 +1553,7 @@ export class CampusScene {
       for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)) + lift);
       g.computeVertexNormals();
       put(hex, g);
-      this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift });
+      this.platforms.push({ poly: [[a0, c0], [a1, c0], [a1, c1], [a0, c1]], lift, step: true });
     };
     const { x: [t0, t1], z: [u0, u1] } = UNDERPASS.terrace;
     slab("#C99C82", t0, t1, u0, u1, 0.2);
@@ -1626,7 +1647,7 @@ export class CampusScene {
     if (!this.bridgeMats.length) return;
     const p = this.avatar.position;
     const { x, z } = UNDERPASS.bridge;
-    const under = p.x > x[0] - 2.2 && p.x < x[1] + 1 && p.z > UNDERPASS.entrance.z[0] && p.z < z[1];
+    const under = !this.fp && p.x > x[0] - 2.2 && p.x < x[1] + 1 && p.z > UNDERPASS.entrance.z[0] && p.z < z[1];
     for (const m of this.bridgeMats) {
       if (m.transparent === under) continue;
       m.transparent = under;
@@ -1703,6 +1724,10 @@ export class CampusScene {
 
   // 벽돌 계단을 누르면 가까운 끝에서 반대쪽 끝까지 걸어가요
   private walkBrickStairs() {
+    if (this.onWheels) {
+      this.notice(STEP_NOTICE);
+      return;
+    }
     const way = BRICK_STAIRS.points.map(([x, z]) => new THREE.Vector3(x, terrainY(x, z), z));
     const ap = this.avatar.position;
     const last = way[way.length - 1];
@@ -1782,12 +1807,165 @@ export class CampusScene {
     return false;
   }
 
+  // 휠체어가 지나갈 수 없는 계단·턱 자리
+  private stepAt(x: number, z: number) {
+    for (const s of this.stairZones) {
+      const rx = x - s.ax;
+      const rz = z - s.az;
+      const along = rx * s.ux + rz * s.uz;
+      const across = Math.abs(rx * -s.uz + rz * s.ux);
+      if (along > -0.1 && along < s.totalLen + 0.1 && across <= s.cfg.width / 2 + 0.05) return true;
+    }
+    if (this.walkways.some((w) => w.tread && this.onWalkway(w, x, z))) return true;
+    return this.platforms.some((f) => f.step && inside(f.poly, x, z));
+  }
+
+  private notice(text: string) {
+    if (this.clock.elapsedTime - this.noticeAt < 3) return;
+    this.noticeAt = this.clock.elapsedTime;
+    this.cb.onNotice(text);
+  }
+
+  // ---------- 노란 급경사로 판정: 바닥 그림의 색을 읽어요 ----------
+  private loadYellow() {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = 700;
+      c.height = Math.round((700 * img.height) / img.width);
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      this.yellow = { data: ctx.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height };
+    };
+    img.src = GEO.ground.texture;
+  }
+
+  private isYellow(x: number, z: number) {
+    if (!this.yellow) return false;
+    const { min, max } = GEO.ground;
+    const { data, w, h } = this.yellow;
+    const c = Math.floor(((x - min[0]) / (max[0] - min[0])) * w);
+    const r = Math.floor(((z - min[1]) / (max[1] - min[1])) * h);
+    if (c < 0 || r < 0 || c >= w || r >= h) return false;
+    const i = (r * w + c) * 4;
+    return data[i] > 215 && data[i + 1] > 165 && data[i + 1] < 235 && data[i + 2] < 125;
+  }
+
+  private crossesYellow(from: { x: number; z: number }, path: THREE.Vector3[]) {
+    let a = from;
+    for (const b of path) {
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)));
+      for (let k = 0; k <= n; k++) if (this.isYellow(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n)) return true;
+      a = b;
+    }
+    return false;
+  }
+
+  private checkCaution(dt: number) {
+    const p = this.avatar.position;
+    const on = this.onWheels && this.isYellow(p.x, p.z);
+    // 길 가장자리에서 깜빡이지 않게, 벗어난 뒤 잠깐 기다렸다 꺼요
+    this.cautionHold = on ? 0.6 : Math.max(0, this.cautionHold - dt);
+    const show = this.onWheels && this.cautionHold > 0;
+    if (show !== this.caution) {
+      this.caution = show;
+      this.cb.onCaution(show);
+    }
+  }
+
+  // ---------- 1인칭 시점 ----------
+  private get pushing() {
+    return this.keys.size > 0 || Math.hypot(this.stick.x, this.stick.y) > 0.05;
+  }
+
+  private eyeView(dt: number, walkYaw: number | null) {
+    const p = this.avatar.position;
+    // 목적지를 눌러 자동으로 걸을 때는 가는 쪽을 바라봐요
+    if (walkYaw !== null && !this.pushing && !this.lookDrag) {
+      const d = Math.atan2(Math.sin(walkYaw - this.lookYaw), Math.cos(walkYaw - this.lookYaw));
+      this.lookYaw += d * Math.min(1, dt * 4);
+    }
+    const eye = (this.onWheels ? 1.95 : 2.2) * CHAR_SCALE;
+    const cp = Math.cos(this.lookPitch);
+    const fx = Math.sin(this.lookYaw) * cp;
+    const fz = Math.cos(this.lookYaw) * cp;
+    this.camera.position.set(p.x, p.y + eye, p.z);
+    this.camera.lookAt(p.x + fx, p.y + eye + Math.sin(this.lookPitch), p.z + fz);
+    this.controls.target.set(p.x, p.y + 1, p.z);
+    for (const l of this.labelList) l.visible = l.position.distanceToSquared(this.camera.position) < 38 * 38;
+  }
+
+  setFirstPerson(on: boolean) {
+    if (on === this.fp) return;
+    this.fp = on;
+    this.controls.enabled = !on;
+    this.avatar.visible = !on;
+    this.meLabel.visible = !on;
+    this.lookDrag = null;
+    this.stick = { x: 0, y: 0 };
+    this.camera.fov = on ? 66 : 42;
+    this.camera.near = on ? 0.08 : 0.5;
+    this.camera.updateProjectionMatrix();
+    if (on) {
+      this.lookYaw = this.avatar.rotation.y;
+      this.lookPitch = 0.02;
+      return;
+    }
+    for (const l of this.labelList) l.visible = true;
+    const p = this.avatar.position;
+    this.avatar.rotation.y = this.lookYaw;
+    this.controls.target.set(p.x, p.y + 1, p.z);
+    this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14, p.y + 10, p.z - Math.cos(this.lookYaw) * 14);
+    this.controls.update();
+  }
+
+  // 휴대폰 이동 막대: x 오른쪽 +, y 앞 + (-1~1)
+  setStick(x: number, y: number) {
+    this.stick = { x, y };
+  }
+
+  setCharacter(id: CharacterId) {
+    if (id === this.character) return;
+    if (id === "wheel") {
+      this.standUp();
+      const p = this.avatar.position;
+      // 계단이나 단 위에서 바꾸면 갇히지 않게 가까운 평지로 옮겨요
+      if (this.stairSurfaceY(p.x, p.z) !== null) {
+        search: for (let r = 0.5; r < 8; r += 0.5) {
+          for (let k = 0; k < 16; k++) {
+            const x = p.x + Math.cos((k / 16) * Math.PI * 2) * r;
+            const z = p.z + Math.sin((k / 16) * Math.PI * 2) * r;
+            if (this.stairSurfaceY(x, z) !== null || this.blocked(x, z) || levelAt(x, z) !== levelAt(p.x, p.z)) continue;
+            p.set(x, terrainY(x, z), z);
+            break search;
+          }
+        }
+      }
+    }
+    this.target = null;
+    this.queue = [];
+    this.pending = null;
+    this.character = id;
+    this.dressAvatar();
+  }
+
+  setJacket(on: boolean) {
+    if (on === this.jacket) return;
+    this.jacket = on;
+    this.dressAvatar();
+  }
+
   private surfaceY(x: number, z: number) {
     const sy = this.stairSurfaceY(x, z);
     return sy === null ? terrainY(x, z) : sy;
   }
 
   private walkStair(id: string) {
+    if (this.onWheels) {
+      this.notice(STEP_NOTICE);
+      return;
+    }
     const s = this.stairZones.find((z) => z.cfg.id === id);
     if (!s) return;
     const ap = this.avatar.position;
@@ -1839,6 +2017,7 @@ export class CampusScene {
 
   // 벤치에 가까이 가면 저절로 앉아요. 지나가는 길(자동 이동 중 목적지가 멀 때)에는 앉지 않아요.
   private trySit() {
+    if (this.onWheels) return; // 휠체어 이용자는 옮겨 앉지 않아요
     const p = this.avatar.position;
     const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
     this.benches.forEach((b, i) => {
@@ -1856,20 +2035,27 @@ export class CampusScene {
       this.pending = null;
       p.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.36, b.z + Math.cos(b.yaw) * 0.02);
       this.avatar.rotation.y = b.yaw;
-      // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
-      for (const leg of this.legs) {
-        leg.rotation.x = -1.5;
-        leg.position.z = 0.36;
-      }
-      for (const shin of this.shins) shin.rotation.x = 1.45;
+      this.lookYaw = b.yaw;
+      this.sitPose();
     });
+  }
+
+  // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
+  private sitPose() {
+    for (const leg of this.rig.legs) {
+      leg.rotation.x = -1.5;
+      leg.position.z = 0.36;
+    }
+    for (const shin of this.rig.shins) shin.rotation.x = 1.45;
+    for (const arm of this.rig.arms) arm.rotation.x = -0.55;
+    this.rig.body.position.y = 0;
   }
 
   private standUp(step = true) {
     if (!this.seated) return;
     this.seated = null;
-    for (const g of [...this.legs, ...this.shins]) g.rotation.x = 0;
-    for (const leg of this.legs) leg.position.z = 0;
+    for (const g of [...this.rig.legs, ...this.rig.shins, ...this.rig.arms]) g.rotation.x = 0;
+    for (const leg of this.rig.legs) leg.position.z = 0;
     const b = this.benches[this.leftBench];
     if (step && b) {
       const x = b.x + Math.sin(b.yaw) * 0.72;
@@ -1926,7 +2112,7 @@ export class CampusScene {
   private props: Pt[][] = []; // 벤치·동상처럼 작은 시설물의 바닥 자리
   private avoid: Pt[][] = []; // 이번 길찾기에서 피할 구역
   private avoided(x: number, z: number) {
-    return this.avoid.some((p) => inside(p, x, z));
+    return this.avoid.some((p) => inside(p, x, z)) || (this.onWheels && this.stepAt(x, z));
   }
 
   private findPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
@@ -2065,7 +2251,9 @@ export class CampusScene {
     }
     // 엘리베이터 없이 걸어서 갈 수 있는 길(예: 비르투스관·다솔관 사이 오르막)이 더 가까우면 걸어가요
     const direct = this.findPath(ap, dest);
-    if (!pick || (this.lastPath.found && this.lastPath.length <= best * 1.4 + 8)) {
+    const near = this.lastPath.found && this.lastPath.length <= best * 1.4 + 8;
+    // 휠체어는 노란 급경사로 대신 엘리베이터를 먼저 안내해요
+    if (!pick || (near && !(this.onWheels && this.crossesYellow(ap, direct)))) {
       this.pending = null;
       this.walkPath(direct);
       return;
@@ -2096,6 +2284,7 @@ export class CampusScene {
     const ox = to.x - cx;
     const oz = to.z - cz;
     const ol = Math.hypot(ox, oz) || 1;
+    this.lookYaw = Math.atan2(ox, oz);
     this.controls.target.copy(to).add(new THREE.Vector3(0, 1, 0));
     this.camera.position.set(to.x + (ox / ol) * 11, to.y + 30, to.z + (oz / ol) * 11);
     this.controls.update();
@@ -2366,50 +2555,34 @@ export class CampusScene {
     const obj = new CSS2DObject(div);
     obj.position.copy(at);
     this.scene.add(obj);
+    this.labelList.push(obj);
     return obj;
   }
 
   private buildAvatar() {
-    const body = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.2, 8), mat("#0B2A6F"));
-    torso.position.y = 1.25;
-    const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.48, 1), mat("#F5D3B8"));
-    head.position.y = 2.2;
-    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat("#3B2A22"));
-    hair.position.y = 2.28;
-    hair.rotation.x = -0.25;
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.8, 0.36), mat("#E8846B"));
-    pack.position.set(0, 1.35, -0.5);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: "#2A2230" });
-    for (const x of [-0.16, 0.16]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 6, 4), eyeMat);
-      eye.position.set(x, 2.2, 0.44);
-      body.add(eye);
-    }
-    body.add(torso, head, hair, pack);
-    for (const x of [-0.2, 0.2]) {
-      const leg = new THREE.Group();
-      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.37, 0.28), mat("#2E3A55"));
-      thigh.position.y = -0.175;
-      const shin = new THREE.Group();
-      shin.position.y = -0.35;
-      const calf = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.35, 0.27), mat("#2E3A55"));
-      calf.position.y = -0.175;
-      shin.add(calf);
-      leg.add(thigh, shin);
-      leg.position.set(x, 0.7, 0);
-      this.legs.push(leg);
-      this.shins.push(shin);
-      this.avatar.add(leg);
-    }
-    this.body = body;
-    this.avatar.add(body);
-    this.avatar.scale.setScalar(0.62);
-    this.avatar.traverse((o) => (o.castShadow = true));
+    this.avatar.scale.setScalar(CHAR_SCALE);
     this.scene.add(this.avatar);
-    const me = this.addLabel("나", new THREE.Vector3(0, 3.3, 0), "me");
-    this.scene.remove(me);
-    this.avatar.add(me);
+    this.meLabel = this.addLabel("나", new THREE.Vector3(0, 3.3, 0), "me");
+    this.scene.remove(this.meLabel);
+    this.avatar.add(this.meLabel);
+    this.labelList = this.labelList.filter((l) => l !== this.meLabel);
+    this.dressAvatar();
+  }
+
+  // 고른 캐릭터와 학잠 여부에 맞춰 모델을 다시 만들어요
+  private dressAvatar() {
+    const wasSeated = this.seated !== null;
+    if (this.rig) {
+      this.avatar.remove(this.rig.group);
+      disposeRig(this.rig);
+    }
+    this.rig = buildCharacter(this.character, this.jacket);
+    this.avatar.add(this.rig.group);
+    if (wasSeated) this.sitPose();
+  }
+
+  private get onWheels() {
+    return this.character === "wheel";
   }
 
   // ---------- 공개 메서드 ----------
@@ -2441,6 +2614,7 @@ export class CampusScene {
     const poly = GEO.buildings[id];
     const [cx, cz] = poly ? centroid(poly) : gateMid;
     this.avatar.rotation.y = Math.atan2(cx - p.x, cz - p.z);
+    this.lookYaw = this.avatar.rotation.y;
     if (this.reduced) this.snapCamera();
   }
 
@@ -2490,7 +2664,10 @@ export class CampusScene {
 
   setKeyboardEnabled(on: boolean) {
     this.keyboardOn = on;
-    if (!on) this.keys.clear();
+    if (!on) {
+      this.keys.clear();
+      this.stick = { x: 0, y: 0 };
+    }
   }
 
   dispose() {
@@ -2498,6 +2675,8 @@ export class CampusScene {
     const el = this.renderer.domElement;
     el.removeEventListener("pointerdown", this.onDown);
     el.removeEventListener("pointerup", this.onUp);
+    el.removeEventListener("pointermove", this.onLook);
+    el.removeEventListener("pointercancel", this.onCancel);
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
@@ -2518,9 +2697,28 @@ export class CampusScene {
   // ---------- 입력 ----------
   private onDown = (e: PointerEvent) => {
     this.down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    if (this.fp && !this.lookDrag) this.lookDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  };
+
+  private onLook = (e: PointerEvent) => {
+    const d = this.lookDrag;
+    if (!d || d.id !== e.pointerId) return;
+    if (!e.buttons && e.pointerType === "mouse") {
+      this.lookDrag = null;
+      return;
+    }
+    this.lookYaw += (e.clientX - d.x) * 0.0045;
+    this.lookPitch = Math.max(-1.1, Math.min(1.2, this.lookPitch + (e.clientY - d.y) * 0.0045));
+    d.x = e.clientX;
+    d.y = e.clientY;
+  };
+
+  private onCancel = () => {
+    this.lookDrag = null;
   };
 
   private onUp = (e: PointerEvent) => {
+    this.lookDrag = null;
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
     if (moved > 8 || performance.now() - this.down.t > 600) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -2621,12 +2819,18 @@ export class CampusScene {
     const move = new THREE.Vector3();
 
     if (this.seated) {
-      if (!this.keys.size) this.seated.ready = true;
-      if ((this.keys.size && this.seated.ready) || this.target) this.standUp();
+      if (!this.pushing) this.seated.ready = true;
+      if ((this.pushing && this.seated.ready) || this.target) this.standUp();
     }
     if (this.seated) {
       // 앉아 있는 동안에는 움직이지 않아요
-    } else if (this.keys.size) {
+    } else if (this.pushing) {
+      this.target = null;
+      if (this.fp) {
+        // 1인칭에서는 왼쪽·오른쪽 화살표로 고개를 돌려요
+        if (this.keys.has("arrowleft")) this.lookYaw += dt * 1.9;
+        if (this.keys.has("arrowright")) this.lookYaw -= dt * 1.9;
+      }
       const fwd = new THREE.Vector3();
       this.camera.getWorldDirection(fwd);
       fwd.y = 0;
@@ -2634,8 +2838,9 @@ export class CampusScene {
       const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
       if (this.keys.has("w") || this.keys.has("arrowup")) move.add(fwd);
       if (this.keys.has("s") || this.keys.has("arrowdown")) move.sub(fwd);
-      if (this.keys.has("d") || this.keys.has("arrowright")) move.add(right);
-      if (this.keys.has("a") || this.keys.has("arrowleft")) move.sub(right);
+      if (this.keys.has("d") || (!this.fp && this.keys.has("arrowright"))) move.add(right);
+      if (this.keys.has("a") || (!this.fp && this.keys.has("arrowleft"))) move.sub(right);
+      if (this.stick.x || this.stick.y) move.addScaledVector(fwd, this.stick.y).addScaledVector(right, this.stick.x);
     } else if (this.target) {
       const d = this.target.clone().sub(this.avatar.position).setY(0);
       if (d.length() < 0.25) this.target = this.queue.shift() ?? null;
@@ -2644,9 +2849,11 @@ export class CampusScene {
 
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
-      move.normalize().multiplyScalar(6 * dt);
+      const push = Math.hypot(this.stick.x, this.stick.y);
+      move.normalize().multiplyScalar(6 * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
       const p = this.avatar.position;
       let moved = false;
+      let atStep = false;
       for (const [mx, mz] of [
         [move.x, move.z],
         [move.x, 0],
@@ -2657,14 +2864,21 @@ export class CampusScene {
         const onStair = this.stairSurfaceY(p.x, p.z) !== null || this.stairSurfaceY(nx, nz) !== null;
         const dy = Math.abs(this.surfaceY(nx, nz) - this.surfaceY(p.x, p.z));
         const rise = dy / (Math.hypot(mx, mz) || 1);
+        // 휠체어는 계단과 턱을 넘지 못해요
+        if (this.onWheels && (this.stepAt(nx, nz) || (onStair && dy > 0.07))) {
+          atStep = true;
+          continue;
+        }
         if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && !this.blocked(nx, nz)) {
           p.x = nx;
           p.z = nz;
+          this.wheelTurn += Math.hypot(mx, mz);
           moved = true;
           break;
         }
       }
       if (!moved) this.target = null;
+      if (atStep) this.notice(STEP_NOTICE);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -2702,24 +2916,38 @@ export class CampusScene {
       }
     }
 
-    const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
-    if (!this.seated) {
-      this.legs[0].rotation.x = swing;
-      this.legs[1].rotation.x = -swing;
-      this.shins[0].rotation.x = Math.max(0, -swing) * 0.9;
-      this.shins[1].rotation.x = Math.max(0, swing) * 0.9;
+    const { legs, shins, arms, body, wheels } = this.rig;
+    if (this.onWheels) {
+      const push = walking && !this.reduced ? Math.sin(t * 6) * 0.35 : 0;
+      for (const a of arms) a.rotation.x = -0.45 + push;
+      wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.32 : 0.08)));
+    } else if (!this.seated) {
+      const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
+      legs[0].rotation.x = swing;
+      legs[1].rotation.x = -swing;
+      shins[0].rotation.x = Math.max(0, -swing) * 0.9;
+      shins[1].rotation.x = Math.max(0, swing) * 0.9;
+      // 팔은 같은 쪽 다리와 반대로
+      if (arms.length) {
+        arms[0].rotation.x = swing * 0.8;
+        arms[1].rotation.x = -swing * 0.8;
+      }
     }
-    this.body.position.y = walking && !this.reduced ? Math.abs(Math.sin(t * 11)) * 0.08 : 0;
+    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin(t * 11)) * 0.08 : 0;
+    this.checkCaution(dt);
 
     const desired = this.avatar.position.clone().add(new THREE.Vector3(0, 1, 0));
     const k = this.reduced ? 1 : 1 - Math.pow(0.0008, dt);
     const delta = desired.sub(this.controls.target).multiplyScalar(k);
     this.controls.target.add(delta);
     this.camera.position.add(delta);
-    this.controls.update();
-    // 오르막에서 카메라가 땅속으로 들어가지 않게
-    const floorY = terrainY(this.camera.position.x, this.camera.position.z) + 3;
-    if (this.camera.position.y < floorY) this.camera.position.y = floorY;
+    if (this.fp) this.eyeView(dt, walking ? Math.atan2(move.x, move.z) : null);
+    else {
+      this.controls.update();
+      // 오르막에서 카메라가 땅속으로 들어가지 않게
+      const floorY = terrainY(this.camera.position.x, this.camera.position.z) + 3;
+      if (this.camera.position.y < floorY) this.camera.position.y = floorY;
+    }
     this.sun.target.position.copy(this.controls.target);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
 
