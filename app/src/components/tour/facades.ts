@@ -1,8 +1,9 @@
 // 현장 사진(2026-12-23)에 나온 건물의 외벽 무늬와 출입구·지붕·기둥 같은 특징.
-// 사진에 없는 건물(성당·밤비노관·비르투스관·콘서트홀 등)은 일부러 문을 그리지 않았어요. 위치를 확인한 뒤 더해 주세요.
+// 사진에 없는 건물(밤비노관 등)은 일부러 문을 그리지 않았어요. 위치를 확인한 뒤 더해 주세요.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { FacadeKind } from "../../lib/campus-data";
+import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
 
 type Pt = [number, number];
 type Pane = [number, number, number, number];
@@ -226,6 +227,9 @@ export type FacadeContext = {
   tops: Record<string, number>; // 건물 지붕 높이
   ground: (x: number, z: number) => number;
   floor: number;
+  platforms: Platform[]; // 지면보다 조금 높은 바닥
+  walkways: Walkway[]; // 경사로
+  label: (text: string, at: THREE.Vector3) => void;
 };
 
 type Frame = {
@@ -254,7 +258,7 @@ export function buildFacades(ctx: FacadeContext) {
     flat.setAttribute("color", new THREE.BufferAttribute(arr, 3));
     parts.push(flat);
   };
-  const flush = (id: string) => {
+  const flush = (id: string | null) => {
     const merged = mergeGeometries(parts, false);
     for (const g of parts) g.dispose();
     parts = [];
@@ -270,10 +274,11 @@ export function buildFacades(ctx: FacadeContext) {
     }
     for (const s of signs) group.add(s);
     signs = [];
+    ctx.scene.add(group);
+    if (!id) return; // 건물이 아닌 시설
     group.traverse((o) => {
       o.userData.buildingId = id;
     });
-    ctx.scene.add(group);
     ctx.pickables.push(group);
   };
 
@@ -455,9 +460,9 @@ export function buildFacades(ctx: FacadeContext) {
     });
     // 정면: 가운데 유리벽, 반원 차양, 출입문, 1층 큰 창
     const f = frame(p[1], p[2], [0, 1]);
-    const u = f.u(33.8, -40);
-    const y = g0(f, u);
-    box(f, "#DAD8D4", u, y - 0.4, 0.05, 6, 5.2 + 0.4, 0.2);
+    const u = f.u(LIBRARY_DOOR.x, -40);
+    const y = g0(f, u) + LIBRARY_DOOR.lift;
+    box(f, "#DAD8D4", u, y - 0.7, 0.05, 6, 5.2 + 0.7, 0.2);
     curtain(f, u - 2.6, u + 2.6, y + 2.75, y + 5, 0.17, 8, 5, ["#5E8583", "#6E9693", "#557A7A", "#7DA39E"], "#3C4A4C");
     door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
     box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, 2.3, 0.4);
@@ -516,8 +521,8 @@ export function buildFacades(ctx: FacadeContext) {
     const p = ring("michael");
     const top = tops.michael;
     const f = frame(p[2], p[3], [0, 1]);
-    const u = f.u(15, -42.3);
-    const y = g0(f, u);
+    const u = f.u(MICHAEL_DOOR.x, -42.3);
+    const y = g0(f, u) + MICHAEL_DOOR.lift;
     const under = top - F * 1.05;
     box(f, "#E3DBD5", f.len / 2, under, 0.6, f.len + 0.1, F * 1.05 + 0.14, 1.25);
     box(f, "#C9BFB8", f.len / 2, under - 0.05, 0.6, f.len, 0.06, 1.2);
@@ -1049,4 +1054,21 @@ export function buildFacades(ctx: FacadeContext) {
     sign(south, "16 성심관", south.len * 0.4, top - 0.75, 0.06, 0.42, "#EFE9DC");
     flush("seongsim");
   }
+
+  buildAccessDetails({ ctx, put, flush, frame, box, post, disc, solid, door, curtain, sign, cube, ring });
 }
+export type FacadeKit = {
+  ctx: FacadeContext;
+  put: (hex: string, g: THREE.BufferGeometry, m?: THREE.Matrix4) => void;
+  flush: (id: string | null) => void;
+  frame: (p: Pt, q: Pt, out: Pt) => Frame;
+  box: (f: Frame, hex: string, u: number, y: number, o: number, w: number, h: number, d: number) => void;
+  post: (f: Frame, hex: string, u: number, y: number, o: number, r: number, h: number, seg?: number) => void;
+  disc: (f: Frame, hex: string, u: number, y: number, o: number, r: number, d?: number) => void;
+  solid: (f: Frame, u0: number, u1: number, o0: number, o1: number) => void;
+  door: (f: Frame, u: number, y: number, o: number, w: number, bays?: number, metal?: string, band?: string | null) => void;
+  curtain: (f: Frame, u0: number, u1: number, y0: number, y1: number, o: number, cols: number, rows: number, glass: string[], metal: string) => void;
+  sign: (f: Frame, text: string, u: number, y: number, o: number, h: number, color: string) => void;
+  cube: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => void;
+  ring: (id: string) => Pt[];
+};

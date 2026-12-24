@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
+import { CHURCH_SQUARE } from "./access-details";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
@@ -375,6 +376,9 @@ export class CampusScene {
       tops: this.tops,
       ground: terrainY,
       floor: FLOOR,
+      platforms: this.platforms,
+      walkways: this.walkways,
+      label: (text, at) => this.addLabel(text, at, "lift"),
     });
     for (const [x, z] of [[52.4, -59.6], [59.1, -72.8], [62.2, -57.2]] as Pt[]) this.addLamp(x, z);
     this.buildPlaza();
@@ -952,7 +956,7 @@ export class CampusScene {
     for (const p of [low, high]) {
       const pad = new THREE.Mesh(new THREE.CircleGeometry(0.9, 20), new THREE.MeshBasicMaterial({ color: "#3B78C2", transparent: true, opacity: 0.45 }));
       pad.rotation.x = -Math.PI / 2;
-      pad.position.set(p.x, p.y + 0.06, p.z);
+      pad.position.set(p.x, p.y + 0.11, p.z);
       this.scene.add(pad);
     }
   }
@@ -1333,7 +1337,7 @@ export class CampusScene {
 
     // ④ 두 갈래 가로등 (사진 3991)과 광장 벤치·돌 볼라드
     const globes: THREE.BufferGeometry[] = [];
-    for (const [x, z, yaw] of [[27.8, -30.6, 0.2], [34.2, -31.6, -0.1], [18.6, -34.5, 1.4]]) {
+    for (const [x, z, yaw] of [[27.8, -30.6, 0.2], [35.4, -35, -0.1], [18.6, -34.5, 1.4]]) {
       place(x, ground(x, z), z, yaw);
       const iron = "#5A4236";
       rod(iron, [0, 0, 0], [0, 0.35, 0], 0.13, 0.08, 8);
@@ -1354,7 +1358,7 @@ export class CampusScene {
     if (bulbs) this.scene.add(new THREE.Mesh(bulbs, this.lampMat));
     this.addBench(21.8, -32.9, -Math.PI / 2);
     this.addBench(28.8, -31.9, 0);
-    this.addBench(33.2, -33, 0);
+    this.addBench(36.3, -33.4, -Math.PI / 2);
     this.addBench(17.4, -36.2, Math.PI / 2);
     for (let x = 29; x <= 34; x += 1) {
       const z = -29.4;
@@ -1887,7 +1891,9 @@ export class CampusScene {
         const n = Math.max(2, Math.round(len / w.tread));
         u = (Math.min(n - 1, Math.floor(t * n)) + 0.5) / n;
       }
-      return { y: terrainY(ax + (bx - ax) * u, az + (bz - az) * u) + w.lift + ((w.liftTo ?? w.lift) - w.lift) * u };
+      // 경사로는 폭이 넓을 수 있어 서 있는 자리의 지면을, 계단은 단마다 같은 높이를 써요
+      const ground = w.tread ? terrainY(ax + (bx - ax) * u, az + (bz - az) * u) : terrainY(x, z);
+      return { y: ground + w.lift + ((w.liftTo ?? w.lift) - w.lift) * u };
     }
     // 꺾이는 곳의 참
     for (let i = 1; i < w.pts.length - 1; i++) {
@@ -2662,20 +2668,14 @@ export class CampusScene {
 
   private buildPlaza() {
     // 예수성심광장: 벤치와 등불
-    const [px, pz] = GEO.plaza;
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const x = px + Math.sin(a) * 6.5;
-      const z = pz + Math.cos(a) * 6.5;
-      this.addBench(x, z, a + Math.PI);
-      this.addLamp(px + Math.sin(a + 0.6) * 7.5, pz + Math.cos(a + 0.6) * 7.5);
-    }
+    for (const [x, z, yaw] of [[-57, 9.1, 0], [-53, 9.1, 0], [-49, 9.1, 0], [-47.2, 12.4, -Math.PI / 2]]) this.addBench(x, z, yaw);
+    for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-59.8, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
 
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
-    // 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)));
+    // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
+    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)));
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -2700,6 +2700,8 @@ export class CampusScene {
       (x > 55.8 && x < 62.4 && z > -73 && z < -56) || // 성심관 앞 주차장
       (x > 73 && x < 86.5 && z > -68 && z < -54.5) || // 테니스장 두 면
       inside([[82.5, -55.5], [92.5, -65.8], [103.5, -54], [94, -42.3]], x, z) ||
+      (x > CHURCH_SQUARE.x[0] && x < CHURCH_SQUARE.x[1] && z > CHURCH_SQUARE.z[0] && z < CHURCH_SQUARE.z[1]) || // 성당 앞 광장
+      (x > 3 && x < 42.8 && z > -29.6 && z < -26.6) || // 지혜의길 차도
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));

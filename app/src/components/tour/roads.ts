@@ -118,9 +118,15 @@ export function buildRoads(ctx: RoadContext) {
       put("#FFFFFF", g);
     }
   };
-  for (const [x, z] of [[-37.6, 62.8], [3.6, 28.6], [9.2, 24.2], [23, -6.8], [50, -29.2]] as Pt[]) crossing(near(x, z));
+  for (const [x, z] of [[-37.6, 62.8], [3.6, 28.6], [9.2, 24.2], [50, -29.2]] as Pt[]) crossing(near(x, z));
+  // 도서관 올라가는 길: 왼쪽에만 높은 턱의 인도 (2024-05 사진)
+  const iUp = near(26.4, -10.8);
+  const iTop = near(42.6, -23.9);
+  ribbon("#A98C82", iUp, iTop, -3.1, -2.12, 0.08);
+  ribbon("#D3CFC6", iUp, iTop, -2.14, -1.96, 0.13);
+  ribbon("#D3CFC6", iUp, near(44, -25), 1.98, 2.14, 0.12);
   // 과속방지턱
-  for (const [x, z] of [[-2.2, 43.6], [15.5, 24.1]] as Pt[]) {
+  for (const [x, z] of [[-2.2, 43.6], [15.5, 24.1], [23.2, -7], [28.4, -12.4], [53.3, -31]] as Pt[]) {
     const i = near(x, z);
     for (let k = -4; k <= 4; k++) box(k % 2 ? "#FFFFFF" : "#E8B93A", i, k * 0.44, yAt(i, k * 0.44) - 0.03, 0.55, 0.1, 0.44);
   }
@@ -278,6 +284,40 @@ export function buildRoads(ctx: RoadContext) {
     cube("#9AA1A6", x, y, z, 0.07, 1.5, 0.07);
     cube("#2F62C9", x, y + 1.4, z, 0.6, 0.85, 0.06, 0.9);
     cube("#FFFFFF", x - 0.03, y + 1.75, z + 0.03, 0.2, 0.36, 0.07, 0.9);
+  }
+
+  // 도서관·콘서트홀 갈림길의 표지: 초록 안내판, 좌회전 금지, 파란 주차 표지
+  {
+    const [x, z] = at(near(40.6, -22.3), -3.7);
+    const y = ground(x, z);
+    cube("#2E3336", x, y, z, 0.08, 2.1, 0.08, 0.6);
+    cube("#2F7A62", x, y + 1.95, z, 0.9, 0.24, 0.08, 0.6);
+    for (let k = 0; k < 4; k++) for (const s of [-0.42, 0.42]) cube("#2F6A55", x + s * 0.83, y + 0.75 + k * 0.28, z - s * 0.56, 0.7, 0.2, 0.05, 0.6);
+    ctx.props.push([[x - 0.5, z - 0.4], [x + 0.5, z - 0.4], [x + 0.5, z + 0.4], [x - 0.5, z + 0.4]]);
+    const [sx, sz] = at(near(46.4, -26.8), -2.5);
+    const sy = ground(sx, sz);
+    cube("#9AA1A6", sx, sy, sz, 0.06, 1.5, 0.06);
+    for (const [hex, r, o] of [["#D0342C", 0.27, 0], ["#FAFAF7", 0.2, 0.03]] as [string, number, number][]) {
+      const g = new THREE.CylinderGeometry(r, r, 0.05, 18);
+      g.rotateX(Math.PI / 2);
+      g.rotateY(-0.7);
+      g.translate(sx - o * 0.64, sy + 1.5, sz + o * 0.77);
+      put(hex, g);
+    }
+    // 갈림길 모퉁이 자연석과 흰 철쭉
+    const i0 = near(47.4, -27.5);
+    for (let k = 0; k < 9; k++) {
+      const [rx, rz] = at(Math.min(line.length - 1, i0 + k), -3.1 - (k % 2) * 0.35);
+      const g = k % 2 ? new THREE.IcosahedronGeometry(0.42, 0) : new THREE.DodecahedronGeometry(0.34, 0);
+      g.scale(1.2, 0.8, 1);
+      g.translate(rx, ground(rx, rz) + 0.16, rz);
+      put(k % 2 ? (k % 4 === 1 ? "#F1F1EA" : "#5F8A4C") : "#A9A79E", g);
+    }
+    const [px, pz] = at(near(33, -16), 2.6);
+    const py = ground(px, pz);
+    cube("#9AA1A6", px, py, pz, 0.06, 1.2, 0.06);
+    cube("#2F62C9", px, py + 1.1, pz, 0.5, 0.62, 0.05, -0.7);
+    cube("#FFFFFF", px, py + 1.35, pz, 0.18, 0.28, 0.07, -0.7);
   }
 
   // ---------- 성심관 앞 주차장 ----------
