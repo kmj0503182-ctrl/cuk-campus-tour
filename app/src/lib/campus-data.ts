@@ -2,7 +2,7 @@
 // 건물 모양과 위치는 campus-geo.json(오픈스트리트맵 건물 윤곽 + 학교 배리어프리 캠퍼스맵)에서 가져옵니다.
 
 // 외벽 창 모양. grid·vertical은 기본 무늬, 나머지는 현장 사진을 보고 그린 무늬(facades.ts)
-export type FacadeKind = "grid" | "vertical" | "ribbon" | "ribbonDark" | "paired" | "small" | "frame" | "stone" | "panel" | "plain";
+export type FacadeKind = "grid" | "vertical" | "ribbon" | "ribbonDark" | "paired" | "small" | "frame" | "stone" | "panel" | "plain" | "terracotta" | "dorm" | "curtain";
 
 export type Building = {
   id: string;
@@ -20,6 +20,9 @@ export type Building = {
   floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
   tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
+  bodyFloors?: number; // 윤곽 전체를 올리는 층수(탑이 따로 있을 때). 없으면 floors
+  // 윤곽 위로 더 높이 솟은 부분. floors는 건물의 가장 높은 지면 기준 층수
+  blocks?: { poly: [number, number][]; floors: number; facade: FacadeKind; wall: string; roof: string }[];
   facade?: FacadeKind; // 창 모양. 없으면 grid(층마다 네모 창)
   brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
   roofPanels?: boolean; // 지붕 위 태양광 패널
@@ -75,18 +78,19 @@ export type Lift = {
 
 export const ELEVATORS: Lift[] = [
   {
-    // 김수환관: 정문에서 완만한 오르막 광장을 지나 1층(동관 정면)에서 타면 4층 출입구로 나가요.
+    // 김수환관: 정문에서 완만한 오르막 광장을 지나 1층(성심컨벤션센터 정면)에서 타면 4층 출입구로 나가요.
     id: "kimsuhwan",
     building: "kimsuhwan",
     lowLevel: 0,
     name: "김수환관 엘리베이터 (1층 ↔ 4층)",
-    highLabel: "김수환관 4층 출입구",
+    highLabel: "김수환관 4층 출입구 · 스테파노기숙사 입구",
     up: "엘리베이터에 탑승해 김수환관 4층으로 이동하시겠습니까?",
     down: "엘리베이터에 탑승해 김수환관 1층(정문 쪽)으로 내려가시겠습니까?",
-    upDesc: "4층 출입구로 나가면 왼쪽이 예수성심성당, 오른쪽이 안드레아관이에요. 니콜스관·마리아관·밤비노관도 이쪽으로 가요.",
+    upDesc: "4층 출입구로 나가면 김수환관 앞 큰 계단을 올라온 곳과 같은 광장이고, 스테파노기숙사 입구가 있어요. 왼쪽이 예수성심성당, 오른쪽이 안드레아관이에요. 니콜스관·마리아관·밤비노관도 이쪽으로 가요.",
     downDesc: "1층으로 나가면 완만한 오르막 광장을 따라 창업보육센터를 지나 정문으로 이어져요.",
-    lowAt: [-38.5, 48.6],
-    shaftAt: [-37, 33.2],
+    lowAt: [-38.5, 47.6],
+    highAt: [-45.3, 22], // 큰 계단을 다 올라온 곳과 같은 광장(10m 안팎). 스테파노기숙사 입구 쪽 (2026-12-24 확인)
+    shaftAt: [-36.5, 34.6],
   },
   {
     // 마리아관: 1층에서 타고 4층으로 올라가면 니콜스관 4층과 이어지고,
@@ -143,18 +147,42 @@ export type Stair = {
   landing?: [number, number]; // 위쪽 참 끝(선택)
   width: number; // 계단 폭(칸)
   steps: number; // 단 수
+  look?: "granite" | "brick"; // 디딤판 색. 없으면 흰색
   rise?: number; // 계단 끝이 지면보다 높을 때 그 높이(칸). 건물 출입구 앞 참처럼 허공에 뜬 계단용
 };
 
 export const STAIRS: Stair[] = [
   {
     id: "kimsuhwan-stairs",
-    label: "계단 (1층 ↔ 4층 사잇길)",
-    from: [-43.9, 43.2],
-    to: [-43.5, 38.8],
-    landing: [-43.3, 37.6],
-    width: 1.5,
-    steps: 16,
+    label: "김수환관 앞 큰 계단",
+    from: [-43.85, 46.6],
+    to: [-43.85, 38.4],
+    landing: [-43.85, 36],
+    width: 2.5,
+    steps: 20,
+    look: "granite",
+  },
+  {
+    // 유리 다리를 지나 안드레아관·성당 쪽으로 이어지는 위쪽 계단 (사진 3902·3903 뒤쪽)
+    id: "kimsuhwan-stairs-upper",
+    label: "김수환관 위쪽 계단",
+    from: [-43.55, 34.4],
+    to: [-43.55, 26.6],
+    landing: [-43.55, 26],
+    width: 2.3,
+    steps: 18,
+    look: "granite",
+  },
+  {
+    // 약학관 앞 전기차 충전 주차장 → 성심관·콘서트홀 쪽 위 주차장 (사진 3972, 위치는 어림)
+    id: "pharmacy-stairs",
+    label: "약학관 앞 벽돌 계단",
+    from: [54.2, -60.9],
+    to: [57, -60.9],
+    landing: [57.5, -60.9],
+    width: 1.7,
+    steps: 14,
+    look: "brick",
   },
   {
     id: "library-stairs",
@@ -224,6 +252,8 @@ export const NO_AUTO_ROUTE: [number, number][][] = [
   [[2, 9.5], [2, 5], [5.2, -2.9], [18, -2.9], [18.5, 3], [21, 8], [16, 13], [6, 13]],
   [[-7.2, -31.6], [3.4, -31], [3.4, -27.2], [-7.2, -27.2]],
   [[19, -43.6], [24.2, -43.6], [24.2, -39.4], [19, -39.4]],
+  [[-45.6, 47], [-41.4, 47], [-41.4, 25.6], [-45.6, 25.6]],
+  [[54, -62], [57.8, -62], [57.8, -59.8], [54, -59.8]],
 ];
 
 // 2026 장애학생지원센터 시설조사(진행 중) 중 접근로·주차 항목 메모
@@ -347,10 +377,11 @@ export const BUILDINGS: Building[] = [
     mapNo: "3",
     name: "김수환추기경국제관",
     shortName: "김수환관",
-    intro: "유리 띠가 세로로 지나는 높은 탑이 있는 건물이에요. 기숙사와 식당, 컨퍼런스룸이 함께 있어요.",
-    details: ["기숙사 (장애학생 객실 4실)", "2층 학생식당, 1층 기숙사식당", "컨퍼런스룸과 강의실"],
+    intro: "주황색 벽의 높은 탑 옆면에 유리 계단실이 붙은 건물이에요. 앞 광장의 큰 계단이 유리 다리 아래로 이어져요.",
+    details: ["스테파노기숙사 (4~16층, 장애학생 객실 4실)", "2층 학생식당, 1층 기숙사식당", "컨퍼런스룸과 강의실"],
     access: [
       "주출입구: 1층, 4층 출입구도 계단 없이 이용 가능",
+      "4층 출입구는 예수성심광장 쪽이고, 스테파노기숙사 입구가 함께 있어요",
       "승강기: 있음 (후문 쪽)",
       "장애인 화장실: K104",
       "장애인 전용 주차구역: B1 주차장 10면",
@@ -358,11 +389,16 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 13,
     floorsBelow: 3,
-    heightNote: "1~3층 강의실·컨벤션, 4~16층 기숙사",
-    facade: "small",
-    front: [-65.8, 36.8],
-    wall: "#D3917A",
-    roof: "#C98670",
+    heightNote: "1~3층 강의실·컨벤션, 4~16층 스테파노기숙사",
+    facade: "ribbon",
+    front: [-50.1, 46.3],
+    bodyFloors: 1,
+    blocks: [
+      { poly: [[-57.5, 36.4], [-45.4, 36.9], [-45.5, 44.3], [-57.5, 43.95]], floors: 13, facade: "terracotta", wall: "#CF6B41", roof: "#4A4F54" },
+      { poly: [[-63.2, 22.6], [-45, 23.4], [-45.1, 31.2], [-63.2, 30.6]], floors: 13, facade: "paired", wall: "#9C5444", roof: "#6A6661" }, // 스테파노기숙사: 김수환관과 한 건물, 16층까지 (2026-12-24 확인)
+    ],
+    wall: "#A9533D",
+    roof: "#6A6661",
   },
   {
     id: "andrea",
@@ -380,8 +416,9 @@ export const BUILDINGS: Building[] = [
     floors: 10,
     heightNote: "지하 2층, 지상 10층",
     brick: true,
-    wall: "#C9604F",
-    roof: "#F4F1EA",
+    facade: "dorm",
+    wall: "#A9705F",
+    roof: "#8E5C4E",
   },
   {
     id: "maria",
@@ -633,6 +670,7 @@ export const BUILDINGS: Building[] = [
     floors: 5,
     brick: true,
     facade: "vertical",
+    front: [46.7, -62.4],
     wall: "#B25039",
     roofPanels: true,
     roofTop: "#CFCFCA",
@@ -668,6 +706,7 @@ export const BUILDINGS: Building[] = [
       "승강기·장애인 화장실: 2023년 조사 당시 미설치",
     ],
     floors: 3,
+    facade: "panel",
     wall: "#F4F4F0",
     roof: "#E3DED4",
   },
@@ -676,14 +715,16 @@ export const BUILDINGS: Building[] = [
     mapNo: "",
     name: "성심컨벤션센터",
     shortName: "컨벤션센터",
-    intro: "김수환관 바로 옆(동관)에 있는 컨벤션센터예요.",
+    intro: "큰 계단을 사이에 두고 유리 다리로 김수환관과 이어진 컨벤션센터예요. 정문 쪽 엘리베이터가 이 건물에 있어요.",
     details: ["행사·회의 공간"],
     access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
-    floors: 1,
+    floors: 2,
     floorsBelow: 3,
-    unconfirmed: "사진·OSM 기준 추정, 현장 확인 전",
-    wall: "#E8E6E0",
-    roof: "#7DBFA8",
+    unconfirmed: "사진 기준 어림, 층수는 현장 확인 전",
+    facade: "curtain",
+    front: [-34, 47.9],
+    wall: "#7F9A9C",
+    roof: "#4A4F54",
   },
   {
     id: "intl",

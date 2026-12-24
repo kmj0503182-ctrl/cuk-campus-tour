@@ -152,6 +152,57 @@ export function photoFacade(kind: FacadeKind, wall: string): { size: number; pan
         },
       };
     }
+    case "terracotta": {
+      // 김수환관 탑: 주황 외장판, 흰 칸막이가 있는 긴 창
+      const p: Pane = [14, 62, S - 28, 84];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          c.fillStyle = "rgba(90,30,10,0.22)";
+          for (let y = 0; y < S; y += 21.33) c.fillRect(0, y, S, 1.8);
+          pane(c, p, "#6F8791", "#D9DAD8", 4, 1);
+          c.fillStyle = "#DDE0DF";
+          c.fillRect(p[0], p[1] + p[3] - 30, p[2], 30);
+          c.fillRect(0, p[1] - 4, 14, p[3] + 8);
+        },
+      };
+    }
+    case "dorm": {
+      // 안드레아관: 발코니처럼 깊은 창과 좁은 창이 번갈아 나오는 벽돌
+      const ps: Pane[] = [[26, 74, 104, 92], [182, 74, 40, 92]];
+      return {
+        size: S,
+        panes: ps,
+        draw: (c) => {
+          fill(c);
+          bricks(c, 0, 0, S, S);
+          pane(c, ps[0], "#4E545A", "#33383D", 2, 1);
+          c.fillStyle = "#A7B4BA";
+          c.fillRect(30, 80, 40, 60);
+          pane(c, ps[1], "#5C6A73", "#33383D", 1, 1);
+        },
+      };
+    }
+    case "curtain": {
+      // 김수환관 동관: 창살이 촘촘한 유리벽
+      const p: Pane = [0, 0, S, S];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          pane(c, p, wall, "#C3CBCD", 4, 3);
+          c.fillStyle = "rgba(255,255,255,0.14)";
+          c.fillRect(64, 85, 64, 85);
+          c.fillRect(192, 0, 64, 85);
+          c.fillStyle = "rgba(20,40,45,0.18)";
+          c.fillRect(0, 170, 64, 86);
+          c.fillRect(128, 85, 64, 85);
+        },
+      };
+    }
     case "plain":
       return {
         size: S,
@@ -360,6 +411,18 @@ export function buildFacades(ctx: FacadeContext) {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    put(hex, g);
+  };
+  // 지도 좌표 모양을 y0~y1로 세운 판
+  const plate = (hex: string, poly: Pt[], y0: number, y1: number) => {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, y0, 0);
+    put(hex, g);
+  };
+  const cube = (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(x, y + h / 2, z);
     put(hex, g);
   };
   // 겹친 꼭짓점(처음=끝)을 뺀 윤곽
@@ -654,7 +717,7 @@ export function buildFacades(ctx: FacadeContext) {
   if (polys.pharmacy) {
     const p = ring("pharmacy");
     const top = tops.pharmacy;
-    const f = frame(p[3], p[0], [-1, 0]);
+    const f = frame(p[5], p[0], [-1, 0]);
     const u = (z: number) => f.u(33, z);
     const deck = ground(32.4, -67) + 0.45;
     const glass = ["#6FA3BC", "#86B7CB", "#5C8EA9", "#9AC6D6"];
@@ -678,13 +741,72 @@ export function buildFacades(ctx: FacadeContext) {
     const s = frame(p[0], p[1], [0, 1]);
     curtain(s, 1.2, 4.2, g0(s, 2.5) + 0.6, top - 0.7, 0.05, 4, 8, glass, "#3D5561");
     box(s, "#B25039", 0.5, g0(s, 0.5) + 0.5, 0.06, 1.2, top - g0(s, 0.5) - 0.5, 0.3);
-    // 주출입구(성심관·콘서트홀을 바라보는 동쪽, 3972)
+    // 주출입구: 남동쪽으로 튀어나온 부분에서 전기차 충전 주차장을 바라봐요 (3972)
     const e = frame(p[1], p[2], [1, 0]);
-    const eu = e.len / 2;
+    const eu = e.u(45, -62.4);
     const ey = g0(e, eu);
-    door(e, eu, ey, 0.03, 2.4, 4, "#4A4F55");
-    box(e, "#33383C", eu, ey + DOOR_H + 0.14, 0.6, 3.2, 0.16, 1.2);
-    curtain(e, eu - 1.6, eu + 1.6, ey + DOOR_H + 0.4, ey + F * 4, 0.05, 4, 6, glass, "#3D5561");
+    door(e, eu, ey, 0.03, 2.6, 4, "#4A4F55");
+    box(e, "#33383C", eu, ey + DOOR_H + 0.14, 0.6, 3.4, 0.16, 1.2);
+    curtain(e, eu - 1.7, eu + 1.7, ey + DOOR_H + 0.4, ey + F * 4, 0.05, 4, 6, glass, "#3D5561");
+    // 보도블록 바닥: 문 앞은 회색, 주차장은 갈색
+    const drape = (hex: string, x0: number, x1: number, z0: number, z1: number, lift: number) => {
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, Math.ceil((x1 - x0) / 0.4), Math.ceil((z1 - z0) / 0.4));
+      g.rotateX(-Math.PI / 2);
+      g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setY(i, ground(pos.getX(i), pos.getZ(i)) + lift);
+      put(hex, g);
+    };
+    drape("#A9ADAE", 45.05, 47.6, -71.2, -58.8, 0.05);
+    drape("#B79F86", 47.6, 54.9, -71.2, -58.8, 0.05);
+    // 주차장 끝 자연석 옹벽과 난간
+    for (const [z0, z1] of [[-77.6, -62], [-59.8, -58.5]] as Pt[]) {
+      const lo2 = Math.min(ground(54.4, z0), ground(54.4, z1)) - 0.2;
+      const hi = Math.max(ground(56.2, z0), ground(56.2, z1)) + 0.12;
+      const w = frame([55.1, z0], [55.1, z1], [-1, 0]);
+      box(w, "#B7A98E", w.len / 2, lo2, -0.25, w.len, hi - lo2, 0.7);
+      for (let i = 0; i < w.len / 0.5; i++)
+        for (let j = 0; j < 3; j++) if ((i * 7 + j * 5) % 3) box(w, (i + j) % 2 ? "#CDBF9F" : "#9F917A", Math.min(w.len - 0.25, 0.25 + i * 0.5), lo2 + 0.25 + j * 0.42, 0.11, 0.4, 0.32, 0.04);
+      for (let i = 0; i <= w.len / 1.2; i++) box(w, "#C4CACD", Math.min(w.len, i * 1.2), hi, 0, 0.05, 0.62, 0.05);
+      for (const h of [0.2, 0.42, 0.6]) box(w, "#C4CACD", w.len / 2, hi + h, 0, w.len, 0.035, 0.035);
+      solid(w, 0, w.len, -0.6, 0.12);
+    }
+    // 전기차 충전 구역: 검은 지붕, 유리 뒷벽, 충전기, 초록 바닥
+    const charge = (a: Pt, b: Pt, out: Pt) => {
+      const w = frame(a, b, out);
+      const y = Math.max(g0(w, 0.3), g0(w, w.len - 0.3));
+      box(w, "#3B3F44", w.len / 2, y + 1.95, 0.3, w.len + 0.5, 0.24, 1.5);
+      const n = Math.round(w.len / 2.2);
+      for (let i = 0; i <= n; i++) box(w, "#33373B", (w.len * i) / n, y - 0.2, 0, i === 0 || i === n ? 0.7 : 0.45, 2.2, 0.5);
+      curtain(w, 0.3, w.len - 0.3, y + 0.35, y + 1.95, -0.05, n, 1, ["#3E5052", "#48605F"], "#2A2E31");
+      box(w, "#3B3F44", w.len / 2, y - 0.2, 0, w.len, 0.56, 0.3);
+      for (let i = 0; i < n * 2 - 1; i++) {
+        const u = (w.len * (i + 1)) / (n * 2);
+        box(w, "#22262A", u, y, 0.55, 0.09, 0.75, 0.09);
+        box(w, "#1E3F7A", u, y + 0.72, 0.55, 0.26, 0.4, 0.16);
+        box(w, "#BFD6E4", u, y + 0.88, 0.64, 0.16, 0.14, 0.02);
+      }
+      for (let i = 0; i < n * 2; i++) {
+        const u = (w.len * (i + 0.5)) / (n * 2);
+        const hw = w.len / (n * 2) / 2 - 0.05;
+        const [ax, az] = w.world(u - hw, 0.9);
+        const [bx, bz] = w.world(u + hw, 2.9);
+        drape("#4E9E88", Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz), 0.09);
+      }
+      solid(w, -0.3, w.len + 0.3, -0.3, 0.7);
+    };
+    charge([54.3, -70.6], [54.3, -62.9], [-1, 0]);
+    charge([48.9, -58.7], [53.3, -58.7], [0, -1]);
+    // 노란 차단봉 두 개
+    for (const [bx, bz] of [[50.4, -63.4], [50.4, -65]] as Pt[]) {
+      const y = ground(bx, bz);
+      cube("#E0B22E", bx, y + 0.5, bz, 0.12, 0.12, 1.2);
+      for (const s2 of [-0.45, 0.45]) {
+        cube("#E0B22E", bx, y, bz + s2, 0.1, 0.55, 0.1);
+        cube("#E0B22E", bx, y, bz + s2, 0.5, 0.08, 0.1);
+      }
+      ctx.props.push([[bx - 0.1, bz - 0.6], [bx + 0.1, bz - 0.6], [bx + 0.1, bz + 0.6], [bx - 0.1, bz + 0.6]]);
+    }
     flush("pharmacy");
   }
 
@@ -707,21 +829,152 @@ export function buildFacades(ctx: FacadeContext) {
     box(f, "#4A4543", f.len / 2, by - 0.2, 0.02, f.len - 0.6, F + 0.35, 0.05);
     for (let k = 0; k <= n; k++) box(f, "#EFEEEA", 0.4 + ((f.len - 0.8) * k) / n, by - 0.2, 0.1, 0.24, F + 0.45, 0.24);
     box(f, "#EFEEEA", f.len / 2, by + F + 0.1, 0.12, f.len - 0.4, 0.16, 0.3);
+    // 둥근 끝 위 옥탑(4015·4016)과 정문 쪽 글자(4050)
+    const top = tops.andrea;
+    const drum = new THREE.CylinderGeometry(1.7, 1.7, 1.2, 20);
+    drum.translate(-32.9, top + 0.55, 19.9);
+    put("#A9705F", drum);
+    cube("#BFCBD0", -25, top, 18, 2, 1.1, 1.6);
+    [["THE CATHOLIC", 128], ["UNIVERSITY", 98], ["OF KOREA", 72]].forEach(([word, deg]) => {
+      const a = (Number(deg) * Math.PI) / 180;
+      const n: Pt = [Math.cos(a), Math.sin(a)];
+      const c: Pt = [-32.9 + n[0] * 5.42, 19.9 + n[1] * 5.42];
+      const w = frame([c[0] - n[1], c[1] + n[0]], [c[0] + n[1], c[1] - n[0]], n);
+      sign(w, String(word), 1, top - 0.28, 0, 0.46, "#F1ECE6");
+    });
+    const tail = frame([-25.87, 21.19], [-20.23, 21.05], [0, 1]);
+    sign(tail, "가톨릭대학교", tail.len / 2 + 0.6, top - 0.28, 0.45, 0.5, "#F1ECE6");
     flush("andrea");
   }
 
-  // ===== 김수환관 (4015·4016): 모서리 원통 위 단과 옥탑 =====
-  if (polys.kimsuhwan) {
+  // ===== 김수환관과 동관 (3902·3903·4050) =====
+  if (polys.kimsuhwan && polys.convention) {
     const top = tops.kimsuhwan;
-    const cyl = (hex: string, r: number, y0: number, y1: number) => {
-      const g = new THREE.CylinderGeometry(r, r, y1 - y0, 28);
-      g.translate(-49.6, (y0 + y1) / 2, 42.6);
+    const P = ground(-44, 47.8);
+    const dark = "#4A4F54";
+    const S0: Pt = [-57.5, 43.95];
+    const S1: Pt = [-45.5, 44.3];
+    const f = frame(S0, S1, [0, 1]);
+    const L = f.len;
+    // 광장 쪽 1~3층은 안으로 들어간 유리 로비, 그 위로 주황 탑
+    const lobby = P + F * 3.1;
+    curtain(f, 0.2, L - 2.7, P - 0.2, lobby, 0.05, 10, 5, ["#53646A", "#60747A", "#45555B"], "#A9B1B3");
+    box(f, "#9C4B39", L - 2.6, P - 0.2, 0.08, 0.5, lobby - P + 0.2, 0.16);
+    box(f, "#A8532F", L / 2, lobby, 0.12, L + 0.1, 0.16, 0.26);
+    // 자동문이 있는 유리 현관
+    const du = L - 4.6;
+    box(f, "#8C979B", du, P + DOOR_H + 0.12, 0.62, 2.9, 0.42, 1.25);
+    for (const s of [-1, 1]) curtain(f, du + s * 1.4 - 0.05, du + s * 1.4 + 0.05, P, P + DOOR_H + 0.12, 0.62, 1, 1, ["#7F9AA0"], "#8C979B");
+    for (const s of [-1, 1]) box(f, "#8FAAB0", du + s * 1.4, P, 0.62, 0.05, DOOR_H + 0.12, 1.2);
+    door(f, du, P, 1.18, 2.6, 4, "#8C979B");
+    solid(f, du - 1.45, du + 1.45, 0, 1.25);
+    // 계단 옆 전 층 유리 계단실
+    box(f, "#3F5C66", L - 1.15, P - 0.2, 0.2, 2.1, top - 0.7 - P, 0.36);
+    curtain(f, L - 2.2, L - 0.1, P, top - 0.5, 0.4, 4, 18, ["#4F7583", "#5E8896", "#446672", "#73A0AD"], "#2E4650");
+    // 동쪽 옆면의 어두운 유리
+    const e = frame([-45.4, 36.9], S1, [1, 0]);
+    curtain(e, e.len - 4.6, e.len - 0.8, P + F * 4.8, top - 0.3, 0.06, 5, 14, ["#3E4E57", "#4A5D67", "#364650"], "#2B343A");
+    // 탑 왼쪽 위 푸른 유리 상자
+    const bx0 = top - F * 5;
+    box(f, "#33596E", 1.4, bx0, 0.15, 3.2, F * 2.5, 0.5);
+    curtain(f, -0.2, 3, bx0, bx0 + F * 2.5, 0.43, 5, 5, ["#3F6E87", "#4C7F99", "#366178"], "#274656");
+    // 넓은 처마와 교명
+    plate(dark, grow([[-57.5, 36.4], [-45.4, 36.9], S1, S0], 0.9), top + 0.1, top + 0.32);
+    box(f, "#8A6B5B", 5.9, top - 1.45, 0.1, 6.4, 1.4, 0.08);
+    for (let k = 0; k <= 5; k++) box(f, "#E4E2DC", 2.7 + k * 1.28, top - 1.5, 0.2, 0.07, 1.55, 0.14);
+    sign(f, "가톨릭대학교", 5.9, top - 0.52, 0.3, 0.9, "#F6F4EE");
+    sign(f, "THE CATHOLIC UNIVERSITY OF KOREA", 5.9, top - 1.18, 0.3, 0.34, "#F6F4EE");
+    // 기둥 위에 뜬 흰 콘크리트 창 블록
+    const w = frame([-59, 46.9], [-47.3, 47.3], [0, 1]);
+    const b0 = P + 2.6;
+    const b1 = P + 6.3;
+    plate("#D9D8D3", [w.world(0, 0), w.world(w.len, 0), [-47.3, 44.1], [-59, 43.8]], b0, b1);
+    const n = 4;
+    for (let k = 0; k < n; k++) {
+      const u0 = (w.len * k) / n;
+      const u1 = u0 + w.len / n;
+      prism(w, "#D9D8D3", [[u0, -0.1], [u0, 0.62], [u1 - 0.1, 0.05], [u1, -0.1]], b0, b1);
+      const s = frame(w.world(u0 + 0.12, 0.61), w.world(u1 - 0.12, 0.07), [0, 1]);
+      curtain(s, 0.2, s.len - 0.1, b0 + 0.35, b1 - 0.25, 0.03, 4, 4, ["#7C9A98", "#8FAFAD", "#A9C0BE", "#6C8987"], "#8E9698");
+      const pu = u0 + 1.6;
+      const [px, pz] = w.world(pu, -0.7);
+      post(w, "#E9E7E1", pu, ground(px, pz) - 0.2, -0.7, 0.3, b0 - ground(px, pz) + 0.2, 16);
+      solid(w, pu - 0.28, pu + 0.28, -0.98, -0.42);
+    }
+    const side = frame([-47.3, 44.4], [-47.3, 47.2], [1, 0]);
+    curtain(side, 0.3, side.len - 0.3, b0 + 0.35, b1 - 0.25, 0.04, 3, 4, ["#7C9A98", "#8FAFAD", "#A9C0BE"], "#8E9698");
+    // 예수성심광장 쪽 4층 출입구: 스테파노기숙사 입구를 함께 써요
+    const h = frame([-63.32, 22.47], [-44.9, 23.29], [0, -1]);
+    const hu = h.u(-46.9, 23.2);
+    const hy = g0(h, hu);
+    door(h, hu, hy, 0.03, 2.4, 4, "#8C979B");
+    box(h, "#4A4F54", hu, hy + DOOR_H + 0.12, 0.6, 3.4, 0.52, 1.2);
+    sign(h, "스테파노기숙사", hu, hy + DOOR_H + 0.38, 1.22, 0.36, "#F4F0E6");
+    // 파란 안내판
+    const t = frame([-46.4, 47.5], [-45.4, 47.5], [0, 1]);
+    const ty = ground(-45.9, 47.6);
+    box(t, "#2648A8", 0.56, ty, 0, 0.72, 2.2, 0.16);
+    box(t, "#B9BCBC", 0.48, ty, 0.1, 0.62, 2, 0.08);
+    box(t, "#F4F5F3", 0.48, ty + 1.42, 0.15, 0.56, 0.5, 0.02);
+    for (let k = 0; k < 9; k++) box(t, "#2648A8", 0.48, ty + 0.35 + k * 0.115, 0.15, 0.5, 0.07, 0.02);
+    solid(t, 0.15, 0.95, -0.12, 0.15);
+
+    // 유리 다리
+    const by = ground(-43.6, 36) + 2.15;
+    cube("#3C4145", -42.7, by - 0.14, 36, 5.2, 0.14, 2.3);
+    cube("#A9BFC3", -42.7, by, 36, 5.2, 2.4, 2);
+    for (const [z, o] of [[37.05, 1], [34.95, -1]] as Pt[]) {
+      const g = frame([-45.3, z], [-40.1, z], [0, o]);
+      curtain(g, 0, g.len, by, by + 2.4, 0.02, 9, 4, ["#BFD3D6", "#D3E1E2", "#A9C2C6"], "#8E9A9D");
+    }
+    for (const h of [0.2, 0.4]) cube("#C4CACD", -42.7, by + 2.4 + h, 37, 5, 0.03, 0.03);
+
+    // 동관: 짙은 금속판 지붕과 앞으로 나온 처마, 둥근 기둥, 유리 입구
+    const ct = tops.convention;
+    const c = polys.convention;
+    plate(dark, grow(c, 0.7), ct, ct + 0.3);
+    const hang: Pt[] = [[-42.7, 44.6], [-31, 44.6], [-31.2, 47.6], [-33.2, 48.7], [-41.8, 48.5]];
+    plate(dark, hang, P + 2.62, P + 4.5);
+    skirt("#555B60", hang, P + 4.5, [[-42.6, 43], [-31, 43], [-31.6, 45.4], [-33.6, 45.8], [-42, 45.6]], ct);
+    for (let k = 1; k < 5; k++) plate("#3B4044", grow(hang, 0.02), P + 2.62 + k * 0.38, P + 2.64 + k * 0.38);
+    const d = frame([-42.1, 46.3], [-31.4, 46.3], [0, 1]);
+    curtain(d, 1.6, d.len - 0.2, P - 0.1, P + 2.6, 0.04, 9, 3, ["#5D6D70", "#6D7F82", "#52615F"], "#A7AEB0");
+    box(d, "#A9533D", 0.75, P - 0.2, 0.05, 1.6, 2.8, 0.1);
+    door(d, d.u(-38.5, 46.3), P + 0.02, 0.07, 2.6, 4, "#A7AEB0");
+    for (const x of [-41.4, -35.6, -32.4]) {
+      const [u, o] = [d.u(x, 46.3), 1.55];
+      post(d, "#E9E7E1", u, P - 0.2, o, 0.27, 2.9, 16);
+      solid(d, u - 0.25, u + 0.25, o - 0.25, o + 0.25);
+    }
+    const v = frame([-42.65, 37.8], [-42.55, 45], [-1, 0]);
+    box(v, "#A9533D", v.len / 2, P - 0.2, 0.02, v.len, 2.7, 0.08);
+    slab(v, dark, [[v.len, P + 2.62], [v.len, ct], [v.len - 4.6, ct]], 0, 0.22);
+    // 큰 계단 가운데 돌 수로
+    const [z0, z1] = [46.6, 38.4];
+    const y0 = ground(-43.85, 46.8);
+    const y1 = ground(-43.85, 37.6) + 0.06;
+    const run = Math.hypot(z0 - z1, y1 - y0);
+    for (const [dx, wd, hex, up] of [[-0.24, 0.09, "#3C4043", 0.16], [0.24, 0.09, "#3C4043", 0.16], [0, 0.4, "#5F6468", 0.1]] as [number, number, string, number][]) {
+      const g = new THREE.BoxGeometry(wd, 0.14, run);
+      g.rotateX(Math.atan2(y1 - y0, z0 - z1));
+      g.translate(-43.85 + dx, (y0 + y1) / 2 + up, (z0 + z1) / 2);
       put(hex, g);
-    };
-    cyl("#D3917A", 4.6, top - 0.5, top + 1);
-    cyl("#E6BBA6", 4.66, top + 0.86, top + 1.02);
-    cyl("#C98670", 1.7, top + 1, top + 2.1);
+    }
+    cube("#34383B", -43.85, y0 - 0.1, 46.85, 0.62, 0.34, 0.5);
     flush("kimsuhwan");
+  }
+
+  // ===== 창업보육센터 (4050): 정문 쪽 이름 =====
+  if (polys.changup) {
+    const p = ring("changup");
+    const top = tops.changup;
+    const f = frame(p[1], p[2], [0, 1]);
+    const y = g0(f, f.len / 2) - 0.3;
+    box(f, "#F0F0EC", f.len / 2, y, 0.03, f.len, top - y, 0.08);
+    for (let k = 1; k < 9; k++) box(f, "#CFCFCA", f.len / 2, y + ((top - y) * k) / 9, 0.08, f.len, 0.025, 0.01);
+    sign(f, "가톨릭대학교", f.len / 2, top - 0.42, 0.1, 0.48, "#C48A92");
+    sign(f, "2 창업보육센터", f.len / 2, top - 0.92, 0.1, 0.36, "#2B3F93");
+    flush("changup");
   }
 
   // ===== 성심관 (3972): 밝은 처마와 세로 초록 유리 =====
@@ -736,6 +989,8 @@ export function buildFacades(ctx: FacadeContext) {
     const f = frame(p[2], p[3], [-1, 0]);
     const u = f.u(62.4, -68);
     curtain(f, u - 0.45, u + 0.45, g0(f, u) + 0.4, top - 0.7, 0.05, 2, 14, ["#6E9489", "#86AB9F"], "#D8D2C4");
+    const south = frame(p[1], p[2], [0, 1]);
+    sign(south, "16 성심관", south.len * 0.4, top - 0.75, 0.06, 0.42, "#EFE9DC");
     flush("seongsim");
   }
 }

@@ -375,6 +375,7 @@ export class CampusScene {
       ground: terrainY,
       floor: FLOOR,
     });
+    for (const [x, z] of [[53.4, -63.2], [58.4, -66], [58.4, -59]] as Pt[]) this.addLamp(x, z);
     this.buildPlaza();
     this.buildBenches();
     this.buildPlaygroundStructures();
@@ -646,17 +647,26 @@ export class CampusScene {
     const group = new THREE.Group();
     const fh = storey(b);
     const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt };
-    const { mesh, top } = this.extrude(poly, b.floors * fh, b.wall, b.roof, true, look);
+    const { mesh, top } = this.extrude(poly, (b.bodyFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
     this.scene.remove(mesh);
     group.add(mesh);
+    const ground = top - (b.bodyFloors ?? b.floors) * fh;
+    let blockTop = top;
+    for (const k of b.blocks ?? []) {
+      const own = Math.max(...k.poly.map(([x, z]) => terrainY(x, z)));
+      const w = this.extrude(k.poly, ground - own + k.floors * fh, k.wall, k.roof, true, { facade: k.facade, fh });
+      this.scene.remove(w.mesh);
+      group.add(w.mesh);
+      blockTop = Math.max(blockTop, w.top);
+    }
     // 같은 건물의 별관(예: 김수환관 동관)
     for (const wing of (GEO.wings?.[b.id] ? [GEO.wings[b.id]] : []) as Pt[][]) {
       const w = this.extrude(wing, (b.wingFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }
-    this.tops[b.id] = top;
-    let labelY = top;
+    this.tops[b.id] = blockTop;
+    let labelY = blockTop;
     const [cx, cz] = centroid(poly);
     const [sx, sz] = bboxSize(poly);
     if (b.tower && b.tower > b.floors) {
@@ -747,6 +757,28 @@ export class CampusScene {
     return tex;
   }
 
+  // 왼쪽 기둥의 영문 글귀(세로로 눕혀 씀)
+  private gateSpiritTexture() {
+    const c = document.createElement("canvas");
+    c.width = 128;
+    c.height = 760;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#22389A";
+    ctx.fillRect(0, 0, 128, 760);
+    ctx.fillStyle = "#EDEFF5";
+    ctx.save();
+    ctx.translate(60, 380);
+    ctx.rotate(Math.PI / 2);
+    ctx.font = "italic 600 50px 'IBM Plex Sans KR', Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Far Reaching Spirit", 0, 0);
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
   private buildGate() {
     // 바깥에서 볼 때 오른쪽 기둥에만 엠블럼과 교명, 왼쪽은 남색 띠만
     const fwd: Pt = [-gateOut[0], -gateOut[1]];
@@ -755,16 +787,17 @@ export class CampusScene {
     const stone = mat("#DAD7D0");
     const plainMat = new THREE.MeshStandardMaterial({ map: this.gatePanelTexture(false), roughness: 0.55 });
     const nameMat = new THREE.MeshStandardMaterial({ map: this.gatePanelTexture(true), roughness: 0.55 });
+    const spiritMat = new THREE.MeshStandardMaterial({ map: this.gateSpiritTexture(), roughness: 0.55 });
     const gateGroup = new THREE.Group();
     for (const [x, z] of GEO.gate) {
       const isRight = (x - gateMid[0]) * right[0] + (z - gateMid[1]) * right[1] > 0;
       const y = terrainY(x, z);
       if (!isRight) {
-        // 왼쪽은 기둥 없이 붉은 벽돌 담장과 생울타리 (보행 입구는 담장 끝과 오른쪽 기둥 사이)
-        const len = 8;
+        // 왼쪽 기둥 바깥으로 인도를 두고 붉은 벽돌 담장과 생울타리 (사진 4050)
+        const len = 5.6;
         // 창업보육센터 앞(길 쪽)으로 살짝 내어 세워요
-        const wx = x - right[0] * (len / 2 - 0.3) + gateOut[0] * 1.3;
-        const wz = z - right[1] * (len / 2 - 0.3) + gateOut[1] * 1.3;
+        const wx = x - right[0] * (len / 2 + 2.4) + gateOut[0] * 1.3;
+        const wz = z - right[1] * (len / 2 + 2.4) + gateOut[1] * 1.3;
         const wall = new THREE.Mesh(new THREE.BoxGeometry(len, 1.1, 0.6), mat("#9A4B3C"));
         const hedge = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, 0.8, 1.1), mat("#4F7F3B"));
         const wg = new THREE.Group();
@@ -785,18 +818,45 @@ export class CampusScene {
           [wx + ex + nx, wz + ez + nz],
           [wx - ex + nx, wz - ez + nz],
         ]);
-        continue;
+      } else {
+        // 오른쪽 기둥 옆 낮은 기둥과 벽돌 담
+        const sx = x + right[0] * 2.7;
+        const sz = z + right[1] * 2.7;
+        const low = new THREE.Group();
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.5, 0.8), stone);
+        post.position.y = 1.25;
+        const capS = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.14, 0.92), mat("#C9C5BC"));
+        capS.position.y = 2.55;
+        const face = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 2.1), mat("#22389A"));
+        face.position.set(0, 1.25, 0.41);
+        const brick = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.5), mat("#9A4B3C"));
+        brick.position.set(2.3, 0.6, 0);
+        const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), mat("#4F7F3B"));
+        bush.position.set(2.4, 1.6, -0.9);
+        post.castShadow = brick.castShadow = bush.castShadow = true;
+        low.add(post, capS, face, brick, bush);
+        low.position.set(sx, terrainY(sx, sz) - 0.15, sz);
+        low.rotation.y = yaw;
+        gateGroup.add(low);
+        const q = (u: number, v: number): Pt => [sx + right[0] * u + fwd[0] * v, sz + right[1] * u + fwd[1] * v];
+        this.solids.push([q(-0.85, -0.4), q(3.8, -0.4), q(3.8, 0.4), q(-0.85, 0.4)]);
       }
       const g = new THREE.Group();
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.6, 1), stone);
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.35, 4.6, 1.1), stone);
       pillar.position.y = 2.3;
       pillar.castShadow = true;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.18, 1.12), mat("#C9C5BC"));
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.18, 1.24), mat("#C9C5BC"));
       cap.position.y = 4.68;
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 3.9), isRight ? nameMat : plainMat);
-      panel.position.set(0, 2.45, 0.51);
+      // 돌을 층층이 쌓은 줄눈
+      for (let k = 1; k < 12; k++) {
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(1.37, 0.025, 1.12), mat("#B5B0A6"));
+        seam.position.y = k * 0.385;
+        g.add(seam);
+      }
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 4.2), isRight ? nameMat : spiritMat);
+      panel.position.set(0, 2.4, 0.57);
       const back = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 3.9), plainMat);
-      back.position.set(0, 2.45, -0.51);
+      back.position.set(0, 2.45, -0.57);
       back.rotation.y = Math.PI;
       g.add(pillar, cap, panel, back);
       g.position.set(x, y - 0.2, z);
@@ -857,19 +917,13 @@ export class CampusScene {
     let sz: number;
     let base: number;
     let h: number;
-    if (cfg.id === "kimsuhwan") {
-      // 1층 출입구 옆 벽에 붙은 유리 승강로
-      const dx = anchor[0] - low.x;
-      const dz = anchor[1] - low.z;
-      const l = Math.hypot(dx, dz) || 1;
-      sx = low.x + (dx / l) * 1.1;
-      sz = low.z + (dz / l) * 1.1;
-      base = low.y - 0.3;
-      h = Math.max(high.y - low.y, 0) + 4 * FLOOR + 1.4;
-    } else {
+    {
       // 캠퍼스맵 승강기 자리: 건물 지붕 위로 승강기 탑이 솟아 보여요
       const b = BUILDINGS.find((x) => x.id === cfg.building);
-      const roof = Math.max(...poly.map(([x, z]) => terrainY(x, z))) + (b ? b.floors * storey(b) : 4 * FLOOR);
+      const roof =
+        cfg.id === "kimsuhwan"
+          ? this.tops.convention // 정문 쪽 승강기는 유리 다리 건너 동관에 있어요
+          : Math.max(...poly.map(([x, z]) => terrainY(x, z))) + (b ? b.floors * storey(b) : 4 * FLOOR);
       [sx, sz] = anchor;
       base = low.y - 0.3;
       h = roof - base + 1.3;
@@ -959,7 +1013,7 @@ export class CampusScene {
 
       const group = new THREE.Group();
       if (mergedSteps) {
-        const mesh = new THREE.Mesh(mergedSteps, mat("#F5F4F0", { roughness: 0.78 }));
+        const mesh = new THREE.Mesh(mergedSteps, mat(cfg.look === "granite" ? "#8F9498" : cfg.look === "brick" ? "#B9714F" : "#F5F4F0", { roughness: 0.78 }));
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
@@ -2606,7 +2660,8 @@ export class CampusScene {
 
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
-    const all = GEO.forest ?? [];
+    // 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(x > 44 && x < 56.5 && z > -72 && z < -57.5));
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
