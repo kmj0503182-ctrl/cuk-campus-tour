@@ -1,6 +1,9 @@
 // 캠퍼스 투어 데이터. 건물 소개와 접근성 정보는 이 배열만 고치면 화면 전체에 반영됩니다.
 // 건물 모양과 위치는 campus-geo.json(오픈스트리트맵 건물 윤곽 + 학교 배리어프리 캠퍼스맵)에서 가져옵니다.
 
+// 외벽 창 모양. grid·vertical은 기본 무늬, 나머지는 현장 사진을 보고 그린 무늬(facades.ts)
+export type FacadeKind = "grid" | "vertical" | "ribbon" | "ribbonDark" | "paired" | "small" | "frame" | "stone" | "panel" | "plain";
+
 export type Building = {
   id: string;
   mapNo: string; // 학교 캠퍼스맵 번호
@@ -17,7 +20,7 @@ export type Building = {
   floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
   tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
-  facade?: "grid" | "vertical"; // 창 모양. 없으면 grid(층마다 네모 창)
+  facade?: FacadeKind; // 창 모양. 없으면 grid(층마다 네모 창)
   brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
   roofPanels?: boolean; // 지붕 위 태양광 패널
   roofTop?: string; // 지붕 면 색(없으면 roof). roof는 지붕 끝선 색으로도 써요
@@ -356,8 +359,10 @@ export const BUILDINGS: Building[] = [
     floors: 13,
     floorsBelow: 3,
     heightNote: "1~3층 강의실·컨벤션, 4~16층 기숙사",
-    wall: "#D9775C",
-    roof: "#7DBFA8",
+    facade: "small",
+    front: [-65.8, 36.8],
+    wall: "#D3917A",
+    roof: "#C98670",
   },
   {
     id: "andrea",
@@ -395,7 +400,8 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 4,
     brick: true,
-    wall: "#BC6550",
+    facade: "ribbonDark",
+    wall: "#A9553F",
     roof: "#8CC7A1",
   },
   {
@@ -419,8 +425,9 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 5,
     front: [-12.4, 10.9],
-    wall: "#F3F3EF",
-    roof: "#8CC7A1",
+    facade: "frame",
+    wall: "#F0EFEA",
+    roof: "#F4F4F0",
   },
   {
     id: "bambino",
@@ -436,6 +443,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 3,
     heightNote: "옥상 출입 가능(흡연 구역)",
+    front: [-22.9, -7.65],
     wall: "#F1F0EB",
     roof: "#E3DED4",
   },
@@ -456,10 +464,11 @@ export const BUILDINGS: Building[] = [
     floorsBelow: 2,
     heightNote: "메인 입구(2층)는 언덕 아래, 서브 입구(3층)는 언덕 위",
     brick: true,
-    wall: "#C65A4B",
+    facade: "paired",
+    wall: "#B4694E",
     roofPanels: true,
     roofTop: "#CFCFCA",
-    roof: "#ECE6DC",
+    roof: "#C98B6C",
   },
   {
     id: "virtus",
@@ -474,6 +483,7 @@ export const BUILDINGS: Building[] = [
       "승강기·장애인 화장실: 2023년 조사 당시 미설치",
     ],
     floors: 3,
+    front: [-23.8, -8.8],
     wall: "#F4F4F0",
     roof: "#E3DED4",
   },
@@ -502,10 +512,11 @@ export const BUILDINGS: Building[] = [
     baseAt: [4.2, -9.6],
     front: [4.2, -9.6],
     brick: true,
-    wall: "#C65A4B",
+    facade: "ribbon",
+    wall: "#A54733",
     roofPanels: true,
     roofTop: "#CFCFCA",
-    roof: "#3F6FB5",
+    roof: "#5A5651",
   },
   {
     id: "cluster",
@@ -521,13 +532,14 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 1,
     heightNote: "학생미래인재관 3층 높이",
-    floorHeight: 4.3,
+    floorHeight: 8.4,
     baseAt: [-3, -29.8],
     front: [5.8, -30],
     brick: true,
-    wall: "#C65A4B",
+    facade: "plain",
+    wall: "#A54733",
     roofTop: "#B9B4AC",
-    roof: "#8E4036",
+    roof: "#3F5A50",
   },
   {
     id: "michael",
@@ -544,8 +556,9 @@ export const BUILDINGS: Building[] = [
     ],
     front: [15, -40.4],
     floors: 4,
-    wall: "#F3F3EF",
-    roof: "#D5D8D6",
+    facade: "panel",
+    wall: "#E3DBD5",
+    roof: "#CFC6BF",
   },
   {
     id: "michael-lab",
@@ -557,8 +570,9 @@ export const BUILDINGS: Building[] = [
     access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
     floors: 9,
     heightNote: "미카엘관 본관 출입구 지면 기준",
-    wall: "#F3F3EF",
-    roof: "#D5D8D6",
+    facade: "panel",
+    wall: "#E3DBD5",
+    roof: "#CFC6BF",
   },
   {
     id: "library",
@@ -577,10 +591,11 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 5,
     front: [29.8, -36.8],
-    wall: "#ECE9F3",
+    facade: "stone",
+    wall: "#D9D6D2",
     roofPanels: true,
     roofTop: "#CFCFCA",
-    roof: "#3E7D5E",
+    roof: "#557B6C",
   },
   {
     id: "seongsim",
@@ -597,7 +612,8 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 6,
     brick: true,
-    wall: "#D98A55",
+    facade: "paired",
+    wall: "#A9614A",
     roof: "#7A3B2E",
   },
   {
@@ -617,7 +633,7 @@ export const BUILDINGS: Building[] = [
     floors: 5,
     brick: true,
     facade: "vertical",
-    wall: "#C65A4B",
+    wall: "#B25039",
     roofPanels: true,
     roofTop: "#CFCFCA",
     roof: "#ECE6DC",

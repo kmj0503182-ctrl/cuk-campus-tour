@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 
 import geoJson from "../../lib/campus-geo.json";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import {
   BRICK_STAIRS,
   BUILDINGS,
@@ -21,6 +22,7 @@ import {
   UPHILL_PATH,
   memoHex,
   type Building,
+  type FacadeKind,
   type Lift,
   type Stair,
 } from "../../lib/campus-data";
@@ -234,6 +236,7 @@ export class CampusScene {
   private sunOffset = new THREE.Vector3(60, 90, 40);
   private sideMats: THREE.MeshStandardMaterial[] = [];
   private cornices: THREE.BufferGeometry[] = [];
+  private tops: Record<string, number> = {}; // 건물 지붕 높이
   private panelTex: THREE.Texture | null = null;
   private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
@@ -257,6 +260,8 @@ export class CampusScene {
   // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
   private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
+  private flats: { poly: Pt[]; y: number; step: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
+  private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private bridgeMats: THREE.Material[] = []; // 마리아관 연결부. 그 아래를 지날 때 흐려져요
   private benches: { x: number; z: number; yaw: number; y: number }[] = [];
   private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
@@ -294,6 +299,8 @@ export class CampusScene {
   private pending: THREE.Vector3 | null = null;
   private queue: THREE.Vector3[] = [];
   private walkGrid: Int8Array | null = null;
+  private midGrid = new Map<number, boolean>();
+  private stuck = { best: Infinity, time: 0, tries: 0, step: false }; // 자동으로 걷다가 막혔는지
   private lastPath = { found: false, length: 0 };
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
@@ -359,6 +366,15 @@ export class CampusScene {
     this.buildPhotoDetails();
     this.buildLandmarks();
     this.buildUnderpass();
+    buildFacades({
+      scene: this.scene,
+      pickables: this.pickables,
+      props: this.props,
+      polys: GEO.buildings,
+      tops: this.tops,
+      ground: terrainY,
+      floor: FLOOR,
+    });
     this.buildPlaza();
     this.buildBenches();
     this.buildPlaygroundStructures();
@@ -431,11 +447,12 @@ export class CampusScene {
   }
 
   // 외벽 무늬 한 칸 = 가로 1.5칸 × 한 층. 색·창 모양·벽돌 여부가 같으면 캔버스를 함께 써요.
-  private facadeTextures(wall: string, facade: "grid" | "vertical" = "grid", brick = false) {
+  private facadeTextures(wall: string, facade: FacadeKind = "grid", brick = false) {
     const key = `${wall}|${facade}|${brick ? 1 : 0}`;
     const hit = this.texCache.get(key);
     if (hit) return hit;
-    const S = 128;
+    const photo = photoFacade(facade, wall);
+    const S = photo?.size ?? 128;
     const mk = (draw: (c: CanvasRenderingContext2D) => void) => {
       const cv = document.createElement("canvas");
       cv.width = S;
@@ -450,14 +467,19 @@ export class CampusScene {
       return t;
     };
     // 창 자리 [x, y, w, h] (캔버스 위쪽이 그 층의 천장 쪽)
-    const panes: [number, number, number, number][] =
-      facade === "vertical"
+    const panes: [number, number, number, number][] = photo
+      ? photo.panes
+      : facade === "vertical"
         ? [
             [18, 18, 26, 92],
             [84, 18, 26, 92],
           ]
         : [[24, 34, 80, 56]];
     const map = mk((c) => {
+      if (photo) {
+        photo.draw(c);
+        return;
+      }
       c.fillStyle = wall;
       c.fillRect(0, 0, S, S);
       if (brick) {
@@ -536,7 +558,7 @@ export class CampusScene {
     wall: string,
     roof: string,
     windows = true,
-    style: { facade?: "grid" | "vertical"; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt } = {},
+    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt } = {},
   ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     const base = Math.min(...ys) - 0.4;
@@ -613,7 +635,7 @@ export class CampusScene {
     for (const g of this.cornices) g.dispose();
     this.cornices = [];
     if (!merged) return;
-    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8 }));
+    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide }));
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
@@ -633,6 +655,7 @@ export class CampusScene {
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }
+    this.tops[b.id] = top;
     let labelY = top;
     const [cx, cz] = centroid(poly);
     const [sx, sz] = bboxSize(poly);
@@ -1030,14 +1053,6 @@ export class CampusScene {
     }
     this.addLabel(STEEP_DRIVE.label, new THREE.Vector3((sx + ex) / 2, terrainY((sx + ex) / 2, sz) + 2, sz), "lift");
 
-    // 첨단학과클러스터 문과 차양: 앞마당 계단 참 앞
-    const cy = terrainY(-4, -28.3) + 0.3;
-    box("#C9C7C0", 1.4, 0.7, 0.5, -4, cy - 0.7, -27.6);
-    box("#33373D", 1.1, 0.95, 0.12, -4, cy, -27.4);
-    box("#8FB7CC", 0.44, 0.8, 0.04, -4.26, cy + 0.03, -27.48);
-    box("#8FB7CC", 0.44, 0.8, 0.04, -3.74, cy + 0.03, -27.48);
-    box("#23272C", 1.7, 0.1, 0.8, -4, cy + 1.02, -27.7);
-
     // 도서관 뒤쪽 경사로: 판과 양쪽 난간
     const [rx, rz0] = LIBRARY_RAMP.from;
     const rz1 = LIBRARY_RAMP.to[1];
@@ -1053,12 +1068,6 @@ export class CampusScene {
         if (k % 2 === 0) box("#9AA3AD", 0.05, 0.45, 0.05, rx + o, y, z);
       }
     }
-    const ly = terrainY(23.4, -46.8);
-    box("#33373D", 0.12, 1.05, 1.9, 24.02, ly, -46.8);
-    for (const o of [-0.46, 0.46]) box("#8FB7CC", 0.04, 0.85, 0.8, 23.94, ly + 0.05, -46.8 + o);
-    box("#2E5FA8", 0.05, 0.08, 1.7, 23.92, ly + 0.45, -46.8);
-    box("#D8D2C4", 0.8, 0.14, 2.3, 23.7, ly + 1.1, -46.8);
-
     // 흡연구역 (사진 3984 오른쪽): 미카엘관 벽에 붙은 지붕, 초록 유리 벽, 재떨이
     const [mx, mz] = SMOKING_AREA.at;
     const my = terrainY(mx, mz);
@@ -1073,7 +1082,11 @@ export class CampusScene {
     box("#3A3F45", 0.24, 0.05, 0.24, mx + 0.3, my + 0.62, mz + 1.4);
     this.props.push([[mx - 0.55, mz - 1.16], [mx + 0.5, mz - 1.16], [mx + 0.5, mz - 1.08], [mx - 0.45, mz - 1.08], [mx - 0.45, mz + 1.08], [mx + 0.5, mz + 1.08], [mx + 0.5, mz + 1.16], [mx - 0.55, mz + 1.16]]);
     this.addLabel(SMOKING_AREA.label, new THREE.Vector3(mx, my + 2.7, mz), "lift");
-    // 계단 양옆 화단
+    // 계단 양옆 화단(실제로 지나갈 수 없는 곳이라 막아요)
+    this.props.push(
+      [[19.2, -43], [20.1, -43], [20.1, -39.8], [19.2, -39.8]],
+      [[22.95, -43], [24, -43], [24, -39.9], [22.95, -39.9]],
+    );
     for (let k = 0; k < 4; k++) {
       for (const sx of [19.75, 23.35]) {
         const z = -42.8 + k * 0.95;
@@ -1098,6 +1111,13 @@ export class CampusScene {
     for (const [x, z] of [[-1.2, -10.6], [-2.8, -10.7], [-4.4, -10.8]] as Pt[]) table(x, z, 0.1);
 
     flush();
+  }
+
+  // 북동쪽 스탠드(구간 s 33~35.4, t -0.4~19) 맨 윗단 가운데와 운동장을 바라보는 방향
+  private get farStand() {
+    const at = (s: number, t: number): Pt => [34.5 + 0.8367 * s + 0.5476 * t, -5 - 0.5476 * s + 0.8367 * t];
+    const [x, z] = at(35.2, 9.3);
+    return { x, z, y: terrainY(...at(34.2, 9.3)) + 1.05, yaw: Math.atan2(-0.8367, 0.5476) };
   }
 
   // 사진을 보고 만든 상징물: 플루트 부는 동상, 시계탑, 국기게양대, 두 갈래 가로등, 벤치, 성모동산 단상과 '가톨릭대학교' 글자
@@ -1281,7 +1301,7 @@ export class CampusScene {
       const corners: Pt[] = [[2.7, 14.3], [9.2, 16.8], [10.8, 12.7], [4.2, 10.3]];
       const [cx, cz] = centroid(corners);
       const ys = corners.map(([x, z]) => ground(x, z));
-      const top = Math.max(...ys) + 0.12;
+      const top = Math.max(...ys) + 0.05;
       const drop = top - Math.min(...ys) + 0.3;
       place(cx, top, cz, yaw);
       const W = 6.9;
@@ -1327,17 +1347,38 @@ export class CampusScene {
         [[0.2, 0.92, 0.46, 1], [0.02, 0.81, 0.64, 0.89], [0.1, 0.68, 0.56, 0.76], [0.1, 0.44, 0.56, 0.52], [0.1, 0.44, 0.22, 0.76], [0.44, 0.44, 0.56, 0.76], [0.7, 0.42, 0.85, 1], [0.85, 0.64, 1, 0.77], [0.14, 0.22, 0.85, 0.35], [0.7, 0, 0.85, 0.35]],
         [[0.12, 0.84, 0.88, 0.99], [0.72, 0.42, 0.88, 0.99], [0.28, 0.12, 0.42, 0.52], [0.54, 0.12, 0.68, 0.42], [0, 0, 1, 0.15]],
       ];
-      const S = 0.78; // 글자 너비(칸)
-      const SH = 1; // 글자 높이(칸)
-      const step = 0.86;
-      glyphs.forEach((strokes, i) => {
-        const ox = (i - glyphs.length / 2) * step + (step - S) / 2;
-        for (const [x0, y0, x1, y1] of strokes) {
-          box("#FBFCFC", (x1 - x0) * S, (y1 - y0) * SH, 0.14, ox + ((x0 + x1) / 2) * S, 0.14 + y0 * SH, -D / 2 + 0.5);
-        }
-      });
-      box("#8B8F92", glyphs.length * step, 0.12, 0.1, 0, 0, -D / 2 + 0.5);
-      this.solids.push(corners);
+      // 글자 줄: size = 글자 높이(칸), y·z는 지금 놓인 자리 기준
+      const letters = (size: number, y: number, z: number) => {
+        const S = 0.78 * size;
+        const step = 0.86 * size;
+        glyphs.forEach((strokes, i) => {
+          const ox = (i - glyphs.length / 2) * step + (step - S) / 2;
+          for (const [x0, y0, x1, y1] of strokes) {
+            box("#FBFCFC", (x1 - x0) * S, (y1 - y0) * size, 0.14 * size, ox + ((x0 + x1) / 2) * S, y + 0.14 * size + y0 * size, z);
+          }
+        });
+        box("#8B8F92", glyphs.length * step, 0.14 * size, 0.1 * size, 0, y, z);
+      };
+      letters(1, 0, -D / 2 + 0.5);
+      // 단상 위를 걸을 수 있게: 판, 앞쪽 낮은 두 단, 난간과 글자 자리
+      const at = (u: number, v: number): Pt => [cx + u * Math.cos(yaw) + v * Math.sin(yaw), cz - u * Math.sin(yaw) + v * Math.cos(yaw)];
+      const rect = (u0: number, v0: number, u1: number, v1: number): Pt[] => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+      this.flats.push({ poly: rect(-W / 2, -D / 2, W / 2, D / 2 + 0.05), y: top, step: true });
+      for (const k of [1, 2]) {
+        const v = D / 2 - 0.02 + (k - 1) * 0.36;
+        box("#6B584D", W - 0.4, drop - k * 0.18, 0.38, 0, -drop, v + 0.19);
+        this.flats.push({ poly: rect(-W / 2 + 0.2, v, W / 2 - 0.2, v + 0.38), y: top - k * 0.18, step: true });
+      }
+      this.props.push(
+        rect(-W / 2, -D / 2, W / 2, -D / 2 + 0.6),
+        rect(-W / 2, -D / 2, -W / 2 + 0.12, 0.2),
+        rect(W / 2 - 0.12, -D / 2, W / 2, 0.2),
+      );
+      // 대운동장: 입구(남서쪽 주차장)에서 가장 먼 북동쪽 스탠드 맨 윗단에도 같은 글자. 운동장을 바라봐요
+      const field = this.farStand;
+      place(field.x, field.y, field.z, field.yaw);
+      letters(1.55, 0.02, 0);
+      this.addLabel("가톨릭대학교 조형물", new THREE.Vector3(field.x, field.y + 2.7, field.z), "lift");
       this.addLabel("성모동산(스동) 단상", new THREE.Vector3(cx, top + 2, cz), "lift");
     }
 
@@ -1351,6 +1392,10 @@ export class CampusScene {
       for (const g of list) g.dispose();
       if (!merged) continue;
       const mesh = new THREE.Mesh(merged, mat(hex, glow[hex] ?? {}));
+      if (hex === "#5B4A41" || hex === "#6B584D") {
+        mesh.userData.deck = true;
+        this.pickables.push(mesh);
+      }
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.scene.add(mesh);
@@ -1498,16 +1543,16 @@ export class CampusScene {
     const g0 = -14.1;
     const g1 = -10.7;
     const doorY = terrainY((g0 + g1) / 2, q0) + LAND;
-    const doorH = 1.9;
+    const doorH = DOOR_H;
     box("#3A2F29", g1 - g0 + 0.3, 0.16, 1.1, (g0 + g1) / 2, doorY + doorH, q0 + 0.55);
     box("#8A8074", g1 - g0 + 0.12, 0.07, 0.1, (g0 + g1) / 2, doorY + doorH - 0.07, q0 + 0.05);
-    box("#8A8074", g1 - g0 + 0.12, 0.05, 0.1, (g0 + g1) / 2, doorY + 1.5, q0 + 0.05);
+    box("#8A8074", g1 - g0 + 0.12, 0.05, 0.1, (g0 + g1) / 2, doorY + 1.65, q0 + 0.05);
     for (let k = 0; k <= 6; k++) box("#8A8074", 0.055, doorH, 0.1, g0 + ((g1 - g0) * k) / 6, doorY, q0 + 0.05);
     for (let k = 0; k < 6; k++) {
       const x = g0 + ((g1 - g0) * (k + 0.5)) / 6;
       box("#9CC3D2", (g1 - g0) / 6 - 0.05, doorH, 0.03, x, doorY, q0 + 0.03);
-      box("#1F4E9E", (g1 - g0) / 6 - 0.05, 0.07, 0.035, x, doorY + 0.72, q0 + 0.045);
-      if (k === 2 || k === 3) box("#23272C", 0.03, 0.42, 0.05, x + (k === 2 ? 0.19 : -0.19), doorY + 0.62, q0 + 0.08);
+      box("#1F4E9E", (g1 - g0) / 6 - 0.05, 0.07, 0.035, x, doorY + 0.86, q0 + 0.045);
+      if (k === 2 || k === 3) box("#23272C", 0.03, 0.5, 0.05, x + (k === 2 ? 0.19 : -0.19), doorY + 0.62, q0 + 0.08);
     }
     // 문 앞 노란 점형블록
     const ty = terrainY(-12.4, 8.95) + LAND;
@@ -1520,7 +1565,7 @@ export class CampusScene {
     column("#EFEFEB", e0 + 0.2, 9.3, 0.26);
     column("#EFEFEB", -10.75, 9.3, 0.26);
     // 흰 보와 벽돌 기둥 사이 계단실 유리
-    const by = bottom - 0.62;
+    const by = bottom - 0.4;
     box("#F1F1ED", -11.35 - e0 - 0.4, 0.26, 0.2, (e0 + -11.35) / 2, by, 11.25);
     box("#F1F1ED", 0.2, 0.26, 2, e0 + 0.25, by, 10.25);
     box("#F1F1ED", 0.2, 0.26, 2, -11.35, by, 10.2);
@@ -1537,10 +1582,10 @@ export class CampusScene {
     // 길 건너 마리아관 1층 출입구
     const my = terrainY(-13.2, 14.7);
     box("#B9B6AE", 2.3, 0.1, 0.36, -13.2, my - 0.03, 14.62);
-    box("#9CC3D2", 1.9, 1.5, 0.04, -13.2, my + 0.07, 14.77);
-    for (let k = 0; k <= 4; k++) box("#8A8074", 0.05, 1.5, 0.07, -14.15 + k * 0.475, my + 0.07, 14.76);
-    box("#1F4E9E", 1.9, 0.07, 0.05, -13.2, my + 0.75, 14.75);
-    box("#3A2F29", 2.2, 0.12, 0.4, -13.2, my + 1.58, 14.62);
+    box("#9CC3D2", 1.9, DOOR_H, 0.04, -13.2, my + 0.07, 14.77);
+    for (let k = 0; k <= 4; k++) box("#8A8074", 0.05, DOOR_H, 0.07, -14.15 + k * 0.475, my + 0.07, 14.76);
+    box("#1F4E9E", 1.9, 0.07, 0.05, -13.2, my + 0.9, 14.75);
+    box("#3A2F29", 2.2, 0.12, 0.4, -13.2, my + 0.1 + DOOR_H, 14.62);
     this.addLabel("니콜스관 1층 출입구 · 경사로", new THREE.Vector3(-12.4, doorY + 1.5, 10.2), "lift");
 
     // 니콜스관 앞 벽돌 단: 지면을 따라 놓은 판 + 길 쪽 두 단
@@ -1756,6 +1801,7 @@ export class CampusScene {
       const hit = this.onWalkway(w, x, z);
       if (hit) return hit.y;
     }
+    for (const f of this.flats) if (inside(f.poly, x, z)) return Math.max(terrainY(x, z), f.y);
     for (const f of this.platforms) if (inside(f.poly, x, z)) return terrainY(x, z) + f.lift;
     return null;
   }
@@ -1817,6 +1863,7 @@ export class CampusScene {
       if (along > -0.1 && along < s.totalLen + 0.1 && across <= s.cfg.width / 2 + 0.05) return true;
     }
     if (this.walkways.some((w) => w.tread && this.onWalkway(w, x, z))) return true;
+    if (this.flats.some((f) => f.step && inside(f.poly, x, z))) return true;
     return this.platforms.some((f) => f.step && inside(f.poly, x, z));
   }
 
@@ -1824,6 +1871,35 @@ export class CampusScene {
     if (this.clock.elapsedTime - this.noticeAt < 3) return;
     this.noticeAt = this.clock.elapsedTime;
     this.cb.onNotice(text);
+  }
+
+  // 자동으로 걷다가 목적지에 가까워지지 않으면 지금 자리에서 길을 다시 찾아요
+  private checkStuck(dt: number, moved: boolean) {
+    const p = this.avatar.position;
+    const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
+    if (!this.target || !goal) return;
+    let left = Math.hypot(this.target.x - p.x, this.target.z - p.z);
+    for (let i = 0, a = this.target; i < this.queue.length; a = this.queue[i++]) left += Math.hypot(this.queue[i].x - a.x, this.queue[i].z - a.z);
+    const st = this.stuck;
+    if (left < st.best - 0.1) {
+      st.best = left;
+      st.time = 0;
+      return;
+    }
+    st.time += dt;
+    if (moved && st.time < 0.7) return;
+    if (!moved && st.time < 0.1) return;
+    if (st.tries >= 4) {
+      if (st.step) this.notice(STEP_NOTICE);
+      this.target = null;
+      this.queue = [];
+      return;
+    }
+    const { step } = st;
+    const tries = st.tries + 1;
+    this.walkPath(this.findPath(p, goal.clone()));
+    this.stuck.tries = tries;
+    this.stuck.step = step;
   }
 
   // ---------- 노란 급경사로 판정: 바닥 그림의 색을 읽어요 ----------
@@ -2091,9 +2167,21 @@ export class CampusScene {
     return this.walkGrid[i] === 1;
   }
 
+  // 이웃한 두 격자점 사이(반 칸)도 막히지 않았는지
+  private midFree(c2: number, r2: number) {
+    const k = r2 * 4096 + c2;
+    let ok = this.midGrid.get(k);
+    if (ok === undefined) {
+      const { min } = GEO.ground;
+      ok = !this.blocked(min[0] + c2 / 2, min[1] + r2 / 2);
+      this.midGrid.set(k, ok);
+    }
+    return ok;
+  }
+
   private segmentOk(a: { x: number; z: number }, b: { x: number; z: number }) {
     const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const n = Math.max(1, Math.ceil(len / 0.35));
+    const n = Math.max(1, Math.ceil(len / 0.2));
     let px = a.x;
     let pz = a.z;
     let py = terrainY(px, pz);
@@ -2116,7 +2204,7 @@ export class CampusScene {
   }
 
   private findPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
-    this.avoid = NO_AUTO_ROUTE.filter((p) => !inside(p, from.x, from.z) && !inside(p, to.x, to.z));
+    this.avoid = [...NO_AUTO_ROUTE, ...this.standZones].filter((p) => !inside(p, from.x, from.z) && !inside(p, to.x, to.z));
     this.lastPath = { found: true, length: Math.hypot(to.x - from.x, to.z - from.z) };
     if (this.segmentOk(from, to)) return [to];
     this.lastPath = { found: false, length: Infinity };
@@ -2178,9 +2266,13 @@ export class CampusScene {
           if (!dc && !dr) continue;
           const nc = c + dc;
           const nr = r + dr;
-          if (!this.cellFree(nc, nr) || this.avoided(min[0] + nc, min[1] + nr)) continue;
+          if (!this.cellFree(nc, nr) || this.avoided(min[0] + nc, min[1] + nr) || !this.midFree(c + nc, r + nr)) continue;
           const step = Math.hypot(dc, dr);
-          if (Math.abs(yAt(nc, nr) - y0) / step >= 0.8 * ELEV_SCALE) continue;
+          const y1 = yAt(nc, nr);
+          if (Math.abs(y1 - y0) / step >= 0.8 * ELEV_SCALE) continue;
+          // 두 점 사이에 숨은 짧은 급경사도 걸러요
+          const ym = yAt((c + nc) / 2, (r + nr) / 2);
+          if ((Math.max(Math.abs(ym - y0), Math.abs(y1 - ym)) * 2) / step >= 0.92 * ELEV_SCALE) continue;
           const ng = gc0 + step;
           const k = key(nc, nr);
           if (ng < (g.get(k) ?? Infinity)) {
@@ -2378,7 +2470,10 @@ export class CampusScene {
           ws = Math.abs(sb - sa) + 0.04;
         }
         standGeos.push(makeBox(ws, h, wt, cs, base + h / 2, ct));
+        const box: Pt[] = [pgPt(cs - ws / 2, ct - wt / 2), pgPt(cs + ws / 2, ct - wt / 2), pgPt(cs + ws / 2, ct + wt / 2), pgPt(cs - ws / 2, ct + wt / 2)];
+        this.flats.push({ poly: box, y: topY, step: true });
       }
+      this.standZones.push([pgPt(s0, t0), pgPt(s1, t0), pgPt(s1, t1), pgPt(s0, t1)]);
     };
     addStandRun(-1.2, 10.2, -2.8, -0.2, 6, 1.05, "negT"); // 북서 좌측
     addStandRun(15.4, 33.6, -2.8, -0.2, 6, 1.05, "negT"); // 북서 우측
@@ -2391,6 +2486,8 @@ export class CampusScene {
       const m = new THREE.Mesh(mergedStands, mat("#BFBDB6", { roughness: 0.86 }));
       m.castShadow = true;
       m.receiveShadow = true;
+      m.userData.deck = true;
+      this.pickables.push(m);
       this.scene.add(m);
     }
 
@@ -2735,6 +2832,11 @@ export class CampusScene {
         this.walkBrickStairs();
         return;
       }
+      if (h.object.userData.deck) {
+        if (this.onWheels) this.notice(STEP_NOTICE);
+        else this.routeTo(h.point.clone());
+        return;
+      }
       const stairId = h.object.userData.stairId as string | undefined;
       if (stairId) {
         this.walkStair(stairId);
@@ -2764,8 +2866,9 @@ export class CampusScene {
 
   private walkTo(p: THREE.Vector3, keepQueue = false) {
     if (!keepQueue) this.queue = [];
+    this.stuck = { best: Infinity, time: 0, tries: 0, step: false };
     this.target = p;
-    this.marker.position.set(p.x, terrainY(p.x, p.z) + 0.08, p.z);
+    this.marker.position.set(p.x, this.surfaceY(p.x, p.z) + 0.08, p.z);
     this.markerLife = 1;
   }
 
@@ -2804,6 +2907,14 @@ export class CampusScene {
     const delta = desired.sub(this.controls.target);
     this.controls.target.add(delta);
     this.camera.position.add(delta);
+  }
+
+  // 벽에서 떨어진 거리(건물 안쪽은 음수). 벽에 너무 붙어 선 자리에서 빠져나올 때 써요
+  private clearance(x: number, z: number) {
+    let d = Infinity;
+    for (const p of this.solids) d = Math.min(d, inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z));
+    for (const p of this.props) d = Math.min(d, (inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z)) + 0.15);
+    return d;
   }
 
   private blocked(x: number, z: number) {
@@ -2854,11 +2965,17 @@ export class CampusScene {
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;
-      for (const [mx, mz] of [
-        [move.x, move.z],
-        [move.x, 0],
-        [0, move.z],
-      ]) {
+      const free = !this.blocked(p.x, p.z);
+      // 직접 움직일 때는 벽을 따라 미끄러지고, 자동으로 걸을 때는 조금씩 비켜 가요
+      const ways: [number, number][] = [[move.x, move.z]];
+      if (this.target) {
+        for (const a of [0.45, -0.45, 0.9, -0.9, 1.4, -1.4]) {
+          const c = Math.cos(a);
+          const s = Math.sin(a);
+          ways.push([move.x * c - move.z * s, move.x * s + move.z * c]);
+        }
+      } else ways.push([move.x, 0], [0, move.z]);
+      for (const [mx, mz] of ways) {
         const nx = p.x + mx;
         const nz = p.z + mz;
         const onStair = this.stairSurfaceY(p.x, p.z) !== null || this.stairSurfaceY(nx, nz) !== null;
@@ -2869,7 +2986,7 @@ export class CampusScene {
           atStep = true;
           continue;
         }
-        if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && !this.blocked(nx, nz)) {
+        if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && (!this.blocked(nx, nz) || (!free && !this.railed(nx, nz) && this.clearance(nx, nz) > this.clearance(p.x, p.z)))) {
           p.x = nx;
           p.z = nz;
           this.wheelTurn += Math.hypot(mx, mz);
@@ -2877,8 +2994,9 @@ export class CampusScene {
           break;
         }
       }
-      if (!moved) this.target = null;
-      if (atStep) this.notice(STEP_NOTICE);
+      if (atStep && this.target) this.stuck.step = true;
+      else if (atStep) this.notice(STEP_NOTICE);
+      if (this.target) this.checkStuck(dt, moved);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -2895,19 +3013,22 @@ export class CampusScene {
     // 엘리베이터 앞에 도착하면 알림 (떠났다가 다시 오면 또 알림)
     const ap = this.avatar.position;
     const lvNow = this.level(ap);
+    const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
     for (const lf of this.lifts) {
       const dLow = Math.hypot(ap.x - lf.low.x, ap.z - lf.low.z);
       const dHigh = Math.hypot(ap.x - lf.high.x, ap.z - lf.high.z);
       if (dLow > 4) lf.armed.up = true;
       if (dHigh > 4) lf.armed.down = true;
-      if (lf.armed.up && dLow < 2 && lvNow === lf.cfg.lowLevel) {
+      // 다른 곳으로 가는 길에 지나칠 때는 멈추지 않아요
+      const passing = (e: THREE.Vector3) => goal !== null && Math.hypot(goal.x - e.x, goal.z - e.z) > 2.2;
+      if (lf.armed.up && !passing(lf.low) && dLow < 2 && lvNow === lf.cfg.lowLevel) {
         lf.armed.up = false;
         this.target = null;
         this.queue = [];
         this.cb.onElevator(lf.cfg.id, "up");
         break;
       }
-      if (lf.armed.down && dHigh < 2 && lvNow === lf.cfg.lowLevel + (lf.cfg.sameLevel ? 0 : 1)) {
+      if (lf.armed.down && !passing(lf.high) && dHigh < 2 && lvNow === lf.cfg.lowLevel + (lf.cfg.sameLevel ? 0 : 1)) {
         lf.armed.down = false;
         this.target = null;
         this.queue = [];

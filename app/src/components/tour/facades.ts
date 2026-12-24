@@ -1,0 +1,741 @@
+// 현장 사진(2026-12-23)에 나온 건물의 외벽 무늬와 출입구·지붕·기둥 같은 특징.
+// 사진에 없는 건물(성당·밤비노관·비르투스관·콘서트홀 등)은 일부러 문을 그리지 않았어요. 위치를 확인한 뒤 더해 주세요.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { FacadeKind } from "../../lib/campus-data";
+
+type Pt = [number, number];
+type Pane = [number, number, number, number];
+
+// 문 높이(칸). 캐릭터 키가 약 1.67칸이라 머리 위로 여유가 남게 잡았어요.
+export const DOOR_H = 2.05;
+
+// ---------- 외벽 무늬 한 칸(가로 1.5칸 × 한 층) ----------
+const S = 256;
+
+function bricks(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+  c.save();
+  c.beginPath();
+  c.rect(x, y, w, h);
+  c.clip();
+  c.fillStyle = "rgba(255,235,215,0.17)";
+  for (let r = 0; r * 8 < S; r++) {
+    c.fillRect(0, r * 8, S, 1.4);
+    for (let k = 0; k < 11; k++) c.fillRect(k * 25.6 + (r % 2) * 12.8, r * 8, 1.4, 8);
+  }
+  c.fillStyle = "rgba(60,15,10,0.10)";
+  for (let r = 0; r < 32; r++) c.fillRect(((r * 7) % 10) * 25.6 + (r % 2) * 12.8, r * 8, 25.6, 8);
+  c.restore();
+}
+
+function joints(c: CanvasRenderingContext2D, dx: number, dy: number) {
+  c.fillStyle = "rgba(70,65,60,0.16)";
+  for (let y = 0; y < S; y += dy) c.fillRect(0, y, S, 1.6);
+  for (let x = 0; x < S; x += dx) c.fillRect(x, 0, 1.6, S);
+}
+
+function pane(c: CanvasRenderingContext2D, [x, y, w, h]: Pane, glass: string, frame: string, cols: number, rows: number) {
+  c.fillStyle = "rgba(0,0,0,0.22)";
+  c.fillRect(x - 4, y - 5, w + 8, h + 8);
+  c.fillStyle = glass;
+  c.fillRect(x, y, w, h);
+  c.fillStyle = "rgba(255,255,255,0.26)";
+  c.fillRect(x, y, w, h * 0.3);
+  c.fillStyle = frame;
+  for (let k = 0; k <= cols; k++) c.fillRect(x + (w * k) / cols - 2, y, 4, h);
+  for (let k = 0; k <= rows; k++) c.fillRect(x, y + (h * k) / rows - 2, w, 4);
+}
+
+// 사진을 보고 그린 무늬. 기존 무늬(grid·vertical)는 장면 쪽에서 그려요.
+export function photoFacade(kind: FacadeKind, wall: string): { size: number; panes: Pane[]; draw: (c: CanvasRenderingContext2D) => void } | null {
+  const fill = (c: CanvasRenderingContext2D) => {
+    c.fillStyle = wall;
+    c.fillRect(0, 0, S, S);
+  };
+  const sill = (c: CanvasRenderingContext2D, p: Pane) => {
+    c.fillStyle = "rgba(255,240,225,0.6)";
+    c.fillRect(p[0] - 5, p[1] + p[3] + 3, p[2] + 10, 5);
+  };
+  switch (kind) {
+    case "ribbon": // 학생미래인재관: 벽돌 사이로 길게 이어지는 띠창
+    case "ribbonDark": {
+      // 마리아관: 짙은 띠창
+      const dark = kind === "ribbonDark";
+      const p: Pane = [0, 78, S, 92];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          bricks(c, 0, 0, S, S);
+          pane(c, p, dark ? "#55636D" : "#9DB4C2", dark ? "#23282D" : "#4A5056", 4, 1);
+          c.fillStyle = "rgba(0,0,0,0.3)";
+          c.fillRect(0, 70, S, 7);
+        },
+      };
+    }
+    case "paired": {
+      // 다솔관: 두 짝 창과 밝은 벽돌 줄
+      const ps: Pane[] = [[26, 78, 88, 96], [142, 78, 88, 96]];
+      return {
+        size: S,
+        panes: ps,
+        draw: (c) => {
+          fill(c);
+          bricks(c, 0, 0, S, S);
+          c.fillStyle = "rgba(236,190,150,0.75)";
+          for (const y of [62, 192]) c.fillRect(0, y, S, 5);
+          for (const p of ps) {
+            pane(c, p, "#9FBAC8", "#3F464C", 2, 1);
+            sill(c, p);
+          }
+        },
+      };
+    }
+    case "small": {
+      // 김수환관: 밝은 벽돌에 작은 창
+      const p: Pane = [80, 84, 96, 84];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          bricks(c, 0, 0, S, S);
+          c.fillStyle = "rgba(250,214,186,0.6)";
+          for (const y of [30, 214]) c.fillRect(0, y, S, 5);
+          pane(c, p, "#6F8797", "#3F464C", 2, 1);
+          sill(c, p);
+        },
+      };
+    }
+    case "frame": {
+      // 니콜스관: 흰 기둥·층판, 짙은 자주색 벽돌, 긴 창
+      const p: Pane = [34, 44, S - 34, 96];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          c.fillStyle = "#74332F";
+          c.fillRect(34, 140, S - 34, 92);
+          bricks(c, 34, 140, S - 34, 92);
+          pane(c, p, "#8FA8B2", "#E4E4DF", 3, 1);
+          c.fillStyle = "rgba(0,0,0,0.14)";
+          c.fillRect(30, 0, 4, S);
+          c.fillRect(0, 232, S, 4);
+        },
+      };
+    }
+    case "stone": {
+      // 중앙도서관: 회색 돌판에 두 짝 십자 창
+      const ps: Pane[] = [[34, 74, 74, 100], [148, 74, 74, 100]];
+      return {
+        size: S,
+        panes: ps,
+        draw: (c) => {
+          fill(c);
+          joints(c, 64, 42.67);
+          for (const p of ps) pane(c, p, "#8DA3AE", "#2E3439", 2, 2);
+        },
+      };
+    }
+    case "panel": {
+      // 미카엘관: 연분홍 돌판에 세로로 나뉜 창
+      const p: Pane = [78, 76, 100, 112];
+      return {
+        size: S,
+        panes: [p],
+        draw: (c) => {
+          fill(c);
+          joints(c, 85.33, 51.2);
+          pane(c, p, "#6E8A86", "#3B4746", 2, 1);
+        },
+      };
+    }
+    case "plain":
+      return {
+        size: S,
+        panes: [],
+        draw: (c) => {
+          fill(c);
+          bricks(c, 0, 0, S, S);
+        },
+      };
+    default:
+      return null;
+  }
+}
+
+// ---------- 건물 특징 ----------
+export type FacadeContext = {
+  scene: THREE.Scene;
+  pickables: THREE.Object3D[];
+  props: Pt[][];
+  polys: Record<string, Pt[]>;
+  tops: Record<string, number>; // 건물 지붕 높이
+  ground: (x: number, z: number) => number;
+  floor: number;
+};
+
+type Frame = {
+  len: number;
+  u: (x: number, z: number) => number;
+  world: (u: number, o: number) => Pt;
+  m: THREE.Matrix4;
+  yaw: number;
+};
+
+export function buildFacades(ctx: FacadeContext) {
+  const { polys, tops, ground, floor: F } = ctx;
+  let parts: THREE.BufferGeometry[] = [];
+  let signs: THREE.Mesh[] = [];
+
+  const put = (hex: string, g: THREE.BufferGeometry, m?: THREE.Matrix4) => {
+    const flat = g.index ? g.toNonIndexed() : g;
+    if (flat !== g) g.dispose();
+    flat.deleteAttribute("uv");
+    if (m) flat.applyMatrix4(m);
+    flat.computeVertexNormals();
+    const col = new THREE.Color(hex);
+    const n = flat.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) col.toArray(arr, i * 3);
+    flat.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    parts.push(flat);
+  };
+  const flush = (id: string) => {
+    const merged = mergeGeometries(parts, false);
+    for (const g of parts) g.dispose();
+    parts = [];
+    const group = new THREE.Group();
+    if (merged) {
+      const mesh = new THREE.Mesh(
+        merged,
+        new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.75, side: THREE.DoubleSide }),
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    for (const s of signs) group.add(s);
+    signs = [];
+    group.traverse((o) => {
+      o.userData.buildingId = id;
+    });
+    ctx.scene.add(group);
+    ctx.pickables.push(group);
+  };
+
+  // 벽면 좌표: u = 밖에서 볼 때 왼쪽→오른쪽, y = 높이, o = 벽에서 밖으로
+  const frame = (p: Pt, q: Pt, out: Pt): Frame => {
+    let [a, b] = [p, q];
+    let dx = b[0] - a[0];
+    let dz = b[1] - a[1];
+    if (-dz * out[0] + dx * out[1] < 0) {
+      [a, b] = [b, a];
+      dx = -dx;
+      dz = -dz;
+    }
+    const len = Math.hypot(dx, dz) || 1;
+    dx /= len;
+    dz /= len;
+    const m = new THREE.Matrix4().makeBasis(new THREE.Vector3(dx, 0, dz), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-dz, 0, dx));
+    m.setPosition(a[0], 0, a[1]);
+    return {
+      len,
+      m,
+      yaw: Math.atan2(-dz, dx),
+      u: (x, z) => (x - a[0]) * dx + (z - a[1]) * dz,
+      world: (u, o) => [a[0] + dx * u - dz * o, a[1] + dz * u + dx * o],
+    };
+  };
+  const box = (f: Frame, hex: string, u: number, y: number, o: number, w: number, h: number, d: number) => {
+    const g = new THREE.BoxGeometry(w, h, d);
+    g.translate(u, y + h / 2, o);
+    put(hex, g, f.m);
+  };
+  const post = (f: Frame, hex: string, u: number, y: number, o: number, r: number, h: number, seg = 10) => {
+    const g = new THREE.CylinderGeometry(r, r, h, seg);
+    g.translate(u, y + h / 2, o);
+    put(hex, g, f.m);
+  };
+  // 벽에 붙은 둥근 판(둥근 창·학교 마크 받침)
+  const disc = (f: Frame, hex: string, u: number, y: number, o: number, r: number, d = 0.05) => {
+    const g = new THREE.CylinderGeometry(r, r, d, 20);
+    g.rotateX(Math.PI / 2);
+    g.translate(u, y, o);
+    put(hex, g, f.m);
+  };
+  // 평면(u, o) 모양을 위로 세운 기둥
+  const prism = (f: Frame, hex: string, pts: Pt[], y0: number, y1: number) => {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, o]) => new THREE.Vector2(u, -o))), { depth: y1 - y0, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, y0, 0);
+    put(hex, g, f.m);
+  };
+  // 정면(u, y) 모양을 앞뒤로 두껍게
+  const slab = (f: Frame, hex: string, pts: Pt[], o0: number, o1: number) => {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y))), { depth: o1 - o0, bevelEnabled: false });
+    g.translate(0, 0, o0);
+    put(hex, g, f.m);
+  };
+  const solid = (f: Frame, u0: number, u1: number, o0: number, o1: number) => {
+    ctx.props.push([f.world(u0, o0), f.world(u1, o0), f.world(u1, o1), f.world(u0, o1)]);
+  };
+
+  // 유리 출입문: 창틀, 손잡이, 파란 안전 띠. 가운데 두 칸이 문
+  const door = (f: Frame, u: number, y: number, o: number, w: number, bays = 4, metal = "#4A4F55", band: string | null = "#1F4E9E") => {
+    const bw = w / bays;
+    box(f, "#20262B", u, y, o + 0.01, w + 0.1, DOOR_H + 0.06, 0.03);
+    for (let k = 0; k < bays; k++) {
+      const c = u - w / 2 + bw * (k + 0.5);
+      box(f, "#9CC3D2", c, y + 0.05, o + 0.035, bw - 0.07, DOOR_H - 0.45, 0.02);
+      box(f, "#B5D3DD", c, y + DOOR_H - 0.34, o + 0.035, bw - 0.07, 0.28, 0.02);
+      if (band) box(f, band, c, y + 0.86, o + 0.05, bw - 0.07, 0.07, 0.015);
+    }
+    for (let k = 0; k <= bays; k++) box(f, metal, u - w / 2 + bw * k, y, o + 0.05, 0.06, DOOR_H, 0.07);
+    box(f, metal, u, y + DOOR_H - 0.4, o + 0.05, w, 0.06, 0.07);
+    box(f, metal, u, y + DOOR_H - 0.02, o + 0.05, w + 0.06, 0.07, 0.08);
+    for (const s of [-1, 1]) box(f, "#E3E6E8", u + s * 0.09, y + 0.62, o + 0.1, 0.03, 0.5, 0.03);
+  };
+  // 유리벽: 창살 있는 큰 창
+  const curtain = (f: Frame, u0: number, u1: number, y0: number, y1: number, o: number, cols: number, rows: number, glass: string[], metal: string) => {
+    const w = (u1 - u0) / cols;
+    const h = (y1 - y0) / rows;
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) box(f, glass[(c * 5 + r * 3) % glass.length], u0 + w * (c + 0.5), y0 + h * r, o, w, h, 0.04);
+    for (let c = 0; c <= cols; c++) box(f, metal, u0 + w * c, y0, o + 0.03, 0.05, y1 - y0, 0.05);
+    for (let r = 0; r <= rows; r++) box(f, metal, (u0 + u1) / 2, y0 + h * r - 0.025, o + 0.03, u1 - u0, 0.05, 0.05);
+  };
+  const sign = (f: Frame, text: string, u: number, y: number, o: number, h: number, color: string) => {
+    const c = document.createElement("canvas");
+    const px = 96;
+    const font = `800 ${px * 0.8}px 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
+    const probe = c.getContext("2d")!;
+    probe.font = font;
+    c.width = Math.ceil(probe.measureText(text).width) + 24;
+    c.height = px;
+    const g = c.getContext("2d")!;
+    g.font = font;
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = color;
+    g.fillText(text, c.width / 2, px / 2 + 4);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry((h * c.width) / px, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.25 }));
+    const [x, z] = f.world(u, o);
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = f.yaw;
+    signs.push(mesh);
+  };
+
+  // 윤곽을 d만큼 바깥으로 넓힌 모양
+  const grow = (poly: Pt[], d: number): Pt[] => {
+    let area = 0;
+    poly.forEach(([x, z], i) => {
+      const [nx, nz] = poly[(i + 1) % poly.length];
+      area += x * nz - nx * z;
+    });
+    const s = area > 0 ? 1 : -1;
+    const normal = (a: Pt, b: Pt): Pt => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [(s * (b[1] - a[1])) / l, (-s * (b[0] - a[0])) / l];
+    };
+    return poly.map((p, i) => {
+      const n0 = normal(poly[(i + poly.length - 1) % poly.length], p);
+      const n1 = normal(p, poly[(i + 1) % poly.length]);
+      const k = d / Math.max(0.35, 1 + n0[0] * n1[0] + n0[1] * n1[1]);
+      return [p[0] + (n0[0] + n1[0]) * k, p[1] + (n0[1] + n1[1]) * k];
+    });
+  };
+  // 두 윤곽을 잇는 띠(처마·경사 지붕)
+  const skirt = (hex: string, a: Pt[], ya: number, b: Pt[], yb: number) => {
+    const arr: number[] = [];
+    a.forEach((p, i) => {
+      const j = (i + 1) % a.length;
+      const v = [[p[0], ya, p[1]], [a[j][0], ya, a[j][1]], [b[j][0], yb, b[j][1]], [b[i][0], yb, b[i][1]]];
+      for (const k of [0, 1, 2, 0, 2, 3]) arr.push(...v[k]);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    put(hex, g);
+  };
+  // 겹친 꼭짓점(처음=끝)을 뺀 윤곽
+  const ring = (id: string) => {
+    const p = polys[id];
+    const last = p[p.length - 1];
+    return p[0][0] === last[0] && p[0][1] === last[1] ? p.slice(0, -1) : p;
+  };
+  const g0 = (f: Frame, u: number, o = 0.5) => ground(...f.world(u, o));
+
+  // ===== 중앙도서관 (3983·3984·3990·3991) =====
+  if (polys.library) {
+    const p = ring("library");
+    const top = tops.library;
+    // 초록 처마 지붕과 나무 서까래
+    const eave = grow(p, 1.35);
+    skirt("#A9714A", grow(p, 0.05), top - 0.04, eave, top + 0.12);
+    skirt("#5F8A79", eave, top + 0.12, eave, top + 0.3);
+    skirt("#6D9A88", eave, top + 0.3, grow(p, -0.5), top + 1.05);
+    skirt("#557B6C", grow(p, -0.5), top + 1.05, grow(p, -0.5), top - 0.05);
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length];
+      const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const f = frame(a, b, [mid[0] - 32.8, mid[1] + 47]);
+      const n = Math.round(f.len / 1.45);
+      for (let k = 0; k <= n; k++) box(f, "#8A5836", (f.len * k) / n, top - 0.2, 0.62, 0.13, 0.17, 1.2);
+      // 처마 밑 띠창
+      box(f, "#46535B", f.len / 2, top - 0.92, 0.02, f.len - 0.5, 0.58, 0.06);
+      for (let k = 0; k <= n * 2; k++) box(f, k % 4 ? "#8E979C" : "#C9C9C6", 0.25 + ((f.len - 0.5) * k) / (n * 2), top - 0.92, 0.05, k % 4 ? 0.05 : 0.28, 0.58, 0.06);
+    });
+    // 정면: 가운데 유리벽, 반원 차양, 출입문, 1층 큰 창
+    const f = frame(p[1], p[2], [0, 1]);
+    const u = f.u(33.8, -40);
+    const y = g0(f, u);
+    box(f, "#DAD8D4", u, y - 0.4, 0.05, 6, 5.2 + 0.4, 0.2);
+    curtain(f, u - 2.6, u + 2.6, y + 2.75, y + 5, 0.17, 8, 5, ["#5E8583", "#6E9693", "#557A7A", "#7DA39E"], "#3C4A4C");
+    door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
+    box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, 2.3, 0.4);
+    box(f, "#CFC9BC", u + 1.95, y, 0.3, 0.42, 2.3, 0.4);
+    const hood: Pt[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const a = (k / 10) * Math.PI;
+      hood.push([u + Math.cos(a) * 2.5, 0.15 + Math.sin(a) * 0.95]);
+    }
+    prism(f, "#7C878C", hood, y + 2.3, y + 2.58);
+    prism(f, "#B9C4C8", hood.map(([a, o]) => [u + (a - u) * 0.94, o * 0.9] as Pt), y + 2.58, y + 2.64);
+    sign(f, "중앙도서관", u, y + 2.44, 1.12, 0.26, "#F3EFE2");
+    for (const s of [-1, 1])
+      for (const k of [0, 1]) {
+        const c = u + s * (4.3 + k * 2.3);
+        if (c < 0.9 || c > f.len - 0.9) continue;
+        box(f, "#D9D6D2", c, g0(f, c) - 0.3, 0.01, 2.32, 2.3, 0.03);
+        curtain(f, c - 0.85, c + 0.85, g0(f, c) + 0.45, g0(f, c) + 1.75, 0.03, 4, 3, ["#7F949D", "#93A8B0"], "#24292D");
+      }
+    // 뒤쪽 1층 출입구(경사로 끝): 거친 돌 벽, 큰 격자창, 둥근 돌출부와 나무 차양
+    const r = frame(p[2], p[3], [-1, 0]);
+    const uy = r.u(24, -46.8);
+    const dy = ground(23.4, -46.8);
+    const zs: Pt[] = [[-54.6, -49.1], [-44.6, -41.3]];
+    for (const [z0, z1] of zs) {
+      const [a, b] = [r.u(24, z0), r.u(24, z1)].sort((m, n) => m - n);
+      const by = Math.min(g0(r, a), g0(r, b)) - 0.3;
+      box(r, "#C9BFAC", (a + b) / 2, by, 0.04, b - a, dy + 1.35 - by, 0.12);
+      for (let k = 0; k < 7; k++) box(r, "#A89D8A", (a + b) / 2, dy - 0.45 + k * 0.28, 0.105, b - a, 0.03, 0.01);
+      box(r, "#D9D6D2", (a + b) / 2, dy + 1.35, 0.01, b - a, 1.75, 0.03);
+      const n = Math.max(1, Math.floor((b - a) / 1.7));
+      for (let k = 0; k < n; k++) {
+        const c = a + ((b - a) * (k + 0.5)) / n;
+        box(r, "#4C565C", c, dy + 0.35, 0.11, 0.7, 0.62, 0.02);
+        for (let j = 0; j < 6; j++) box(r, "#E1E1DC", c - 0.3 + j * 0.12, dy + 0.33, 0.14, 0.02, 0.66, 0.02);
+        curtain(r, c - 0.68, c + 0.68, dy + 1.6, dy + 2.95, 0.03, 3, 3, ["#8AA0A8", "#A2B5BB"], "#23292D");
+      }
+    }
+    door(r, uy, dy, 0.04, 2.1, 4, "#4A4F55");
+    const bay: Pt[] = [];
+    for (let k = 0; k <= 10; k++) {
+      const a = (k / 10) * Math.PI;
+      bay.push([uy + Math.cos(a) * 1.75, Math.sin(a) * 0.8]);
+    }
+    prism(r, "#9A5B34", bay, dy + 2.28, dy + 2.36);
+    prism(r, "#D8D2C4", bay, dy + 2.36, dy + 2.72);
+    const inner = bay.map(([a, o]) => [uy + (a - uy) * 0.9, o * 0.85] as Pt);
+    prism(r, "#6E8E92", inner, dy + 2.72, dy + 3.5);
+    for (const [a, o] of inner.filter((_, k) => k % 2 === 0)) box(r, "#2A3034", a, dy + 2.72, o, 0.05, 0.78, 0.05);
+    prism(r, "#D8D2C4", bay, dy + 3.5, dy + 3.72);
+    flush("library");
+  }
+
+  // ===== 미카엘관 (3988·3989): 기둥 회랑 위로 나온 꼭대기 층 =====
+  if (polys.michael) {
+    const p = ring("michael");
+    const top = tops.michael;
+    const f = frame(p[2], p[3], [0, 1]);
+    const u = f.u(15, -42.3);
+    const y = g0(f, u);
+    const under = top - F * 1.05;
+    box(f, "#E3DBD5", f.len / 2, under, 0.6, f.len + 0.1, F * 1.05 + 0.14, 1.25);
+    box(f, "#C9BFB8", f.len / 2, under - 0.05, 0.6, f.len, 0.06, 1.2);
+    curtain(f, 0.5, f.len - 0.5, under + 0.42, under + 0.95, 1.22, 12, 1, ["#6F8C8B", "#84A09D"], "#D9D1CB");
+    for (let k = 0; k <= 6; k++) {
+      const c = 0.3 + ((f.len - 0.6) * k) / 6;
+      if (Math.abs(c - u) < 0.75) continue;
+      const gy = ground(...f.world(c, 0.95));
+      box(f, "#E9E2DC", c, gy - 0.2, 0.95, 0.42, under - gy + 0.2, 0.42);
+      solid(f, c - 0.21, c + 0.21, 0.74, 1.16);
+    }
+    box(f, "#2F3C3D", u, y, 0.03, 3.6, 2.7, 0.05);
+    door(f, u, y, 0.06, 2.6, 4, "#5B6668");
+    flush("michael");
+  }
+  if (polys["michael-lab"]) {
+    const p = ring("michael-lab");
+    const top = tops["michael-lab"];
+    // 꼭대기의 틀 모양 지붕
+    const inner = grow(p, -1.2);
+    inner.forEach(([x, z]) => {
+      const g = new THREE.BoxGeometry(0.35, 1.1, 0.35);
+      g.translate(x, top + 0.55, z);
+      put("#E3DBD5", g);
+    });
+    const edge = grow(p, -0.6);
+    const hole = grow(p, -2);
+    skirt("#EFE8E2", edge, top + 1.1, edge, top + 1.4);
+    skirt("#EFE8E2", edge, top + 1.4, hole, top + 1.4);
+    skirt("#CFC6BF", edge, top + 1.1, hole, top + 1.1);
+    skirt("#EFE8E2", hole, top + 1.1, hole, top + 1.4);
+    // 정면 세로 유리
+    const f = frame(p[0], p[1], [0, 1]);
+    curtain(f, 1.2, 4.4, top - F * 5, top - 0.35, 0.03, 4, 10, ["#6F8C8B", "#84A09D", "#5F7C7C"], "#D9D1CB");
+    flush("michael-lab");
+  }
+
+  // ===== 다솔관 (3999·4004) =====
+  if (polys.dasol) {
+    const top = tops.dasol;
+    const brick = "#B4694E";
+    const light = "#D9A07C";
+    // 메인 입구: 모서리에서 앞으로 나온 벽, 학교 마크, 둥근 기둥, 돌계단
+    const k = Math.SQRT1_2;
+    const c: Pt = [-14.14, -16.79];
+    const f = frame([c[0] - k * 2.4, c[1] + k * 2.4], [c[0] + k * 2.4, c[1] - k * 2.4], [1, 1]);
+    const u = f.len / 2;
+    const y = ground(-13.2, -15.9);
+    const plan = (s: number, o: number): Pt[] => [[u - 2.7 * s, -1.6], [u - 1.7 * s, o], [u + 1.7 * s, o], [u + 2.7 * s, -1.6]];
+    const b0 = y + 2.5;
+    const b1 = y + 5.2;
+    prism(f, brick, plan(1, 1), b0, b1);
+    prism(f, "#3A3432", plan(0.95, 0.6), b1, b1 + 0.5);
+    prism(f, brick, plan(1, 1), b1 + 0.5, top + 0.55);
+    for (const s of [b0 + 0.2, b0 + 0.9, b0 + 1.35, b0 + 1.8, b1 - 0.2, b1 + 0.62, top - 0.35, top + 0.4]) prism(f, light, plan(1.004, 1.015), s, s + 0.05);
+    disc(f, light, u, b0 + 1.6, 1.02, 0.74);
+    disc(f, "#EDEAE2", u, b0 + 1.6, 1.05, 0.62);
+    const mark = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.92, 0.68),
+      new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load("/assets/cuk-emblem.png"), transparent: true }),
+    );
+    (mark.material.map as THREE.Texture).colorSpace = THREE.SRGBColorSpace;
+    const [mx, mz] = f.world(u, 1.09);
+    mark.position.set(mx, b0 + 1.6, mz);
+    mark.rotation.y = f.yaw;
+    signs.push(mark);
+    sign(f, "9 다솔관", u, b0 + 0.56, 1.05, 0.46, "#F1ECE0");
+    for (let j = -2; j <= 2; j++) box(f, "#5B6B74", u + j * 0.36, top - 0.95, 1.01, 0.12, 0.62, 0.03);
+    box(f, "#8A4B38", u, y - 0.3, -0.75, 3.7, 2.85, 1.6);
+    door(f, u, y + 0.02, 0.08, 2.2, 4, "#6E7579");
+    for (const s of [-1, 1]) {
+      post(f, "#D5D3CD", u + s * 1.85, y - 0.1, 0.75, 0.2, 2.62, 14);
+      solid(f, u + s * 1.85 - 0.18, u + s * 1.85 + 0.18, 0.57, 0.93);
+    }
+    // 옆면 위쪽 글자(사진 4004 왼쪽)
+    const p = ring("dasol");
+    const side = frame(p[32], p[37], [0, 1]);
+    [..."가톨릭대학교"].forEach((ch, i) => sign(side, ch, side.len * 0.12 + i * 1.5, top - 0.28, 0.24, 0.8, "#F1ECE0"));
+    // 뒤쪽(언덕 위) 입구: 원통 탑, 이름 달린 차양, 둥근 창
+    const [tx, tz, tr] = [-15.75, -36, 2.35];
+    const ty = ground(-12.8, -35.5) - 0.6;
+    const cyl = (hex: string, r: number, y0: number, y1: number) => {
+      const g = new THREE.CylinderGeometry(r, r, y1 - y0, 24);
+      g.translate(tx, (y0 + y1) / 2, tz);
+      put(hex, g);
+    };
+    cyl(brick, tr, ty, top + 1.1);
+    cyl("#8E5140", tr + 0.05, top + 1.1, top + 1.22);
+    for (let j = 1; j < 13; j++) cyl(light, tr + 0.015, ty + j * 0.6, ty + j * 0.6 + 0.04);
+    for (const [a, list] of [[0.15, [0.35, -2.6]], [-0.75, [0.35]]] as [number, number[]][]) {
+      const w = frame([tx + Math.cos(a) * tr + Math.sin(a), tz + Math.sin(a) * tr - Math.cos(a)], [tx + Math.cos(a) * tr - Math.sin(a), tz + Math.sin(a) * tr + Math.cos(a)], [Math.cos(a), Math.sin(a)]);
+      for (const h of list) {
+        disc(w, light, 1, top + h, 0.01, 0.42);
+        disc(w, "#4F6872", 1, top + h, 0.03, 0.32);
+      }
+    }
+    ctx.props.push(Array.from({ length: 10 }, (_, j) => [tx + Math.cos((j / 10) * Math.PI * 2) * tr, tz + Math.sin((j / 10) * Math.PI * 2) * tr] as Pt));
+    const r = frame([-14.13, -33.7], [-14.13, -24], [1, 0]);
+    const ru = r.u(-14.13, -32);
+    const ry = ground(-13.3, -32);
+    door(r, ru, ry, 0.03, 1.8, 3, "#6E7579");
+    disc(r, light, ru, ry + 2.72, 0.03, 0.5);
+    disc(r, "#3E4A50", ru, ry + 2.72, 0.05, 0.4);
+    for (let j = 0; j < 4; j++) {
+      const a = (j / 4) * Math.PI;
+      const g = new THREE.BoxGeometry(0.8, 0.05, 0.03);
+      g.rotateZ(a);
+      g.translate(ru, ry + 2.72, 0.09);
+      put(light, g, r.m);
+    }
+    box(r, brick, ru, ry + 3.4, 0.4, 2.3, 0.72, 0.85);
+    box(r, "#4B5A57", ru, ry + 3.36, 0.4, 2.2, 0.05, 0.8);
+    box(r, light, ru, ry + 4.08, 0.4, 2.34, 0.06, 0.88);
+    sign(r, "9 다솔관", ru, ry + 3.76, 0.85, 0.44, "#F1ECE0");
+    // 벽을 타는 은색 배기관
+    for (const z of [-29.6, -26.4]) box(r, "#C9CED2", r.u(-14.13, z), ry + 0.8, 0.12, 0.16, top - ry - 0.4, 0.16);
+    flush("dasol");
+  }
+
+  // ===== 학생미래인재관 (4005~4009, 4011) =====
+  if (polys.sophie) {
+    const p = ring("sophie");
+    const top = tops.sophie;
+    const brick = "#A54733";
+    // 다솔관 쪽 뾰족탑
+    const f = frame([-10.6, -16.7], [-9.2, -16.3], [-0.3, 1]);
+    const y = ground(-9.8, -15.8) - 0.3;
+    const H = top + 2.5;
+    slab(f, brick, [[-0.6, y], [1.5, y], [1.5, top + 0.6], [0.45, H], [-0.6, top + 0.6]], -1.7, 0.3);
+    slab(f, "#2C2F33", [[0.12, y + 1.4], [0.78, y + 1.4], [0.78, top + 0.55], [0.45, top + 1.35], [0.12, top + 0.55]], 0.3, 0.34);
+    for (let k = 0; k < 9; k++) box(f, "#8E9AA0", 0.45, y + 1.7 + k * 0.42, 0.35, 0.66, 0.04, 0.03);
+    solid(f, -0.6, 1.5, -1.7, 0.3);
+    // 탑 옆 밝은 유리 계단실
+    const g1 = frame(p[12], p[13], [-1, 1]);
+    curtain(g1, 0.5, 1.7, g0(g1, 1) + 0.3, top - 0.2, 0.05, 2, 9, ["#D3DCE0", "#B9C8CF", "#E5EAEC"], "#5A6268");
+    // 1층 유리벽(다솜길 쪽 두 면)
+    for (const [i, j, a, b] of [[11, 12, 0.6, 9], [10, 11, 0.2, 1.7], [9, 10, 0.2, 2.6]] as [number, number, number, number][]) {
+      const w = frame(p[i], p[j], [0, 1]);
+      const e = Math.min(b, w.len - 0.2);
+      const by = Math.min(g0(w, a), g0(w, e));
+      curtain(w, a, e, by + 0.12, by + 1.12, 0.03, Math.max(2, Math.round((e - a) / 0.65)), 2, ["#4E5E67", "#5E7079", "#43525A"], "#23282C");
+      box(w, brick, (a + e) / 2, by + 1.12, 0.06, e - a, 0.2, 0.12);
+    }
+    // 정문: 유리 탑, 기둥 두 개로 받친 차양과 이름
+    const w = frame(p[8], p[9], [-1, 0]);
+    const tu = w.u(6.2, -12.55);
+    const ty = ground(4.9, -12.4) - 0.2;
+    slab(w, brick, [[tu - 0.65, ty], [tu + 0.65, ty], [tu + 0.65, top + 1.5], [tu - 0.65, top + 2.1]], -0.4, 1.1);
+    curtain(w, tu - 0.36, tu + 0.36, ty + 0.4, top + 1.1, 1.12, 2, 10, ["#4E5E67", "#6B7E87"], "#8B5A4A");
+    solid(w, tu - 0.65, tu + 0.65, -0.2, 1.1);
+    const du = w.u(6.3, -9.45);
+    const dy = ground(5, -9.45);
+    box(w, brick, du, dy + 2.35, 0.8, 3.7, 0.68, 1.65);
+    box(w, "#3B3532", du, dy + 2.31, 0.8, 3.5, 0.05, 1.5);
+    box(w, "#4A4A48", du, dy + 3.02, 0.8, 3.76, 0.07, 1.7);
+    sign(w, "학생미래인재관", du, dy + 2.7, 1.64, 0.42, "#F4F0E6");
+    door(w, du, dy, 0.03, 2.4, 4, "#6E7579");
+    for (const s of [-1, 1]) {
+      box(w, "#C9A48F", du + s * 1.6, dy - 0.1, 1.38, 0.24, 2.46, 0.24);
+      solid(w, du + s * 1.6 - 0.12, du + s * 1.6 + 0.12, 1.26, 1.5);
+    }
+    // 동쪽 벽 위 이름 (4011)
+    const e = frame(p[5], p[6], [0, 1]);
+    const n = frame(p[4], p[5], [0, 1]);
+    sign(n.len > e.len ? n : e, "11 소피이바라관", 3, top - 0.27, 0.06, 0.36, "#F4F0E6");
+    flush("sophie");
+  }
+
+  // ===== 첨단학과클러스터 (3996·3997): 벽돌 단층, 짙은 지붕선, 굴뚝 =====
+  if (polys.cluster) {
+    const p = ring("cluster");
+    const top = tops.cluster;
+    const f = frame(p[1], p[2], [0, -1]);
+    const du = f.u(-4, -27.3);
+    const dy = ground(-4, -28.3) + 0.3;
+    door(f, du, dy, 0.05, 1.5, 2, "#33373D");
+    box(f, "#C9C7C0", du, dy - 0.8, 0.32, 1.9, 0.8, 0.56);
+    box(f, "#23272C", du, dy + DOOR_H + 0.12, 0.45, 2.3, 0.1, 1);
+    for (const c of [f.u(-6.6, -27.4), f.u(-0.9, -27.2), f.u(1.2, -27.2)]) {
+      const by = Math.max(g0(f, c), dy) + 0.55;
+      if (by + 0.9 > top) continue;
+      curtain(f, c - 0.6, c + 0.6, by, by + 0.85, 0.04, 2, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
+      box(f, "#D9CFC2", c, by - 0.1, 0.08, 1.3, 0.08, 0.12);
+    }
+    const s = frame(p[4], p[5], [1, 0]);
+    curtain(s, s.len * 0.3, s.len * 0.7, top - 1.35, top - 0.5, 0.04, 3, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
+    const chimney = new THREE.BoxGeometry(0.8, 1.1, 0.8);
+    chimney.translate(0.4, top + 0.5, -25.2);
+    put("#9A4331", chimney);
+    const cap = new THREE.BoxGeometry(1, 0.14, 1);
+    cap.translate(0.4, top + 1.1, -25.2);
+    put("#4C4A46", cap);
+    flush("cluster");
+  }
+
+  // ===== 정진석 약학관 (3981·3982): 모서리 벽돌 기둥, 푸른 유리벽, 콘크리트 단과 계단 =====
+  if (polys.pharmacy) {
+    const p = ring("pharmacy");
+    const top = tops.pharmacy;
+    const f = frame(p[3], p[0], [-1, 0]);
+    const u = (z: number) => f.u(33, z);
+    const deck = ground(32.4, -67) + 0.45;
+    const glass = ["#6FA3BC", "#86B7CB", "#5C8EA9", "#9AC6D6"];
+    curtain(f, u(-67.6), u(-60.7), deck, top - 0.7, 0.06, 9, 7, glass, "#3D5561");
+    const lo = ground(32.6, -59.8);
+    box(f, "#B25039", u(-59.95), lo + 0.5, 0.08, 1.4, top - lo - 0.5, 0.35);
+    box(f, "#D6CDB8", u(-59.95), lo - 0.4, 0.12, 1.55, 0.95, 0.42);
+    // 검은 틀 창
+    const pu = u(-66.4);
+    const py = deck + 2.6;
+    box(f, "#1F2326", pu, py, 0.4, 1.9, 0.16, 0.75);
+    box(f, "#1F2326", pu, py + 2.2, 0.4, 1.9, 0.16, 0.75);
+    for (const s of [-1, 1]) box(f, "#1F2326", pu + s * 0.88, py, 0.4, 0.16, 2.3, 0.75);
+    // 콘크리트 단·계단·난간
+    box(f, "#D8CEB4", u(-64.4), lo - 0.5, 0.62, 6.4, deck - lo + 0.5, 1.15);
+    for (let k = 0; k < 6; k++) box(f, "#C4BEB0", u(-61.05) + k * 0.24, lo - 0.4, 0.62, 0.26, ((deck - lo) * (6 - k)) / 6.5 + 0.4, 1.15);
+    for (let k = 0; k <= 8; k++) box(f, "#AEB6BB", u(-67.5) + (6.4 * k) / 8, deck, 1.15, 0.04, 0.6, 0.04);
+    for (const h of [0.2, 0.4, 0.6]) box(f, "#AEB6BB", u(-64.3), deck + h, 1.15, 6.4, 0.035, 0.035);
+    solid(f, u(-67.6), u(-59.5), 0, 1.2);
+    // 남쪽 모서리 유리
+    const s = frame(p[0], p[1], [0, 1]);
+    curtain(s, 1.2, 4.2, g0(s, 2.5) + 0.6, top - 0.7, 0.05, 4, 8, glass, "#3D5561");
+    box(s, "#B25039", 0.5, g0(s, 0.5) + 0.5, 0.06, 1.2, top - g0(s, 0.5) - 0.5, 0.3);
+    // 주출입구(성심관·콘서트홀을 바라보는 동쪽, 3972)
+    const e = frame(p[1], p[2], [1, 0]);
+    const eu = e.len / 2;
+    const ey = g0(e, eu);
+    door(e, eu, ey, 0.03, 2.4, 4, "#4A4F55");
+    box(e, "#33383C", eu, ey + DOOR_H + 0.14, 0.6, 3.2, 0.16, 1.2);
+    curtain(e, eu - 1.6, eu + 1.6, ey + DOOR_H + 0.4, ey + F * 4, 0.05, 4, 6, glass, "#3D5561");
+    flush("pharmacy");
+  }
+
+  // ===== 니콜스관 (4027·4028): 흰 옥상 벽과 이름 =====
+  if (polys.nichols) {
+    const top = tops.nichols;
+    const f = frame([-9.85, 9.55], [-5.2, 9.6], [0, 1]);
+    box(f, "#F4F4F0", f.len / 2, top - 0.1, 0.12, f.len + 0.35, 0.85, 0.5);
+    sign(f, "7 니콜스관", f.len / 2, top + 0.34, 0.39, 0.5, "#2B3F93");
+    const s = frame([-5.2, 9.6], [-5.6, 4.72], [1, 0]);
+    box(s, "#F4F4F0", s.len / 2, top - 0.1, 0.12, s.len + 0.35, 0.85, 0.5);
+    flush("nichols");
+  }
+
+  // ===== 안드레아관 (4029): 1층 흰 기둥 줄 =====
+  if (polys.andrea) {
+    const f = frame([-33.06, 14.55], [-18, 14.85], [0, -1]);
+    const n = 10;
+    const by = Math.min(g0(f, 0.5), g0(f, f.len - 0.5));
+    box(f, "#4A4543", f.len / 2, by - 0.2, 0.02, f.len - 0.6, F + 0.35, 0.05);
+    for (let k = 0; k <= n; k++) box(f, "#EFEEEA", 0.4 + ((f.len - 0.8) * k) / n, by - 0.2, 0.1, 0.24, F + 0.45, 0.24);
+    box(f, "#EFEEEA", f.len / 2, by + F + 0.1, 0.12, f.len - 0.4, 0.16, 0.3);
+    flush("andrea");
+  }
+
+  // ===== 김수환관 (4015·4016): 모서리 원통 위 단과 옥탑 =====
+  if (polys.kimsuhwan) {
+    const top = tops.kimsuhwan;
+    const cyl = (hex: string, r: number, y0: number, y1: number) => {
+      const g = new THREE.CylinderGeometry(r, r, y1 - y0, 28);
+      g.translate(-49.6, (y0 + y1) / 2, 42.6);
+      put(hex, g);
+    };
+    cyl("#D3917A", 4.6, top - 0.5, top + 1);
+    cyl("#E6BBA6", 4.66, top + 0.86, top + 1.02);
+    cyl("#C98670", 1.7, top + 1, top + 2.1);
+    flush("kimsuhwan");
+  }
+
+  // ===== 성심관 (3972): 밝은 처마와 세로 초록 유리 =====
+  if (polys.seongsim) {
+    const p = ring("seongsim");
+    const top = tops.seongsim;
+    const eave = grow(p, 0.55);
+    skirt("#CFC3AE", grow(p, 0.05), top, eave, top + 0.08);
+    skirt("#E4DAC6", eave, top + 0.08, eave, top + 0.34);
+    skirt("#B9A98F", eave, top + 0.34, grow(p, -0.3), top + 0.55);
+    skirt("#B9A98F", grow(p, -0.3), top + 0.55, grow(p, -0.3), top - 0.05);
+    const f = frame(p[2], p[3], [-1, 0]);
+    const u = f.u(62.4, -68);
+    curtain(f, u - 0.45, u + 0.45, g0(f, u) + 0.4, top - 0.7, 0.05, 2, 14, ["#6E9489", "#86AB9F"], "#D8D2C4");
+    flush("seongsim");
+  }
+}
