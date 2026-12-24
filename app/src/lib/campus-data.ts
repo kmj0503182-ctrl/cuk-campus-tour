@@ -174,14 +174,14 @@ export const STAIRS: Stair[] = [
     look: "granite",
   },
   {
-    // 약학관 앞 전기차 충전 주차장 → 성심관·콘서트홀 쪽 위 주차장 (사진 3972, 위치는 어림)
+    // 약학관 앞 전기차 충전 주차장 → 성심관 앞 주차장 (사진 3972·위성사진, 2026-12-24 확인)
     id: "pharmacy-stairs",
     label: "약학관 앞 벽돌 계단",
-    from: [54.2, -60.9],
-    to: [57, -60.9],
-    landing: [57.5, -60.9],
-    width: 1.7,
-    steps: 14,
+    from: [53.9, -58.7],
+    to: [56.1, -58.7],
+    landing: [56.7, -58.7],
+    width: 1.6,
+    steps: 12,
     look: "brick",
   },
   {
@@ -253,7 +253,7 @@ export const NO_AUTO_ROUTE: [number, number][][] = [
   [[-7.2, -31.6], [3.4, -31], [3.4, -27.2], [-7.2, -27.2]],
   [[19, -43.6], [24.2, -43.6], [24.2, -39.4], [19, -39.4]],
   [[-45.6, 47], [-41.4, 47], [-41.4, 25.6], [-45.6, 25.6]],
-  [[54, -62], [57.8, -62], [57.8, -59.8], [54, -59.8]],
+  [[53.6, -59.7], [57, -59.7], [57, -57.7], [53.6, -57.7]],
 ];
 
 // 2026 장애학생지원센터 시설조사(진행 중) 중 접근로·주차 항목 메모
@@ -639,7 +639,7 @@ export const BUILDINGS: Building[] = [
     mapNo: "16",
     name: "성심관",
     shortName: "성심관",
-    intro: "갈색 지붕의 주황 벽돌 건물로, 캠퍼스 북쪽 높은 곳에 있어요. 모니카홀이 있어요.",
+    intro: "초록 지붕의 붉은 벽돌 건물로, 캠퍼스 북쪽 높은 곳에 있어요. 모니카홀이 있어요.",
     details: ["강의실", "모니카홀"],
     access: [
       "주출입구: 3층(모니카홀 앞), 계단 없이 들어갈 수 있어요",
@@ -651,7 +651,7 @@ export const BUILDINGS: Building[] = [
     brick: true,
     facade: "paired",
     wall: "#A9614A",
-    roof: "#7A3B2E",
+    roof: "#4F7A6B",
   },
   {
     id: "pharmacy",
@@ -681,7 +681,7 @@ export const BUILDINGS: Building[] = [
     mapNo: "18",
     name: "콘서트홀",
     shortName: "콘서트홀",
-    intro: "파란 지붕의 공연장이에요. 테니스장 옆 캠퍼스 동쪽에 있어요.",
+    intro: "파란 팔각 지붕을 얹은 붉은 벽돌 공연장이에요. 테니스장 옆 캠퍼스 동쪽에 있어요.",
     details: ["콘서트홀 공연장"],
     access: [
       "주출입구: 1층 정문(주차장 쪽), 계단 없이 들어갈 수 있어요",
@@ -689,10 +689,12 @@ export const BUILDINGS: Building[] = [
       "공연장 휠체어 출입·객석: 적정",
       "승강기: 2023년 조사 당시 미설치",
     ],
-    floors: 4,
-    unconfirmed: "약 4층 추정, 현장 확인 전",
-    wall: "#C65A4B",
-    roof: "#2F6FB5",
+    floors: 3,
+    unconfirmed: "거리뷰 기준 약 3층 높이, 현장 확인 전",
+    facade: "plain",
+    wall: "#A34A3A",
+    roof: "#8E3F33",
+    roofTop: "#DDE3E6",
   },
   {
     id: "changup",
@@ -745,19 +747,6 @@ export const BUILDINGS: Building[] = [
     name: "바오로관",
     shortName: "바오로관",
     intro: "국제교류관 옆에 있는 건물이에요.",
-    details: [],
-    access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
-    floors: 3,
-    unconfirmed: "OpenStreetMap 값(3층), 현장 확인 전",
-    wall: "#E8E6E0",
-    roof: "#C9CCCB",
-  },
-  {
-    id: "convent",
-    mapNo: "",
-    name: "수녀원",
-    shortName: "수녀원",
-    intro: "예수성심성당 가까이, 투어 지도 가장자리 바깥에 있는 수녀원이에요. 걸어서는 갈 수 없어요.",
     details: [],
     access: ["편의시설 정보는 아직 조사 전이에요. 장애학생지원센터(니콜스관 N109)에 확인해 주세요."],
     floors: 3,

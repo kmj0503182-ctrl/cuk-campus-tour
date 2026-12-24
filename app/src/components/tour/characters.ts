@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 export type CharacterId = "short" | "long" | "wheel";
-export const CHAR_SCALE = 0.62;
+export const CHAR_SCALE = 0.54;
 
 export const CHARACTERS: { id: CharacterId; name: string; note: string; color: string }[] = [
   { id: "short", name: "짧은 머리", note: "초록 옷", color: "#2F9E62" },

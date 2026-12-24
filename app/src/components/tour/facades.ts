@@ -7,8 +7,8 @@ import type { FacadeKind } from "../../lib/campus-data";
 type Pt = [number, number];
 type Pane = [number, number, number, number];
 
-// 문 높이(칸). 캐릭터 키가 약 1.67칸이라 머리 위로 여유가 남게 잡았어요.
-export const DOOR_H = 2.05;
+// 문 높이(칸). 캐릭터 키가 약 1.46칸이라 머리 위로 여유가 남게 잡았어요.
+export const DOOR_H = 1.85;
 
 // ---------- 외벽 무늬 한 칸(가로 1.5칸 × 한 층) ----------
 const S = 256;
@@ -757,10 +757,10 @@ export function buildFacades(ctx: FacadeContext) {
       for (let i = 0; i < pos.count; i++) pos.setY(i, ground(pos.getX(i), pos.getZ(i)) + lift);
       put(hex, g);
     };
-    drape("#A9ADAE", 45.05, 47.6, -71.2, -58.8, 0.05);
-    drape("#B79F86", 47.6, 54.9, -71.2, -58.8, 0.05);
+    drape("#A9ADAE", 45.05, 47.6, -65.4, -56.9, 0.05);
+    drape("#B79F86", 47.6, 54.9, -65.4, -56.9, 0.05);
     // 주차장 끝 자연석 옹벽과 난간
-    for (const [z0, z1] of [[-77.6, -62], [-59.8, -58.5]] as Pt[]) {
+    for (const [z0, z1] of [[-77.6, -59.75], [-57.7, -56.6]] as Pt[]) {
       const lo2 = Math.min(ground(54.4, z0), ground(54.4, z1)) - 0.2;
       const hi = Math.max(ground(56.2, z0), ground(56.2, z1)) + 0.12;
       const w = frame([55.1, z0], [55.1, z1], [-1, 0]);
@@ -795,10 +795,11 @@ export function buildFacades(ctx: FacadeContext) {
       }
       solid(w, -0.3, w.len + 0.3, -0.3, 0.7);
     };
-    charge([54.3, -70.6], [54.3, -62.9], [-1, 0]);
-    charge([48.9, -58.7], [53.3, -58.7], [0, -1]);
+    charge([54.2, -65.1], [54.2, -60.2], [-1, 0]);
+    charge([48, -57.4], [52.4, -57.4], [0, -1]);
+    for (let k = 0; k < 5; k++) drape("#4E9E88", 47.85 + k * 0.98, 48.75 + k * 0.98, -65.1, -62.9, 0.09);
     // 노란 차단봉 두 개
-    for (const [bx, bz] of [[50.4, -63.4], [50.4, -65]] as Pt[]) {
+    for (const [bx, bz] of [[50, -60.6], [50, -62]] as Pt[]) {
       const y = ground(bx, bz);
       cube("#E0B22E", bx, y + 0.5, bz, 0.12, 0.12, 1.2);
       for (const s2 of [-0.45, 0.45]) {
@@ -977,6 +978,55 @@ export function buildFacades(ctx: FacadeContext) {
     flush("changup");
   }
 
+  // ===== 콘서트홀 (거리뷰 2026-05, 항공사진) =====
+  if (polys.concert) {
+    const top = tops.concert;
+    // 파란 팔각 지붕(위성사진에서 읽은 윤곽)
+    const oct: Pt[] = [[72, -46.7], [75.3, -49], [81.3, -48.7], [83.2, -47.4], [83.2, -43.7], [77.3, -37.6], [73.3, -37.8], [71.9, -39.8]];
+    skirt("#3F78A8", oct, top - 0.1, oct, top + 0.5);
+    const ridge: Pt[] = oct.map(([x, z]) => [77.6 + (x - 77.6) * 0.12, -43.4 + (z + 43.4) * 0.12]);
+    skirt("#5C9BC9", oct, top + 0.5, ridge, top + 1.35);
+    plate("#5C9BC9", ridge, top + 1.33, top + 1.36);
+    // 정면(남서쪽 주차장 쪽)
+    const f = frame([66.05, -41.17], [73.07, -33.44], [-0.73, 0.69]);
+    // 정문 앞 포장된 마당
+    const yard = new THREE.PlaneGeometry(f.len + 1, 5, 20, 10);
+    yard.rotateX(-Math.PI / 2);
+    yard.translate(f.len / 2 + 0.3, 0, 2.55);
+    const yp = yard.attributes.position;
+    for (let i = 0; i < yp.count; i++) yp.setY(i, ground(...f.world(yp.getX(i), yp.getZ(i))) + 0.05);
+    put("#B3AFA6", yard, f.m);
+    curtain(f, 1.1, f.len - 0.4, top - 1.75, top - 0.75, 0.05, 11, 2, ["#5D6A66", "#74827D", "#4F5B58"], "#3A3F3E");
+    box(f, "#E3E0D8", f.len / 2 + 0.35, top - 0.73, 0.08, f.len - 1.3, 0.09, 0.16);
+    sign(f, "18 콘서트홀", 2.5, top - 0.32, 0.06, 0.46, "#C9CFD0");
+    const u = f.u(69.2, -37.9);
+    const dy = g0(f, u);
+    // 뾰족 지붕 모양 유리창
+    for (const c of [u - 2.7, u + 2.6]) {
+      if (c < 1.1 || c > f.len - 1.1) continue;
+      slab(f, "#4A5653", [[c - 1.05, dy], [c + 1.05, dy], [c + 1.05, dy + 0.85], [c, dy + 1.55], [c - 1.05, dy + 0.85]], 0, 0.05);
+      for (const k of [-0.5, 0, 0.5]) box(f, "#C9C6BD", c + k, dy, 0.06, 0.05, 1.5 - Math.abs(k) * 0.65, 0.04);
+      box(f, "#C9C6BD", c, dy + 0.83, 0.06, 2.1, 0.05, 0.04);
+    }
+    door(f, u, dy, 0.03, 2.2, 4, "#5B4A40");
+    for (const s of [-1, 1]) box(f, "#8E3F33", u + s * 1.35, dy - 0.1, 0.9, 0.3, DOOR_H + 0.25, 0.3);
+    for (const s of [-1, 1]) solid(f, u + s * 1.35 - 0.15, u + s * 1.35 + 0.15, 0.75, 1.05);
+    const hood: Pt[] = [[u - 1.75, 0]];
+    for (let k = 0; k <= 10; k++) hood.push([u - 1.75 * Math.cos((k / 10) * Math.PI), 0.9 + Math.sin((k / 10) * Math.PI) * 1.1]);
+    hood.push([u + 1.75, 0]);
+    prism(f, "#F2F1ED", hood, dy + DOOR_H + 0.12, dy + DOOR_H + 0.62);
+    // 오른쪽으로 나온 날개
+    const w = frame([71.24, -31.73], [75.75, -26.98], [-0.72, 0.69]);
+    curtain(w, 0.5, w.len - 0.4, top - 1.55, top - 0.75, 0.05, 6, 2, ["#5D6A66", "#74827D"], "#3A3F3E");
+    const wy = g0(w, 2);
+    for (const c of [3.6, 5.2]) if (c < w.len - 0.5) curtain(w, c - 0.6, c + 0.6, wy + 1.6, wy + 2.2, 0.05, 3, 1, ["#6A7672"], "#3A3F3E");
+    box(w, "#F2F1ED", w.len - 2, wy + 1.35 + 0.65, 0.45, 2.6, 0.42, 0.95);
+    // 서쪽 큰길 쪽 벽의 띠창
+    const v = frame([66.05, -41.17], [71.61, -46.46], [-0.69, -0.73]);
+    curtain(v, 0.6, v.len - 0.5, top - 1.75, top - 0.75, 0.05, 9, 2, ["#5D6A66", "#74827D", "#4F5B58"], "#3A3F3E");
+    flush("concert");
+  }
+
   // ===== 성심관 (3972): 밝은 처마와 세로 초록 유리 =====
   if (polys.seongsim) {
     const p = ring("seongsim");
@@ -984,8 +1034,14 @@ export function buildFacades(ctx: FacadeContext) {
     const eave = grow(p, 0.55);
     skirt("#CFC3AE", grow(p, 0.05), top, eave, top + 0.08);
     skirt("#E4DAC6", eave, top + 0.08, eave, top + 0.34);
-    skirt("#B9A98F", eave, top + 0.34, grow(p, -0.3), top + 0.55);
-    skirt("#B9A98F", grow(p, -0.3), top + 0.55, grow(p, -0.3), top - 0.05);
+    // 초록 모임지붕과 가운데 벽돌 계단실 (항공사진)
+    const c = [0, 1, 2, 3].map((i) => eave[i]);
+    const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const r0 = mix(mix(c[1], c[2], 0.5), mix(c[3], c[0], 0.5), 0.16);
+    const r1 = mix(mix(c[1], c[2], 0.5), mix(c[3], c[0], 0.5), 0.84);
+    skirt("#5B8A79", c, top + 0.34, [r1, r0, r0, r1], top + 1.7);
+    const mid = mix(r0, r1, 0.46);
+    cube("#8F4A3B", mid[0] + 0.5, top, mid[1], 6.2, 2, 1.5);
     const f = frame(p[2], p[3], [-1, 0]);
     const u = f.u(62.4, -68);
     curtain(f, u - 0.45, u + 0.45, g0(f, u) + 0.4, top - 0.7, 0.05, 2, 14, ["#6E9489", "#86AB9F"], "#D8D2C4");

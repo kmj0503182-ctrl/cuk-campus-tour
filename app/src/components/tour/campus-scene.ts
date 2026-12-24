@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
+import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
   BUILDINGS,
@@ -375,10 +376,22 @@ export class CampusScene {
       ground: terrainY,
       floor: FLOOR,
     });
-    for (const [x, z] of [[53.4, -63.2], [58.4, -66], [58.4, -59]] as Pt[]) this.addLamp(x, z);
+    for (const [x, z] of [[52.4, -59.6], [59.1, -72.8], [62.2, -57.2]] as Pt[]) this.addLamp(x, z);
     this.buildPlaza();
     this.buildBenches();
     this.buildPlaygroundStructures();
+    buildRoads({
+      scene: this.scene,
+      props: this.props,
+      ground: terrainY,
+      light: this.lowEnd,
+      free: (x, z, gap) =>
+        ![...this.solids, ...this.props].some((p) => inside(p, x, z) || edgeDist(p, x, z) < gap) &&
+        !this.stairZones.some((s) => Math.hypot(s.ax - x, s.az - z) < 3 || Math.hypot(s.ex - x, s.ez - z) < 3) &&
+        !this.walkways.some((w) => w.pts.some(([a, b]) => Math.hypot(a - x, b - z) < 2.2)) &&
+        !this.flats.some((f) => inside(f.poly, x, z) || edgeDist(f.poly, x, z) < 1),
+      yellow: [[-2, 21], [-6, 18], [-9, 16.5], [36, 11.5], [39, 9.5], [19, 0], [15, -4.5], [-26, 50], [-22, 50], [-25.5, 44], [-20, 44], [42, -26], [38, -27]],
+    });
     this.buildTrees();
     this.buildForest();
     this.buildAvatar();
@@ -1972,6 +1985,7 @@ export class CampusScene {
   }
 
   private isYellow(x: number, z: number) {
+    if (onSteepRoad(x, z)) return true;
     if (!this.yellow) return false;
     const { min, max } = GEO.ground;
     const { data, w, h } = this.yellow;
@@ -2163,7 +2177,7 @@ export class CampusScene {
       this.target = null;
       this.queue = [];
       this.pending = null;
-      p.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.36, b.z + Math.cos(b.yaw) * 0.02);
+      p.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.58 * CHAR_SCALE, b.z + Math.cos(b.yaw) * 0.02);
       this.avatar.rotation.y = b.yaw;
       this.lookYaw = b.yaw;
       this.sitPose();
@@ -2661,7 +2675,7 @@ export class CampusScene {
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !(x > 44 && x < 56.5 && z > -72 && z < -57.5));
+    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)));
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -2682,7 +2696,13 @@ export class CampusScene {
   }
 
   private buildTrees() {
-    const list = GEO.trees.filter(([x, z]) => !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
+    const clear = ([x, z]: number[]) =>
+      (x > 55.8 && x < 62.4 && z > -73 && z < -56) || // 성심관 앞 주차장
+      (x > 73 && x < 86.5 && z > -68 && z < -54.5) || // 테니스장 두 면
+      inside([[82.5, -55.5], [92.5, -65.8], [103.5, -54], [94, -42.3]], x, z) ||
+      Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
+      Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
+    const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), mat("#8A5E3C"), list.length);
     const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 0), mat("#ffffff"), list.length);
     const greens = ["#7FBF8E", "#9ACD8A", "#6FAE84", "#B4D98F", "#F2B8A0"];
@@ -3016,7 +3036,7 @@ export class CampusScene {
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
       const push = Math.hypot(this.stick.x, this.stick.y);
-      move.normalize().multiplyScalar(6 * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
+      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;
