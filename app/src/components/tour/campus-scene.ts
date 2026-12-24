@@ -222,6 +222,9 @@ const SEAT_H = 0.4;
 
 const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 경사로나 엘리베이터를 이용해 주세요";
 
+// 하늘색 이름표가 보이기 시작하는 거리(1칸 = 3m)
+const PLACE_LABEL_RANGE = 9;
+
 export class CampusScene {
   private container: HTMLElement;
   private cb: SceneCallbacks;
@@ -247,7 +250,9 @@ export class CampusScene {
   private character: CharacterId = "short";
   private jacket = false;
   private meLabel!: CSS2DObject;
-  private labelList: CSS2DObject[] = [];
+  private labelList: CSS2DObject[] = []; // 늘 보이는 건물 이름
+  private placeLabels: CSS2DObject[] = []; // 가까이 가면 보이는 하늘색 이름표
+  private placeLabelTimer = 0;
   private wheelTurn = 0;
   private yellow: { data: Uint8ClampedArray; w: number; h: number } | null = null; // 바닥 그림(노란 길 판정용)
   private caution = false;
@@ -2729,8 +2734,37 @@ export class CampusScene {
     const obj = new CSS2DObject(div);
     obj.position.copy(at);
     this.scene.add(obj);
-    this.labelList.push(obj);
+    // 하늘색 이름표(출입구·경사로·계단·엘리베이터)는 처음엔 숨기고 가까이 가면 보여요
+    if (kind === "lift") {
+      obj.visible = false;
+      this.placeLabels.push(obj);
+    } else this.labelList.push(obj);
     return obj;
+  }
+
+  // 캐릭터에서 가까운 순서로 최대 세 개. 서로 겹치면 더 가까운 것만 남겨요
+  private updatePlaceLabels(dt: number) {
+    this.placeLabelTimer -= dt;
+    if (this.placeLabelTimer > 0) return;
+    this.placeLabelTimer = 0.15;
+    const p = this.avatar.position;
+    const { clientWidth: w, clientHeight: h } = this.container;
+    this.camera.updateMatrixWorld();
+    const near = this.placeLabels
+      .map((l) => ({ l, d: Math.hypot(l.position.x - p.x, (l.position.y - p.y - 2) * 1.5, l.position.z - p.z) }))
+      .filter(({ l, d }) => d < (l.visible ? PLACE_LABEL_RANGE + 1.5 : PLACE_LABEL_RANGE))
+      .sort((a, b) => a.d - b.d);
+    const shown: { l: CSS2DObject; x: number; y: number; half: number }[] = [];
+    for (const { l } of near) {
+      if (shown.length === 3) break;
+      const v = l.position.clone().project(this.camera);
+      if (v.z > 1) continue;
+      const [x, y] = [((v.x + 1) / 2) * w, ((1 - v.y) / 2) * h];
+      const half = (l.element.textContent?.length ?? 0) * 5.6 + 12;
+      if (shown.some((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < 28)) continue;
+      shown.push({ l, x, y, half });
+    }
+    for (const l of this.placeLabels) l.visible = shown.some((o) => o.l === l);
   }
 
   private buildAvatar() {
@@ -3160,6 +3194,7 @@ export class CampusScene {
       (this.marker.material as THREE.MeshBasicMaterial).opacity = this.markerLife * 0.8;
     }
 
+    this.updatePlaceLabels(dt);
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
   };

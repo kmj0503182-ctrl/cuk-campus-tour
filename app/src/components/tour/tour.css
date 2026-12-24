@@ -593,6 +593,10 @@
 .ct-survey h3 { margin: 0 0 6px; font-size: 1rem; color: #7a4310; }
 .ct-survey ul { margin: 0; padding-left: 1.1rem; line-height: 1.6; font-size: 0.9rem; color: #3d2a14; }
 .ct-label--lift { background: #e4f1fc; color: #0b2a6f; box-shadow: 0 3px 0 #8fb6dd; font-size: 12px; padding: 5px 10px 4px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ct-label--lift { animation: ct-label-in 0.25s ease-out; }
+}
+@keyframes ct-label-in { from { opacity: 0; } }
 .ct-dialog--lift { text-align: center; }
 .ct-lift-icon { margin: 0; font-size: 2.2rem; }
 .ct-dialog--lift h2 { font-size: 1.3rem; line-height: 1.4; }

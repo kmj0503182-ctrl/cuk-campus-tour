@@ -735,7 +735,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>건물 안내</dt>
-          <dd>건물을 누르거나 왼쪽 건물 바로가기 목록에서 이름을 고르세요.</dd>
+          <dd>건물을 누르거나 왼쪽 건물 바로가기 목록에서 이름을 고르세요. 출입구·경사로·계단·엘리베이터 이름은 가까이 다가가면 하늘색으로 나타나요.</dd>
         </div>
         <div>
           <dt>응원 메모</dt>
