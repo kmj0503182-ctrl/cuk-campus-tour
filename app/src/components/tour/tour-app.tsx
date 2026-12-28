@@ -7,7 +7,7 @@ import {
   AED_NEAR,
   AED_SOURCE_URL,
   BUILDINGS,
-  CONTACT,
+  CONTACT_EMAIL,
   CREDITS,
   OSM_COPYRIGHT_URL,
   floorText,
@@ -1119,14 +1119,10 @@ function ContactDialog({ open, onClose }: { open: boolean; onClose: () => void }
         </button>
       </div>
       <p>실제와 다른 곳이나 고칠 점이 있으면 만든 사람에게 알려 주세요. 어느 건물이나 길인지 적어 주시면 찾기 쉬워요.</p>
-      <a className="ct-card-link" href={`mailto:${CONTACT.email}?subject=${encodeURIComponent("[성심교정 3D 투어] 수정 제안")}`}>
+      <a className="ct-card-link" href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("[성심교정 3D 투어] 수정 제안")}`}>
         이메일 보내기
       </a>
-      <p className="ct-contact-mail">{CONTACT.email}</p>
-      <a className="ct-card-link" href={CONTACT.github} target="_blank" rel="noopener noreferrer">
-        GitHub에 남기기<span className="ct-sr"> (새 창)</span>
-      </a>
-      <p className="ct-contact-mail">GitHub 계정이 필요하고, 남긴 글은 누구나 볼 수 있어요.</p>
+      <p className="ct-contact-mail">{CONTACT_EMAIL}</p>
     </dialog>
   );
 }

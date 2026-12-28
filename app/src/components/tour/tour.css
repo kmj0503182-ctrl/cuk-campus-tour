@@ -855,7 +855,7 @@
 .ct-dialog--contact { width: min(360px, calc(100vw - 28px)); box-sizing: border-box; word-break: keep-all; }
 .ct-dialog--contact > p { margin: 12px 0 16px; font-size: 0.94rem; line-height: 1.6; }
 .ct-dialog--contact .ct-card-link { margin: 0; }
-.ct-dialog--contact > .ct-contact-mail { margin: 6px 0 14px; font-size: 0.84rem; text-align: center; color: var(--ct-ink-soft); user-select: text; }
+.ct-dialog--contact > .ct-contact-mail { margin: 6px 0 0; font-size: 0.84rem; text-align: center; color: var(--ct-ink-soft); user-select: text; }
 .ct-indoor-head :is(h2, button) { white-space: nowrap; }
 @media (max-width: 480px) {
   .ct-indoor-head { gap: 6px; }
