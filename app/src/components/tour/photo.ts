@@ -56,11 +56,12 @@ export async function developPhoto(shot: HTMLCanvasElement, place: string, credi
   c.fillText(title, right, line1);
   const titleW = c.measureText(title).width;
   // 지도 데이터 조건(ODbL)에 따라 바깥 사진에도 출처를 남겨요
-  c.fillStyle = "#4a4f60";
-  c.font = body(unit * 0.019);
+  c.fillStyle = "#9b9da8";
+  c.font = body(unit * 0.016);
   c.fillText(credit, right, line2);
 
   c.textAlign = "left";
+  c.fillStyle = "#4a4f60";
   c.font = body(unit * 0.028);
   c.fillText(date, edge * 1.3, line2);
   c.fillStyle = NAVY;
