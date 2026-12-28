@@ -836,7 +836,7 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     },
   },
 
-  // 영어영문학부: 책이 된 E, 깃펜이 꽂힌 L
+  // 영어영문학부: E와, 깃펜이 꽂힌 L
   english: {
     ...plain,
     sleeve: BLACK,
@@ -845,16 +845,9 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     chest: bigC({ fill: WHITE }),
     back: (ctx) => {
       catholic(ctx, { fill: WHITE });
-      at(ctx, 0, 226, () => {
-        shape(ctx, "quillEL", 1.2);
-        // 책장의 글줄과 깃대
-        stroke(ctx, "M-78,-62V58", 2, BLACK);
-        for (let i = 0; i < 12; i++)
-          stroke(ctx, `M-66,${-58 + i * 10}H${-44 - (i % 3) * 5}`, 2.2, BLACK);
-        stroke(ctx, "M22,-32Q44,-66 72,-96", 2, BLACK);
-      });
-      line(ctx, "soft", "English", 0, 382, 112, WHITE, 1.5);
-      line(ctx, "soft", "Language & Literature", 0, 432, 320, WHITE, 1.5);
+      at(ctx, 0, 224, () => shape(ctx, "quillEL", 1.24));
+      line(ctx, "soft", "English", 0, 384, 108, WHITE, 1.5);
+      line(ctx, "soft", "Language & Literature", 0, 434, 320, WHITE, 1.5);
     },
   },
 
