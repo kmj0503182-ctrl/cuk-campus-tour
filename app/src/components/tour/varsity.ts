@@ -411,6 +411,20 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     },
   },
 
+  // 인공지능학과: A와 I로 만든 새
+  ai: {
+    ...plain,
+    base: "#07123A",
+    rib: { bg: "#07123A", line: WHITE, count: 2 },
+    seam: "#1E2B5C",
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      at(ctx, 0, 254, () => shape(ctx, "dove", 1.08));
+      line(ctx, "script", "The Catholic University of Korea", 0, 408, 370);
+    },
+  },
+
   // 바이오메디컬소프트웨어학과: 회로로 그린 두뇌
   bmsw: {
     ...plain,

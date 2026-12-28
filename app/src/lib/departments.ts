@@ -12,6 +12,7 @@ export type VarsityId =
   | "philosophy"
   | "space"
   | "bmsw"
+  | "ai"
   | "child"
   | "math"
   | "french"
@@ -93,7 +94,7 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "컴퓨터정보공학부" },
       { name: "미디어기술콘텐츠학과" },
       { name: "정보통신전자공학부", outfit: "ice" },
-      { name: "인공지능학과" },
+      { name: "인공지능학과", outfit: "ai" },
       { name: "데이터사이언스학과" },
     ],
   },
