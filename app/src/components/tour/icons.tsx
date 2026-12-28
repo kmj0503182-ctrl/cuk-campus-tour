@@ -61,7 +61,13 @@ const SHAPES = {
       <path d="M12 3.4v17.2a8.6 8.6 0 0 0 0-17.2Z" fill="currentColor" />
     </>
   ),
-  plus: <path d="M12 5v14M5 12h14" />,
+  sliders: (
+    <>
+      <path d="M4 8h8M18 8h2M4 16h2M12 16h8" />
+      <circle cx="15" cy="8" r="2.6" />
+      <circle cx="9" cy="16" r="2.6" />
+    </>
+  ),
   open: <path d="m9 5 7 7-7 7" />,
   shut: <path d="m15 5-7 7 7 7" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,

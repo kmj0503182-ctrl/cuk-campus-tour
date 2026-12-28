@@ -26,6 +26,7 @@ import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
+import { INSIDE, INSIDE_AS_OF } from "@/lib/inside";
 import { useViewSettings, ViewDialog } from "./view-settings";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "contact" | "view" | "character" | "varsity" | null;
@@ -454,78 +455,75 @@ export function TourApp() {
         <div className="ct-dock-row">
           <div className="ct-dock">
             <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
-              <Icon kind="pencil" size={20} /> 응원 메모 남기기
+              <Icon kind="note" size={20} /> 메모 남기기 &amp; 구경하기
+              <span className="ct-count" aria-label={`걸린 메모 ${memos.length}개`}>
+                {memos.length}
+              </span>
             </button>
-            <button type="button" className="ct-map-btn" onClick={() => setDialog("map")}>
-              <Icon kind="map" size={20} /> 전체 지도 보기
+            <button type="button" className="ct-dock-btn ct-map-btn" onClick={() => setDialog("map")}>
+              <Icon kind="map" size={20} /> 전체 지도
             </button>
-            <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
-              <Icon kind="note" size={20} /> 메모 구경하기
-              <span className="ct-count">{memos.length}</span>
+            <button type="button" className="ct-dock-btn" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
+              <Icon kind="camera" size={20} /> 인증샷
             </button>
-          </div>
-          <div className="ct-fab-wrap" ref={menuRef}>
-            <button
-              type="button"
-              className="ct-fab"
-              aria-expanded={menuOpen}
-              aria-controls="ct-menu"
-              aria-label={menuOpen ? "메뉴 접기" : "메뉴 펼치기: 인증샷, 캐릭터, 옷, 시점, 화면 설정"}
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              <Icon kind="plus" size={28} />
-            </button>
-            {/* 하나를 고르면 접혀요 */}
-            <div id="ct-menu" className="ct-tools" role="group" aria-label="인증샷, 캐릭터, 시점, 화면 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
-            <button type="button" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
-              <Icon kind="camera" />
-              <span>인증샷</span>
-            </button>
-            <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
-              <Icon kind="character" />
-              <span>캐릭터</span>
-            </button>
-            <button
-              type="button"
-              disabled={status !== "ready"}
-              data-on={outfit === "school"}
-              onClick={() => {
-                wear(outfit === "school" ? null : "school");
-                backToStage();
-              }}
-            >
-              <Icon kind="jacket" />
-              <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
-            </button>
-            <button
-              type="button"
-              disabled={status !== "ready"}
-              data-on={inVarsity}
-              onClick={() => {
-                if (!inVarsity) return setDialog("varsity");
-                wear(null);
-                backToStage();
-              }}
-            >
-              <Icon kind="varsity" />
-              <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
-            </button>
-            <button
-              type="button"
-              disabled={status !== "ready"}
-              data-on={firstPerson}
-              onClick={() => {
-                setFirstPerson((v) => !v);
-                backToStage();
-              }}
-            >
-              <Icon kind="eye" />
-              <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
-            </button>
-            <button type="button" onClick={() => setDialog("view")}>
-              <Icon kind="contrast" />
-              <span>화면 설정</span>
-            </button>
+            <div className="ct-menu-wrap" ref={menuRef}>
+              <button
+                type="button"
+                className="ct-dock-btn ct-menu-btn"
+                aria-expanded={menuOpen}
+                aria-controls="ct-menu"
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : "꾸미기·설정"}
+              </button>
+              {/* 하나를 고르면 접혀요 */}
+              <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기와 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
+                <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
+                  <Icon kind="character" />
+                  <span>캐릭터</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={status !== "ready"}
+                  data-on={outfit === "school"}
+                  onClick={() => {
+                    wear(outfit === "school" ? null : "school");
+                    backToStage();
+                  }}
+                >
+                  <Icon kind="jacket" />
+                  <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={status !== "ready"}
+                  data-on={inVarsity}
+                  onClick={() => {
+                    if (!inVarsity) return setDialog("varsity");
+                    wear(null);
+                    backToStage();
+                  }}
+                >
+                  <Icon kind="varsity" />
+                  <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={status !== "ready"}
+                  data-on={firstPerson}
+                  onClick={() => {
+                    setFirstPerson((v) => !v);
+                    backToStage();
+                  }}
+                >
+                  <Icon kind="eye" />
+                  <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
+                </button>
+                <button type="button" onClick={() => setDialog("view")}>
+                  <Icon kind="contrast" />
+                  <span>화면 설정</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -594,21 +592,13 @@ export function TourApp() {
       <ViewDialog open={dialog === "view"} view={view} onChange={changeView} onClose={closeDialog} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <ContactDialog open={dialog === "contact"} onClose={closeDialog} />
-      <WriteDialog
-        open={dialog === "write"}
-        onClose={closeDialog}
-        onSaved={() => {
-          void qc.invalidateQueries({ queryKey: ["memos"] });
-          setDialog(null);
-          setToast("응원 메모가 성당 앞 광장에 걸렸어요!");
-        }}
-      />
-      <BrowseDialog
-        open={dialog === "browse"}
+      <MemoDialog
+        slide={dialog === "write" || dialog === "browse" ? dialog : null}
+        onSlide={setDialog}
         onClose={closeDialog}
         memos={memos}
         loading={memosQuery.isLoading}
-        onWrite={() => setDialog("write")}
+        onSaved={() => void qc.invalidateQueries({ queryKey: ["memos"] })}
       />
 
       <div className="ct-toast" role="status" aria-live="polite">
@@ -879,6 +869,26 @@ function BuildingCard({
           <li key={d}>{glue(d)}</li>
         ))}
       </ul>
+      {INSIDE[b.id] && (
+        <section className="ct-inside" aria-label="건물 안에 있는 곳">
+          <h3>
+            건물 안에 있는 곳 <small>{INSIDE_AS_OF}</small>
+          </h3>
+          <dl>
+            {INSIDE[b.id].map((f) => (
+              <div key={f.floor}>
+                <dt>{f.floor}</dt>
+                {f.places.map(([name, room]) => (
+                  <dd key={name}>
+                    {glue(name)}
+                    {room && <span className="ct-room">{room}</span>}
+                  </dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
       {onEnter && (
         <button type="button" className="ct-card-cta ct-card-enter" onClick={onEnter}>
           실내 둘러보기 · {INDOOR_PLANS[b.id].floorName}
@@ -1065,7 +1075,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>캐릭터</dt>
-          <dd>오른쪽 아래 + 버튼을 누르면 메뉴가 펼쳐져요. 캐릭터를 바꾸고 학잠이나 학과 과잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
+          <dd>아래 꾸미기·설정 버튼을 누르면 메뉴가 펼쳐져요. 캐릭터를 바꾸고 학잠이나 학과 과잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
         </div>
         <div>
           <dt>1인칭</dt>
@@ -1073,11 +1083,11 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>인증샷</dt>
-          <dd>마음에 드는 곳에서 화면을 돌려 구도를 잡고 메뉴에서 인증샷을 누르면, 보이는 장면에 장소와 날짜를 적은 사진이 만들어져요. 저장하거나 공유할 수 있어요.</dd>
+          <dd>마음에 드는 곳에서 화면을 돌려 구도를 잡고 아래 인증샷 버튼을 누르면, 보이는 장면에 장소와 날짜를 적은 사진이 만들어져요. 저장하거나 공유할 수 있어요.</dd>
         </div>
         <div>
           <dt>화면 설정</dt>
-          <dd>메뉴의 화면 설정에서 글씨를 키우거나 고대비로 바꿀 수 있어요.</dd>
+          <dd>꾸미기·설정의 화면 설정에서 글씨를 키우거나 고대비로 바꿀 수 있어요.</dd>
         </div>
         <div>
           <dt>벤치와 계단</dt>
@@ -1127,8 +1137,7 @@ function ContactDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
-function WriteDialog({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
-  const ref = useDialog(open, onClose);
+function WriteForm({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
   const [nickname, setNickname] = useState("");
   const [color, setColor] = useState<MemoColorId>("peach");
   const [message, setMessage] = useState("");
@@ -1159,119 +1168,187 @@ function WriteDialog({ open, onClose, onSaved }: { open: boolean; onClose: () =>
   };
 
   return (
-    <dialog ref={ref} className="ct-dialog ct-dialog--write" aria-labelledby="ct-write-title">
-      <form onSubmit={submit} noValidate>
-        <h2 id="ct-write-title">예수성심광장에 응원 메모 남기기</h2>
-        <label className="ct-field">
-          <span>닉네임 (선택)</span>
-          <input
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value.slice(0, 12))}
-            maxLength={12}
-            placeholder={DEFAULT_NICKNAME}
-            autoComplete="off"
-          />
-        </label>
-        <fieldset className="ct-colors">
-          <legend>메모 색상</legend>
-          <div>
-            {MEMO_COLORS.map((c) => (
-              <label key={c.id} className="ct-color" style={{ background: c.hex }}>
-                <input
-                  type="radio"
-                  name="color"
-                  value={c.id}
-                  checked={color === c.id}
-                  onChange={() => setColor(c.id)}
-                />
-                <span>{c.label}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label className="ct-field">
-          <span>
-            응원 메시지 <em>(필수)</em>
-          </span>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            rows={3}
-            required
-            aria-required="true"
-            aria-invalid={error ? "true" : undefined}
-            aria-describedby="ct-write-count ct-write-note ct-write-error"
-            placeholder="예: 다들 이번 학기도 힘내요!"
-            style={{ background: memoHex(color) }}
-          />
-        </label>
-        <p id="ct-write-count" className={`ct-counter ${count > MEMO_MAX ? "is-over" : ""}`}>
-          {count} / {MEMO_MAX}자
-        </p>
-        <input className="ct-hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
-        <p id="ct-write-note" className="ct-privacy">
-          실명, 연락처 등 개인정보는 작성하지 말아 주세요.
-        </p>
-        <p id="ct-write-error" className="ct-error" role="alert">
-          {error}
-        </p>
-        <div className="ct-form-actions">
-          <button type="button" className="ct-cancel" onClick={onClose}>
-            취소
-          </button>
-          <button type="submit" className="ct-submit" disabled={mutation.isPending}>
-            {mutation.isPending ? "거는 중…" : "메모 걸기"}
-          </button>
+    <form onSubmit={submit} noValidate>
+      <h3 className="ct-slide-title">예수성심광장에 응원 메모 남기기</h3>
+      <label className="ct-field">
+        <span>닉네임 (선택)</span>
+        <input
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value.slice(0, 12))}
+          maxLength={12}
+          placeholder={DEFAULT_NICKNAME}
+          autoComplete="off"
+        />
+      </label>
+      <fieldset className="ct-colors">
+        <legend>메모 색상</legend>
+        <div>
+          {MEMO_COLORS.map((c) => (
+            <label key={c.id} className="ct-color" style={{ background: c.hex }}>
+              <input
+                type="radio"
+                name="color"
+                value={c.id}
+                checked={color === c.id}
+                onChange={() => setColor(c.id)}
+              />
+              <span>{c.label}</span>
+            </label>
+          ))}
         </div>
-      </form>
+      </fieldset>
+      <label className="ct-field">
+        <span>
+          응원 메시지 <em>(필수)</em>
+        </span>
+        <textarea
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          rows={3}
+          required
+          aria-required="true"
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby="ct-write-count ct-write-note ct-write-error"
+          placeholder="예: 다들 이번 학기도 힘내요!"
+          style={{ background: memoHex(color) }}
+        />
+      </label>
+      <p id="ct-write-count" className={`ct-counter ${count > MEMO_MAX ? "is-over" : ""}`}>
+        {count} / {MEMO_MAX}자
+      </p>
+      <input className="ct-hp" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" />
+      <p id="ct-write-note" className="ct-privacy">
+        실명, 연락처 등 개인정보는 작성하지 말아 주세요.
+      </p>
+      <p id="ct-write-error" className="ct-error" role="alert">
+        {error}
+      </p>
+      <div className="ct-form-actions">
+        <button type="button" className="ct-cancel" onClick={onClose}>
+          취소
+        </button>
+        <button type="submit" className="ct-submit" disabled={mutation.isPending}>
+          {mutation.isPending ? "거는 중…" : "메모 걸기"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+type MemoSlide = "write" | "browse";
+
+// 메모 남기기와 구경하기를 옆으로 넘겨 보는 창
+function MemoDialog({
+  slide,
+  onSlide,
+  onClose,
+  memos,
+  loading,
+  onSaved,
+}: {
+  slide: MemoSlide | null;
+  onSlide: (slide: MemoSlide) => void;
+  onClose: () => void;
+  memos: Memo[];
+  loading: boolean;
+  onSaved: () => void;
+}) {
+  const open = slide !== null;
+  const ref = useDialog(open, onClose);
+  const track = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  const timer = useRef(0);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    const el = track.current;
+    const jump = !wasOpen.current;
+    wasOpen.current = open;
+    if (!open) return setNotice("");
+    if (!el) return;
+    const still = jump || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollTo({ left: slide === "browse" ? el.clientWidth : 0, behavior: still ? "instant" : "smooth" });
+    // 가려진 쪽에 초점이 남지 않게
+    const lost = !jump && (document.activeElement === document.body || document.activeElement?.closest("[inert]"));
+    if (lost) ref.current?.querySelector<HTMLElement>('.ct-slide-tabs [aria-pressed="true"]')?.focus();
+  }, [open, slide, ref]);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // 손가락으로 넘기면 멈춘 쪽을 골라요
+  const settle = () => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const el = track.current;
+      if (!el?.clientWidth) return;
+      const now: MemoSlide = el.scrollLeft > el.clientWidth / 2 ? "browse" : "write";
+      if (slide && now !== slide) onSlide(now);
+    }, 140);
+  };
+
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--memo" aria-labelledby="ct-memo-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-memo-title">응원 메모</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="응원 메모 닫기">
+          <Icon kind="close" size={18} />
+        </button>
+      </div>
+      <div className="ct-slide-tabs" role="group" aria-label="메모 남기기와 구경하기">
+        <button type="button" aria-pressed={slide === "write"} onClick={() => onSlide("write")}>
+          남기기
+        </button>
+        <button type="button" aria-pressed={slide === "browse"} onClick={() => onSlide("browse")}>
+          구경하기 <span className="ct-count">{memos.length}</span>
+        </button>
+      </div>
+      <div className="ct-slides" ref={track} onScroll={settle}>
+        <section className="ct-slide" aria-label="메모 남기기" inert={slide !== "write"}>
+          <WriteForm
+            open={open}
+            onClose={onClose}
+            onSaved={() => {
+              onSaved();
+              setNotice("응원 메모가 성당 앞 광장에 걸렸어요!");
+              onSlide("browse");
+            }}
+          />
+        </section>
+        <section className="ct-slide ct-slide--browse" aria-label="메모 구경하기" inert={slide !== "browse"}>
+          <div>
+            <p className="ct-memo-notice" role="status">
+              {notice}
+            </p>
+            <MemoList memos={memos} loading={loading} onWrite={() => onSlide("write")} />
+          </div>
+        </section>
+      </div>
     </dialog>
   );
 }
 
-function BrowseDialog({
-  open,
-  onClose,
-  memos,
-  loading,
-  onWrite,
-}: {
-  open: boolean;
-  onClose: () => void;
-  memos: Memo[];
-  loading: boolean;
-  onWrite: () => void;
-}) {
-  const ref = useDialog(open, onClose);
-  return (
-    <dialog ref={ref} className="ct-dialog ct-dialog--browse" aria-labelledby="ct-browse-title">
-      <div className="ct-browse-head">
-        <h2 id="ct-browse-title">광장의 응원 메모 ({memos.length})</h2>
-        <button type="button" className="ct-x" onClick={onClose} aria-label="메모 목록 닫기">
-          <Icon kind="close" size={18} />
+function MemoList({ memos, loading, onWrite }: { memos: Memo[]; loading: boolean; onWrite: () => void }) {
+  if (loading) return <p className="ct-empty">메모를 불러오는 중이에요…</p>;
+  if (memos.length === 0)
+    return (
+      <div className="ct-empty">
+        <p>아직 걸린 메모가 없어요. 첫 번째 응원을 남겨 주세요!</p>
+        <button type="button" className="ct-first" onClick={onWrite}>
+          첫 메모 남기기
         </button>
       </div>
-      {loading ? (
-        <p className="ct-empty">메모를 불러오는 중이에요…</p>
-      ) : memos.length === 0 ? (
-        <div className="ct-empty">
-          <p>아직 걸린 메모가 없어요. 첫 번째 응원을 남겨 주세요!</p>
-          <button type="button" className="ct-first" onClick={onWrite}>
-            첫 메모 남기기
-          </button>
-        </div>
-      ) : (
-        <ul className="ct-memo-list">
-          {memos.map((m) => (
-            <li key={m.id} className="ct-memo" style={{ background: memoHex(m.color) }}>
-              <p className="ct-memo-msg">{m.message}</p>
-              <p className="ct-memo-meta">
-                <span>{m.nickname}</span>
-                <time dateTime={m.created_at}>{timeAgo(m.created_at)}</time>
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-    </dialog>
+    );
+  return (
+    <ul className="ct-memo-list">
+      {memos.map((m) => (
+        <li key={m.id} className="ct-memo" style={{ background: memoHex(m.color) }}>
+          <p className="ct-memo-msg">{m.message}</p>
+          <p className="ct-memo-meta">
+            <span>{m.nickname}</span>
+            <time dateTime={m.created_at}>{timeAgo(m.created_at)}</time>
+          </p>
+        </li>
+      ))}
+    </ul>
   );
 }

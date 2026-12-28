@@ -80,6 +80,7 @@ export function ViewDialog({ open, view, onChange, onClose }: { open: boolean; v
             </label>
           ))}
         </div>
+        <p className="ct-text-note">모바일에서는 &lsquo;아주 크게&rsquo;&#8288;가 불편할 수 있어요. PC로 보면 편해요.</p>
       </fieldset>
       <button type="button" className="ct-switch" role="switch" aria-checked={view.contrast} onClick={() => onChange({ contrast: !view.contrast })}>
         <span>
