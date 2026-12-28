@@ -58,6 +58,8 @@ const plain = {
 } satisfies Partial<Varsity>;
 
 const SILVER = "#DCD6CC";
+const DEEP = "#0B0A32";
+const LILAC = "#A9A8CB";
 const TAN = "#CDB088";
 const NAVY = "#0B0B3B";
 const PINK = "#F6CFDB";
@@ -1088,6 +1090,315 @@ export const VARSITY: Record<VarsityId, Varsity> = {
       });
     },
   },
+
+  // 사회복지학과: 월계수 안에서 맞잡은 손
+  social: {
+    ...plain,
+    base: "#1A2140",
+    rib: { bg: "#1A2140", line: WHITE, count: 3 },
+    seam: "#39426A",
+    pocket: { kind: "welt", tilt: 0.42, color: WHITE },
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      arcWord(ctx, "SOCIAL WELFARE", 56, 262, 34, { fill: WHITE });
+      at(ctx, 0, 222, () => {
+        circle(ctx, 132, 4);
+        circle(ctx, 119, 3.4);
+        laurel(ctx, 86, 22, 140, 8, 17);
+        stroke(ctx, "M-20,89H20", 3);
+        ctx.scale(0.4, 0.4);
+        ctx.translate(-442, -540);
+        stroke(
+          ctx,
+          "M524,428H444C400,412 336,428 322,490C314,530 322,556 334,570L352,556M388,632C410,650 440,660 478,652L552,600V560L572,498M412,430L384,472C382,502 410,506 426,488H450L548,572M462,540L520,600M440,558L498,622M420,578L474,638",
+          12,
+        );
+        for (let i = 0; i < 3; i++)
+          stroke(
+            ctx,
+            `M${338 + i * 28},${574 + i * 27}L${366 + i * 28},${540 + i * 27}Q${384 + i * 28},${540 + i * 27} ${384 + i * 28},${560 + i * 27}L${360 + i * 28},${596 + i * 27}Q${340 + i * 28},${596 + i * 27} ${338 + i * 28},${574 + i * 27}Z`,
+            10,
+          );
+      });
+      line(ctx, "copper", "The catholic university of korea", 0, 412, 350, WHITE, 2.4);
+    },
+  },
+
+  // 의류학과: 실을 잣는 세 여신과 미로 글자
+  clothing: {
+    ...plain,
+    base: DEEP,
+    rib: { bg: DEEP, line: "#C6C7CF", count: 1 },
+    inside: "#3A3A3E",
+    seam: "#2C2C5E",
+    pocket: { kind: "welt", tilt: 0.46, color: WHITE },
+    chest: bigC({ fill: WHITE, line: "#B9BACD", edge: 0.035 }),
+    back: (ctx) => {
+      arcWord(ctx, "CATHOLIC", 66, 420, 62, { fill: WHITE, line: "#B9BACD", edge: 0.03 });
+      at(ctx, 0, 226, () => {
+        ctx.scale(0.3, 0.3);
+        ctx.translate(-728, -808);
+        const pen = (d: string, w = 7) => stroke(ctx, d, w, LILAC);
+        pen("M150,460L728,360L1305,460V1155L728,1255L150,1155ZM150,540H1305M150,1070H1305", 13);
+        // 위아래 띠의 미로 글자: 칸 모양에 맞춰 기울여요
+        const maze: Record<string, string> = {
+          C: "1,0 0,0 0,1 1,1",
+          L: "0,0 0,1 1,1",
+          O: "0,0 1,0 1,1 0,1 0,0",
+          T: "0,0 1,0|.5,0 .5,1",
+          H: "0,0 0,1|1,0 1,1|0,.5 1,.5",
+          I: "0,0 1,0|.5,0 .5,1|0,1 1,1",
+          N: "0,1 0,0 1,0 1,1",
+          G: "1,0 0,0 0,1 1,1 1,.55 .5,.55",
+          E: "1,0 0,0 0,1 1,1|0,.5 1,.5",
+          X: "0,0 1,1|1,0 0,1",
+          S: "1,0 0,0 0,.5 1,.5 1,1 0,1",
+        };
+        const slope = (x: number) => (100 * Math.abs(x - 728)) / 578;
+        const band = (text: string, top: (x: number) => number, bottom: (x: number) => number) =>
+          [...text].forEach((ch, i) => {
+            const x0 = 248 + i * 137;
+            const paths = (maze[ch] ?? "")
+              .split("|")
+              .map((part) =>
+                part
+                  .split(" ")
+                  .map((pair, k) => {
+                    const [u, v] = pair.split(",").map(Number);
+                    const x = 192 + i * 137 + u * 92 + 10;
+                    return `${k ? "L" : "M"}${x},${top(x) + (bottom(x) - top(x)) * v}`;
+                  })
+                  .join(""),
+              )
+              .join("");
+            ctx.lineCap = "square";
+            ctx.lineJoin = "miter";
+            for (const [w, color] of [
+              [27, LILAC],
+              [14, DEEP],
+            ] as const) {
+              ctx.lineWidth = w * Math.min(1, (bottom(x0) - top(x0)) / 110);
+              ctx.strokeStyle = color;
+              ctx.stroke(new Path2D(paths));
+            }
+          });
+        band(
+          "CLOTHING",
+          (x) => 397 + slope(x),
+          () => 514,
+        );
+        band(
+          "TEXTILES",
+          () => 1097,
+          (x) => 1218 - slope(x),
+        );
+        // 받침대
+        for (const [x, r] of [
+          [364, 130],
+          [733, 154],
+          [1102, 134],
+        ]) {
+          pen(
+            `M${x - r},985C${x - r},962 ${x + r},962 ${x + r},985V1030C${x + r},1056 ${x - r},1056 ${x - r},1030ZM${x - r},985C${x - r},1010 ${x + r},1010 ${x + r},985`,
+          );
+          for (let k = -4; k <= 4; k++) pen(`M${x + (k * r) / 5},1008V1044`, 4);
+        }
+        // 물레 가락을 안은 여신
+        pen(
+          "M380,622C366,590 396,572 420,582C448,592 446,630 428,648C410,662 386,652 380,622ZM382,612C400,622 420,612 432,594M378,640C330,664 306,720 292,790C254,850 244,920 264,980M292,790C330,800 370,790 386,740M366,690C400,744 452,772 506,744C536,734 548,700 546,650M400,664L440,716L486,738M386,740C400,820 440,880 474,972M300,980C306,900 330,838 358,852C376,880 344,940 332,984M366,984C368,900 392,846 420,864C424,900 402,950 388,986",
+        );
+        pen(
+          "M330,690C314,720 310,750 306,780M350,690C340,730 336,760 330,786M300,820C284,870 280,920 284,960M420,850C440,900 450,930 456,970",
+          4.5,
+        );
+        pen(
+          "M462,708C440,680 456,600 490,582C530,574 548,612 530,650C516,690 490,716 462,708ZM470,690L528,612M462,670L516,596M474,706L532,640M468,590C460,566 480,556 494,566M520,586L556,546",
+          5,
+        );
+        pen("M524,756C516,820 566,844 590,790", 5);
+        // 실을 재는 여신
+        pen(
+          "M596,690C572,650 600,610 632,618C666,630 664,676 640,696C622,712 604,706 596,690ZM600,660C620,668 640,650 646,626M584,700C574,730 604,744 620,722M640,696C650,730 690,750 706,764M604,734C590,800 594,850 604,900C580,940 580,960 600,972C650,1000 700,990 730,962C770,960 800,968 830,912M640,740C660,790 690,810 720,806C760,830 800,826 826,846L836,912M700,766C686,700 670,600 690,578C720,552 752,570 742,610C738,660 720,720 708,764M744,590C760,590 768,604 764,620L826,744L716,804L640,750M826,744C810,770 830,790 856,800",
+        );
+        pen(
+          "M620,770C616,830 620,880 636,930M660,800C640,860 640,900 660,950M700,820C680,870 676,920 690,970M740,830C760,870 750,920 720,950M780,840C800,880 790,910 770,940M820,920L860,976M800,930L826,980M752,976L744,1000",
+          4.5,
+        );
+        pen("M856,800C880,850 940,830 940,770C936,720 850,740 846,690C842,664 850,650 862,640", 5);
+        // 실을 뽑는 여신
+        pen(
+          "M1076,612C1070,580 1096,560 1118,572C1140,590 1134,630 1112,640C1094,642 1080,632 1076,612ZM1080,600C1100,606 1118,596 1126,580M1122,610C1150,620 1166,640 1166,670V742C1180,830 1192,900 1204,972M1112,642C1140,670 1140,700 1120,724C1096,740 1076,740 1062,746C1050,830 1036,900 1008,974M1062,746L1030,766L944,690C930,660 960,650 974,670L1034,730L1084,668",
+        );
+        pen(
+          "M806,628C850,590 960,600 1070,592M806,628C860,650 950,640 1060,618M820,622L1000,612M840,636L1020,622M850,606L980,604M1040,546C1030,580 960,586 900,600",
+          5,
+        );
+        pen(
+          "M1090,750C1080,840 1070,900 1050,970M1120,750C1124,840 1110,900 1090,980M1146,740C1156,830 1156,900 1150,976M1160,860C1170,900 1176,940 1180,974",
+          4.5,
+        );
+      });
+      line(ctx, "copper", "The Catholic University of Korea", 0, 396, 370, "#C9C9DC", 1.8);
+      line(ctx, "copper", "Clothing and Textiles", 0, 430, 230, "#C9C9DC", 1.8);
+    },
+  },
+
+  // 국어국문학과: 날아오르는 두루미
+  korean: {
+    ...plain,
+    base: "#5C4735",
+    sleeve: "#FCFBEF",
+    rib: { bg: "#5C4735", line: "#FFFEF6", count: 3 },
+    inside: "#4B3929",
+    seam: "#3F2F22",
+    pocket: { kind: "bar", tilt: 0.16, color: "#FCFBEF" },
+    chest: bigC({ fill: WHITE, line: "#CFC8C0", edge: 0.03 }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      word(ctx, "UNIV.", 0, 146, 40, { fill: WHITE });
+      at(ctx, 0, 262, () => {
+        ctx.scale(0.29, 0.29);
+        ctx.translate(-740, -430);
+        const ink = "#F3EADF";
+        const pen = (d: string, w = 6) => stroke(ctx, d, w, ink);
+        // 뿌리에서 끝까지 뻗은 깃 한 장
+        const feather = (x0: number, y0: number, x1: number, y1: number, w: number) => {
+          const n = Math.hypot(x1 - x0, y1 - y0);
+          const [px, py] = [(-(y1 - y0) / n) * w, ((x1 - x0) / n) * w];
+          const [mx, my] = [x0 + (x1 - x0) * 0.72, y0 + (y1 - y0) * 0.72];
+          const d = `M${x0},${y0}Q${mx + px},${my + py} ${x1},${y1}Q${mx - px},${my - py} ${x0},${y0}Z`;
+          fill(ctx, d, "#5C4735");
+          pen(d, 5);
+          pen(`M${x0},${y0}L${x0 + (x1 - x0) * 0.86},${y0 + (y1 - y0) * 0.86}`, 2.6);
+        };
+        // 오른쪽(위로 편) 날개
+        const right = [
+          [1168, 14],
+          [1212, 56],
+          [1218, 116],
+          [1204, 176],
+          [1172, 232],
+          [1134, 286],
+          [1100, 334],
+          [1072, 380],
+        ];
+        right.forEach(([x, y], i) => feather(960 + i * 6, 250 + i * 24, x, y, 25));
+        [
+          [1034, 106],
+          [1050, 160],
+          [1052, 214],
+          [1046, 266],
+          [1038, 316],
+          [1030, 362],
+        ].forEach(([x, y], i) => feather(900 + i * 10, 300 + i * 18, x, y, 22));
+        pen("M856,344C856,270 880,210 930,176C980,150 1010,130 1034,106");
+        // 왼쪽(옆으로 편) 날개
+        const left = [
+          [246, 440],
+          [250, 494],
+          [288, 540],
+          [350, 570],
+          [424, 584],
+          [500, 584],
+          [572, 576],
+          [640, 562],
+          [706, 546],
+        ];
+        left.forEach(([x, y], i) => feather(560 + i * 24, 398 + i * 7, x, y, 24));
+        [
+          [440, 396],
+          [462, 440],
+          [508, 476],
+          [566, 500],
+          [628, 512],
+          [690, 512],
+          [748, 500],
+        ].forEach(([x, y], i) => feather(610 + i * 26, 374 + i * 8, x, y, 22));
+        pen("M770,366C700,340 620,346 560,362C510,374 470,384 440,396");
+        // 다리
+        for (const d of [
+          "M996,512C1030,580 1090,670 1140,736L1176,752L1246,848L1166,772L1122,736C1070,660 1020,590 988,520Z",
+          "M1034,512C1080,570 1108,610 1112,668L1100,680C1096,620 1060,570 1022,520Z",
+        ])
+          fill(ctx, d, ink);
+        // 몸통과 꽁지
+        const body =
+          "M720,360C742,352 760,352 776,350H856C920,352 990,390 1010,450C1016,480 1010,510 996,524C930,540 860,530 810,500C770,470 740,420 720,360Z";
+        [
+          [1076, 470],
+          [1070, 510],
+          [1010, 566],
+          [936, 588],
+          [866, 552],
+        ].forEach(([x, y], i) => feather(960 - i * 26, 460 + i * 6, x, y, 20));
+        fill(ctx, body, "#5C4735");
+        pen(body);
+        for (const [x, y] of [
+          [800, 400],
+          [850, 396],
+          [900, 410],
+          [826, 440],
+          [876, 446],
+          [930, 452],
+          [860, 488],
+          [912, 492],
+          [962, 486],
+        ])
+          pen(`M${x - 18},${y}Q${x},${y + 24} ${x + 20},${y - 2}`, 4);
+        // 목과 머리, 부리
+        const neck =
+          "M660,226C664,206 696,204 712,222C722,280 744,330 790,356L728,376C712,330 700,280 676,250Z";
+        fill(ctx, neck, "#5C4735");
+        pen(neck);
+        fill(ctx, "M668,214C680,202 700,204 710,218L690,226Z", "#D98B76");
+        circle(ctx, 5, 0, ink, 688, 236);
+        fill(ctx, "M556,176L664,208L656,238Z", ink);
+      });
+      line(ctx, "serif", "The Catholic University of Korea", -26, 384, 232, "#F3EADF", 1);
+      line(ctx, "serif", "Korean Language and Literature", -26, 404, 216, "#F3EADF", 1);
+    },
+  },
+
+  // 경제학과: 수요와 공급 곡선
+  economics: {
+    ...plain,
+    base: "#070733",
+    rib: { bg: "#070733", line: WHITE, count: 2, gap: BLACK },
+    inside: BLACK,
+    seam: "#2B2B5C",
+    pocket: { kind: "bar", tilt: 0.08, color: WHITE },
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      stroke(ctx, "M-116,262V20M-116,262H124M-128,38L-116,18L-104,38M106,250L126,262L106,274", 6);
+      stroke(ctx, "M-82,62C-62,140 0,194 96,212M-90,212C-10,190 44,130 58,62", 7);
+      ctx.save();
+      ctx.setLineDash([11, 11]);
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = WHITE;
+      ctx.lineCap = "butt";
+      ctx.stroke(new Path2D("M-116,166H-12M-12,166V262"));
+      ctx.restore();
+      circle(ctx, 8, 0, WHITE, -10, 166);
+      line(ctx, "sans", "P", -140, 34, 17, WHITE, 5);
+      line(ctx, "sans", "Q", 122, 304, 22, WHITE, 5);
+      line(ctx, "sans", "E", -10, 146, 16, WHITE, 5);
+      line(ctx, "script", "Department of Economics", 0, 352, 330);
+      line(ctx, "script", "The Catholic University of Korea", 0, 394, 410);
+    },
+  },
+
+  // 컴퓨터정보공학부: CSIE로 만든 불꽃
+  computer: {
+    ...plain,
+    inside: "#CFCFD3",
+    pocket: { kind: "bar", tilt: 0.45, color: WHITE },
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      at(ctx, 0, 158, () => shape(ctx, "csie", 1.45));
+      line(ctx, "round", "Computer Science", 0, 356, 262, WHITE, 1);
+      line(ctx, "round", "Information Engineering", 0, 400, 370, WHITE, 1);
+    },
+  },
 };
 
 // 몸판을 한 바퀴 펼친 그림: 양 끝이 앞 중심, 가운데가 등. 위가 어깨, 아래가 밑단.
@@ -1103,8 +1414,9 @@ export function drawVarsity(ctx: Ctx, v: Varsity, W: number, H: number) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, H * 0.855, W, H * 0.145);
   ctx.fillStyle = stripe;
-  const ys = count === 3 ? [0.87, 0.897, 0.924] : [0.877, 0.913];
-  for (const y of ys) ctx.fillRect(0, H * y, W, H * (count === 3 ? 0.013 : 0.017));
+  const ys = count === 3 ? [0.87, 0.897, 0.924] : count === 1 ? [0.885] : [0.877, 0.913];
+  for (const y of ys)
+    ctx.fillRect(0, H * y, W, H * (count === 3 ? 0.013 : count === 1 ? 0.034 : 0.017));
   ctx.fillStyle = gap ?? bg;
   ctx.fillRect(0, H * 0.855, 84, H * 0.145);
   ctx.fillRect(W - 84, H * 0.855, 84, H * 0.145);
