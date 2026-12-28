@@ -277,7 +277,7 @@ export class CampusScene {
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private flats: { poly: Pt[]; y: number; step: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
-  private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무에 구멍을 내요
+  private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
   private tables: { x: number; z: number; yaw: number; y: number; wood: string }[] = [];
@@ -3043,6 +3043,7 @@ export class CampusScene {
     window.removeEventListener("blur", this.onBlur);
     this.resizeObs.disconnect();
     this.controls.dispose();
+    this.seeThrough.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) {
         o.geometry.dispose();
@@ -3364,7 +3365,7 @@ export class CampusScene {
     this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced);
     this.updatePlaceLabels(dt);
     this.liftLabels();
-    this.renderer.render(this.scene, this.camera);
+    this.seeThrough.render(this.renderer, this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
   };
 }
