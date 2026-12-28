@@ -24,7 +24,7 @@ export const listMemos = createServerFn({ method: "GET" }).handler(async () => {
   const { DB } = bindings();
   if (!DB) return { memos: [] as Memo[] };
   const res = await DB.prepare(
-    "SELECT id, nickname, color, message, created_at FROM memos ORDER BY id DESC LIMIT 120",
+    "SELECT id, nickname, color, message, created_at FROM memos WHERE hidden = 0 ORDER BY id DESC LIMIT 120",
   ).all<Memo>();
   return { memos: res.results ?? [] };
 });

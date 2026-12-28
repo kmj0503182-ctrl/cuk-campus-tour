@@ -22,6 +22,7 @@ type AppEnv = {
   // the manifest. Reach an instance with env.CONTAINER.getByName(id), then
   // .fetch(). See skills/containers.md.
   CONTAINER?: DurableObjectNamespace;
+  MEMO_SHEET_SECRET?: string; // 응원 메모 시트 연결 비밀값
   HF_ENV?: string;
   APP_SLUG?: string;
 };

@@ -27,3 +27,7 @@ bun install
 bun run dev        # 로컬 미리보기
 bun run typecheck  # 올리기 전 오류 확인
 ```
+
+## 응원 메모를 구글 시트에 쌓기 (선택)
+
+[`sheets/README.md`](sheets/README.md) 순서대로 한 번만 연결하면 됩니다. GitHub Secrets의 `MEMO_SHEET_SECRET`이 필요합니다.
