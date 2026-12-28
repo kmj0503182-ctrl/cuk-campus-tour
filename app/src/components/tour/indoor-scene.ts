@@ -45,7 +45,7 @@ export class IndoorScene {
   private leaving = false;
   private wheels: boolean;
   private shade: THREE.Mesh; // 발밑 그림자
-  private beds: { x: number; z: number; stand: V2; box: Box }[] = [];
+  private beds: { x: number; z: number; head: 1 | -1; stand: V2; box: Box }[] = [];
   private bedMeshes: THREE.Mesh[] = [];
   private bedGoal = -1; // 눌러서 고른 침대
   private leftBed = -1; // 방금 일어난 침대(멀어지기 전에는 저절로 다시 눕지 않아요)
@@ -275,23 +275,24 @@ export class IndoorScene {
     }
   }
 
-  // 간이 침대: 낮은 철제 다리, 남색 매트, 창문 쪽 베개
+  // 간이 침대: 낮은 철제 다리, 남색 매트, 벽 쪽 베개. 긴 쪽이 칸막이를 따라 가로로 놓여요
   private buildBeds() {
     for (const b of this.plan.beds ?? []) {
       const { x, z } = this.at(b.at);
-      const box = { x1: x - BED.w / 2, x2: x + BED.w / 2, z1: z - BED.l / 2, z2: z + BED.l / 2 };
+      const box = { x1: x - BED.l / 2, x2: x + BED.l / 2, z1: z - BED.w / 2, z2: z + BED.w / 2 };
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          const [lx, lz] = [x + sx * (BED.w / 2 - 0.06), z + sz * (BED.l / 2 - 0.12)];
+          const [lx, lz] = [x + sx * (BED.l / 2 - 0.12), z + sz * (BED.w / 2 - 0.06)];
           this.block({ x1: lx - 0.025, x2: lx + 0.025, z1: lz - 0.025, z2: lz + 0.025 }, BED.h - 0.1, "#8E979F");
         }
       }
+      const pillow = x + b.head * (BED.l / 2 - 0.225);
       this.bedMeshes.push(
         this.block(box, 0.12, "#2F4468", BED.h - 0.12),
-        this.block({ x1: x - 0.3, x2: x + 0.3, z1: box.z1 + 0.05, z2: box.z1 + 0.4 }, 0.09, "#F4F1EA", BED.h),
+        this.block({ x1: pillow - 0.175, x2: pillow + 0.175, z1: z - 0.3, z2: z + 0.3 }, 0.09, "#F4F1EA", BED.h),
       );
       this.solids.push(box);
-      this.beds.push({ x, z, box, stand: { x: x + b.side * (BED.w / 2 + 0.54), z: z - 0.4 } });
+      this.beds.push({ x, z, head: b.head, box, stand: { x: x - b.head * 0.1, z: z - BED.w / 2 - 0.52 } });
     }
   }
 
@@ -300,7 +301,8 @@ export class IndoorScene {
     const wood = "#C79A6B";
     for (const b of this.plan.blocks) {
       const box = this.box(b.area);
-      this.block(box, b.height, b.color);
+      const m = this.block(box, b.height, b.color);
+      if (b.faint) Object.assign(m.material, { transparent: true, opacity: 0.4, depthWrite: false });
       this.solids.push(box);
     }
     if (this.wheels) for (const n of this.plan.narrow) this.solids.push(this.box(n));
@@ -456,11 +458,11 @@ export class IndoorScene {
     if (this.wheels) {
       this.rig.person.visible = false;
       this.rig.group.position.set(b.stand.x, 0, b.stand.z);
-      this.rig.group.rotation.y = Math.PI;
+      this.rig.group.rotation.y = (-b.head * Math.PI) / 2;
       this.scene.add(this.rig.group);
     } else this.rig.group.visible = false;
-    this.avatar.position.set(b.x, 0, b.z + 0.83);
-    this.avatar.rotation.y = 0;
+    this.avatar.position.set(b.x - b.head * 0.83, 0, b.z);
+    this.avatar.rotation.y = (-b.head * Math.PI) / 2;
     rig.group.scale.setScalar(PERSON);
     rig.group.position.y = BED.h + 0.15;
     rig.group.rotation.x = -(Math.PI / 2 - 0.2); // 머리가 베개에 얹히게 살짝 들려요
@@ -478,9 +480,9 @@ export class IndoorScene {
     this.rig.group.position.set(0, 0, 0);
     this.rig.group.rotation.y = 0;
     this.rig.group.visible = this.rig.person.visible = this.shade.visible = true;
-    const { x, z } = this.beds[this.leftBed].stand;
-    this.avatar.position.set(x, 0, z);
-    this.avatar.rotation.y = Math.PI;
+    const { head, stand } = this.beds[this.leftBed];
+    this.avatar.position.set(stand.x, 0, stand.z);
+    this.avatar.rotation.y = (-head * Math.PI) / 2; // 통로 쪽을 봐요
     this.opts.onRest(false);
   }
 

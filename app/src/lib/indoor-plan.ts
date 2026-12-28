@@ -24,11 +24,11 @@ export type IndoorPlan = {
   floor: { base: string; line: string }; // 바닥 타일 색과 줄눈 색
   // doors·guessed: 벽 방향 좌표로 비우는 구간. look: glass 유리벽, books 책장(shelfSide 쪽 면에 책이 보임)
   walls: { from: Px; to: Px; doors?: [number, number][]; guessed?: [number, number][]; look?: "glass" | "books"; shelfSide?: 1 | -1 }[];
-  blocks: { area: [number, number, number, number]; height: number; color: string }[]; // 기둥, 안내데스크, 게이트 기둥처럼 네모난 것
+  blocks: { area: [number, number, number, number]; height: number; color: string; faint?: boolean }[]; // 기둥, 안내데스크, 게이트 기둥처럼 네모난 것. faint: 뒤에 있는 것이 보이게 비쳐요
   narrow: [number, number, number, number][]; // 휠체어로는 지나지 않는 좁은 게이트
   rooms: IndoorRoom[];
   spots: { kind: "lift" | "toilet" | "exit" | "aed" | "gate"; at: Px; name: string; facing?: 1 | -1 }[]; // facing: 엘리베이터 문이 보는 쪽(1은 그림 아래쪽)
-  beds?: { at: Px; side: 1 | -1 }[]; // 간이 침대 가운데(긴 쪽이 세로, 머리는 그림 위쪽). side: 다가가는 쪽
+  beds?: { at: Px; head: 1 | -1 }[]; // 간이 침대 가운데(긴 쪽이 가로). head: 베개가 있는 쪽(-1 왼쪽, 1 오른쪽)
   tables: [number, number, number, number][];
   strokes: Px[][]; // 글자 모양 책상의 가운데 선
   chairs: { at: Px; yaw: number }[];
@@ -176,22 +176,22 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       { area: [10, 9, 30, 20], height: 1.15, color: "#F2F0EA" }, // 벽 기둥
       // 왼쪽 칸막이 네 자리: 문 쪽 판과 통로 쪽 판
       ...[115, 220, 325, 430].flatMap((y) => [
-        { area: [10, y - 3, 105, y] as [number, number, number, number], height: 1.05, color: "#E3E1DA" },
+        { area: [10, y - 3, 105, y] as [number, number, number, number], height: 1.05, color: "#E3E1DA", faint: true },
         { area: [102, y - 35, 105, y - 3] as [number, number, number, number], height: 1.05, color: "#D3D1CA" },
       ]),
       // 오른쪽 안쪽 한 자리
-      { area: [200, 222, 280, 225], height: 1.05, color: "#E3E1DA" },
-      { area: [200, 190, 203, 222], height: 1.05, color: "#D3D1CA" },
+      { area: [185, 222, 280, 225], height: 1.05, color: "#E3E1DA", faint: true },
+      { area: [185, 190, 188, 222], height: 1.05, color: "#D3D1CA" },
     ],
     narrow: [],
     beds: [
-      ...[66, 171, 276, 381].map((y) => ({ at: [31, y] as Px, side: 1 as const })),
-      { at: [259, 176], side: -1 },
+      ...[115, 220, 325, 430].map((y) => ({ at: [56, y - 24] as Px, head: -1 as const })),
+      { at: [234, 201], head: 1 },
     ],
     tables: [],
     strokes: [],
     chairs: [],
     source: { label: "2026년 9월 시설조사 사진" },
-    caveat: "현장 사진 두 장과 이용자 안내를 보고 만들었어요. 방 크기, 통로 폭, 칸막이와 침대의 크기·방향은 잰 값이 아니라 어림한 값이에요. 휠체어로 가시기 전에 장애학생지원센터에 확인해 주세요.",
+    caveat: "현장 사진 두 장과 이용자 안내를 보고 만들었어요. 방 크기, 통로 폭, 칸막이와 침대의 크기, 베개 방향은 잰 값이 아니라 어림한 값이에요. 휠체어로 가시기 전에 장애학생지원센터에 확인해 주세요.",
   },
 };
