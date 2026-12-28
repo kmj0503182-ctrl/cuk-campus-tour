@@ -3,6 +3,9 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import {
   ACCESS_SOURCE,
+  AED_AT,
+  AED_NEAR,
+  AED_SOURCE_URL,
   BUILDINGS,
   CREDITS,
   OSM_COPYRIGHT_URL,
@@ -18,8 +21,10 @@ import {
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
+import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
+import { IndoorDialog } from "./indoor-dialog";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | "varsity" | null;
 
@@ -98,6 +103,7 @@ export function TourApp() {
   const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
   const [firstPerson, setFirstPerson] = useState(false);
   const [caution, setCaution] = useState(false);
+  const [indoor, setIndoor] = useState<string | null>(null); // 들어가 있는 건물
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -245,8 +251,18 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null);
-  }, [dialog, liftFor, resume, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null && indoor === null);
+  }, [dialog, liftFor, resume, indoor, status]);
+
+  // 실내에 있는 동안 바깥 장면은 그리지 않아요
+  useEffect(() => {
+    sceneRef.current?.setPaused(indoor !== null);
+  }, [indoor, status]);
+
+  const leaveIndoor = useCallback(() => {
+    setIndoor(null);
+    stageRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (activeId) cardHeadingRef.current?.focus();
@@ -362,8 +378,18 @@ export function TourApp() {
           headingRef={cardHeadingRef}
           onClose={closeCard}
           onWrite={() => setDialog("write")}
+          onEnter={
+            INDOOR_PLANS[active.id] && status === "ready"
+              ? () => {
+                  sceneRef.current?.focusBuilding(active.id); // 나오면 그 건물 출입구 앞이에요
+                  setActiveId(null);
+                  setIndoor(active.id);
+                }
+              : undefined
+          }
         />
       )}
+      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} onExit={leaveIndoor} />}
 
       <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
         <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
@@ -766,16 +792,46 @@ function VarsityDialog({
   );
 }
 
+// 자동심장충격기 위치. 이 건물에 없으면 가까운 건물의 위치를 알려 줘요
+function AedInfo({ id }: { id: string }) {
+  const own = AED_AT[id];
+  const near = AED_NEAR[id] ?? [];
+  return (
+    <section className="ct-aed" aria-label="자동심장충격기(AED) 위치">
+      <h3>자동심장충격기(AED)</h3>
+      {!own && <p>학교 목록에 이곳의 AED는 없어요. 지도에서 가까운 건물의 위치예요.</p>}
+      <ul>
+        {own
+          ? own.map((t) => <li key={t}>{t}</li>)
+          : near.flatMap((n) => {
+              const name = BUILDINGS.find((x) => x.id === n)?.shortName;
+              // 기숙사 10층처럼 멀리 올라가야 하는 곳은 빼고 앞의 두 곳만
+              return AED_AT[n].slice(0, 2).map((t) => <li key={n + t}>{`${name} ${t}`}</li>);
+            })}
+      </ul>
+      <p className="ct-source">
+        출처:{" "}
+        <a href={AED_SOURCE_URL} target="_blank" rel="noreferrer">
+          가톨릭대학교 AED 위치 안내<span className="ct-sr"> (새 창)</span>
+        </a>
+        , 2026년 12월 28일 확인
+      </p>
+    </section>
+  );
+}
+
 function BuildingCard({
   buildingId,
   headingRef,
   onClose,
   onWrite,
+  onEnter,
 }: {
   buildingId: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
   onWrite: () => void;
+  onEnter?: () => void;
 }) {
   const b = BUILDINGS.find((x) => x.id === buildingId)!;
   const hid = useId();
@@ -796,6 +852,17 @@ function BuildingCard({
           <li key={d}>{d}</li>
         ))}
       </ul>
+      {onEnter && (
+        <button type="button" className="ct-card-cta ct-card-enter" onClick={onEnter}>
+          실내 둘러보기 · {INDOOR_PLANS[b.id].floorName}
+        </button>
+      )}
+      {b.homepage && (
+        <a className="ct-card-link" href={b.homepage.href} target="_blank" rel="noreferrer">
+          {b.homepage.label} <span aria-hidden="true">↗</span>
+          <span className="ct-sr">(새 창)</span>
+        </a>
+      )}
       <section className="ct-access" aria-label="편의시설과 접근성 안내">
         <h3>
           <span aria-hidden="true">♿</span> 편의시설 · 접근성
@@ -807,6 +874,7 @@ function BuildingCard({
         </ul>
         <p className="ct-source">{ACCESS_SOURCE}</p>
       </section>
+      <AedInfo id={b.id} />
       {SURVEY_2026[b.id] && (
         <section className="ct-survey" aria-label="2026 시설조사 메모">
           <h3>2026 시설조사 메모</h3>

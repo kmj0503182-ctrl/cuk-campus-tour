@@ -3083,6 +3083,11 @@ export class CampusScene {
     }
   }
 
+  // 실내에 들어가 있는 동안 멈춰요
+  setPaused(on: boolean) {
+    this.renderer.setAnimationLoop(on ? null : this.tick);
+  }
+
   dispose() {
     this.renderer.setAnimationLoop(null);
     const el = this.renderer.domElement;

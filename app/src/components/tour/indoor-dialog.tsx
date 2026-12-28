@@ -1,0 +1,92 @@
+import { useEffect, useRef, useState } from "react";
+
+import type { OutfitId } from "../../lib/departments";
+import { INDOOR_PLANS } from "../../lib/indoor-plan";
+import type { CharacterId } from "./characters";
+import type { IndoorScene } from "./indoor-scene";
+
+// 건물 안을 걸어 보는 전체 화면 창
+export function IndoorDialog({ planId, character, outfit, onExit }: { planId: string; character: CharacterId; outfit: OutfitId | null; onExit: () => void }) {
+  const plan = INDOOR_PLANS[planId];
+  const ref = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const scene = useRef<IndoorScene | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [roomId, setRoomId] = useState(plan.rooms[0].id);
+  const room = plan.rooms.find((r) => r.id === roomId);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (d && !d.open) d.showModal();
+    stage.current?.focus();
+    let gone = false;
+    import("./indoor-scene")
+      .then(({ IndoorScene }) => {
+        if (gone || !stage.current) return;
+        scene.current = new IndoorScene(stage.current, plan, {
+          character,
+          outfit,
+          reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+          onRoom: setRoomId,
+          onExit,
+        });
+        setState("ready");
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!gone) setState("failed");
+      });
+    return () => {
+      gone = true;
+      scene.current?.dispose();
+      scene.current = null;
+    };
+  }, [plan, character, outfit, onExit]);
+
+  return (
+    <dialog
+      ref={ref}
+      className="ct-indoor"
+      aria-labelledby="ct-indoor-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onExit();
+      }}
+    >
+      <div ref={stage} className="ct-stage" tabIndex={0} role="region" aria-label={`${plan.title} 실내. 화살표 키나 W, A, S, D 키로 움직이거나 아래 단추로 방까지 걸어갈 수 있어요.`} />
+      <header className="ct-indoor-head">
+        <h2 id="ct-indoor-title">{plan.title}</h2>
+        <button type="button" onClick={onExit}>
+          밖으로 나가기
+        </button>
+      </header>
+      {state !== "ready" && (
+        <p className="ct-veil" role="status">
+          {state === "loading" ? "실내를 준비하는 중이에요…" : "실내를 열지 못했어요. 밖으로 나갔다가 다시 들어와 주세요."}
+        </p>
+      )}
+      <section className="ct-indoor-info" aria-label="실내 안내">
+        <div role="status" aria-live="polite">
+          <strong>{room?.name}</strong>
+          <p>{room?.note}</p>
+        </div>
+        <div className="ct-indoor-go" role="group" aria-label="걸어갈 곳">
+          {plan.rooms
+            .filter((r) => r.goTo)
+            .map((r) => (
+              <button key={r.id} type="button" disabled={state !== "ready"} aria-pressed={r.id === roomId} onClick={() => scene.current?.goTo(r.id)}>
+                {r.name}
+              </button>
+            ))}
+        </div>
+        <p className="ct-indoor-note">
+          {plan.caveat} 출처:{" "}
+          <a href={plan.source.href} target="_blank" rel="noreferrer">
+            {plan.source.label}
+            <span className="ct-sr"> (새 창)</span>
+          </a>
+        </p>
+      </section>
+    </dialog>
+  );
+}
