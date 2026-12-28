@@ -275,7 +275,7 @@ export class IndoorScene {
     }
   }
 
-  // 간이 침대: 낮은 철제 다리, 남색 매트, 벽 쪽 베개. 긴 쪽이 칸막이를 따라 가로로 놓여요
+  // 간이 침대: 낮은 철제 다리, 남색 매트, 통로 쪽 베개. 긴 쪽이 칸막이를 따라 가로로 놓여요
   private buildBeds() {
     for (const b of this.plan.beds ?? []) {
       const { x, z } = this.at(b.at);
@@ -292,7 +292,7 @@ export class IndoorScene {
         this.block({ x1: pillow - 0.175, x2: pillow + 0.175, z1: z - 0.3, z2: z + 0.3 }, 0.09, "#F4F1EA", BED.h),
       );
       this.solids.push(box);
-      this.beds.push({ x, z, head: b.head, box, stand: { x: x - b.head * 0.1, z: z - BED.w / 2 - 0.52 } });
+      this.beds.push({ x, z, head: b.head, box, stand: { x: x + b.head * 0.1, z: z - BED.w / 2 - 0.52 } });
     }
   }
 
@@ -458,7 +458,7 @@ export class IndoorScene {
     if (this.wheels) {
       this.rig.person.visible = false;
       this.rig.group.position.set(b.stand.x, 0, b.stand.z);
-      this.rig.group.rotation.y = (-b.head * Math.PI) / 2;
+      this.rig.group.rotation.y = (b.head * Math.PI) / 2; // 통로 쪽을 봐요
       this.scene.add(this.rig.group);
     } else this.rig.group.visible = false;
     this.avatar.position.set(b.x - b.head * 0.83, 0, b.z);
@@ -482,7 +482,7 @@ export class IndoorScene {
     this.rig.group.visible = this.rig.person.visible = this.shade.visible = true;
     const { head, stand } = this.beds[this.leftBed];
     this.avatar.position.set(stand.x, 0, stand.z);
-    this.avatar.rotation.y = (-head * Math.PI) / 2; // 통로 쪽을 봐요
+    this.avatar.rotation.y = (head * Math.PI) / 2; // 통로 쪽을 봐요
     this.opts.onRest(false);
   }
 
