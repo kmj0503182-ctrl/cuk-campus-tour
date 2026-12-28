@@ -219,6 +219,10 @@ export function frontPoint(b: Building): THREE.Vector3 {
 
 // 벤치 앉는 높이(칸)
 const SEAT_H = 0.4;
+// 4인용 탁자: 상판 길이의 반, 가운데에서 의자까지 거리, 자리 사이 간격의 반
+const TABLE = { half: 0.8, bench: 0.64, seat: 0.4, top: 0.68 };
+// 노란 급경사로에서의 빠르기(평지 = 1)
+const STEEP_PACE = { walk: 0.62, wheel: 0.28 };
 
 const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 경사로나 엘리베이터를 이용해 주세요";
 
@@ -270,7 +274,12 @@ export class CampusScene {
   private flats: { poly: Pt[]; y: number; step: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private bridgeMats: THREE.Material[] = []; // 마리아관 연결부. 그 아래를 지날 때 흐려져요
-  private benches: { x: number; z: number; yaw: number; y: number }[] = [];
+  // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
+  private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
+  private tables: { x: number; z: number; yaw: number; y: number; wood: string }[] = [];
+  private seatGoal = -1; // 눌러서 고른 자리
+  private pace = 1; // 급경사로에서 서서히 느려져요
+  private stride = 0;
   private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
   private leftBench = -1; // 방금 일어난 벤치(충분히 멀어지기 전에는 다시 앉지 않아요)
   private target: THREE.Vector3 | null = null;
@@ -384,6 +393,7 @@ export class CampusScene {
       platforms: this.platforms,
       walkways: this.walkways,
       label: (text, at) => this.addLabel(text, at, "lift"),
+      table: (x, z, yaw, lift, wood) => this.addTable(x, z, yaw, lift, wood),
     });
     for (const [x, z] of [[52.4, -59.6], [59.1, -72.8], [62.2, -57.2]] as Pt[]) this.addLamp(x, z);
     this.buildPlaza();
@@ -1175,16 +1185,8 @@ export class CampusScene {
     this.addLabel(LIBRARY_RAMP.label, new THREE.Vector3(rx, terrainY(rx, rz1) + 2, rz1), "lift");
 
     // 다솜길 야외 테이블
-    const table = (x: number, z: number, yaw: number) => {
-      const y = terrainY(x, z);
-      const c = Math.cos(yaw);
-      const s = Math.sin(yaw);
-      box("#8A6A4C", 1.0, 0.05, 0.34, x, y + 0.26, z, yaw);
-      box("#6F5540", 0.5, 0.26, 0.08, x, y, z, yaw);
-      for (const o of [-0.34, 0.34]) box("#8A6A4C", 1.0, 0.05, 0.13, x + s * o, y + 0.14, z + c * o, yaw);
-    };
-    for (const [x, z] of [[9.9, -3.3], [11.4, -3.3], [12.9, -3.3], [14.4, -3.3], [10.6, -2.3], [12.1, -2.3], [13.6, -2.3]] as Pt[]) table(x, z, 0);
-    for (const [x, z] of [[-1.2, -10.6], [-2.8, -10.7], [-4.4, -10.8]] as Pt[]) table(x, z, 0.1);
+    for (const [x, z] of [[8.7, -5.3], [11.2, -5.3], [13.7, -5.3], [16.2, -5.3], [12.4, -2.7], [14.9, -2.7], [17.4, -2.7]] as Pt[]) this.addTable(x, z, 0);
+    for (const [x, z] of [[-1.3, -11.4], [0.9, -11.4], [3.1, -11.4]] as Pt[]) this.addTable(x, z, 0);
 
     flush();
   }
@@ -1635,8 +1637,8 @@ export class CampusScene {
     box("#E9B32C", 1.1, 0.02, 0.24, -12.4, ty, 8.95);
     // 기둥: 길가 흰 기둥·벽돌 기둥 둘, 안쪽 흰 기둥·벽돌 기둥
     column("#EFEFEB", e0 + 0.25, 11.25, 0.34);
-    column("#A9553F", -11.35, 11.2, 0.44);
-    column("#A9553F", -10.1, 11.2, 0.44);
+    column("#A9553F", -11.35, 11.36, 0.44); // 자동 길찾기가 기둥 안쪽으로 지나갈 틈을 남겨요
+    column("#A9553F", -10.1, 11.36, 0.44);
     column("#A9553F", -10.1, 9.75, 0.36);
     column("#EFEFEB", e0 + 0.2, 9.3, 0.26);
     column("#EFEFEB", -10.75, 9.3, 0.26);
@@ -1700,7 +1702,7 @@ export class CampusScene {
     box("#EDB92E", 0.6, 0.32, 0.4, fx - 1.7, terrainY(fx - 1.7, fz + 0.9), fz + 0.9);
     box("#D9A51F", 0.66, 0.08, 0.46, fx - 1.7, terrainY(fx - 1.7, fz + 0.9) + 0.32, fz + 0.9);
 
-    // 차량 통제: 고깔과 막대, 파란 안내판, 주차 차단기 (사람은 지나갈 수 있어요)
+    // 통행 막음: 고깔과 막대, 파란 안내판, 주차 차단기. 사이로는 지나갈 수 없고 옆 벽돌 단으로 다녀요 (2026-12-28 사용자 확인)
     const cxr = x1 + 0.55;
     const cone = (z: number) => {
       const y = terrainY(cxr, z);
@@ -1718,11 +1720,12 @@ export class CampusScene {
       box("#2A2D31", 0.04, 0.04, c - a, cxr, terrainY(cxr, a) + 0.56, (a + c) / 2);
       box("#F2C230", 0.045, 0.045, 0.18, cxr, terrainY(cxr, a) + 0.558, (a + c) / 2);
     }
-    for (const z of [11.5, 14.25]) {
+    for (const z of [11.5, 12.7, 13.05, 14.25]) {
       const y = terrainY(cxr, z);
       box("#8B9299", 0.05, 0.9, 0.05, cxr, y, z);
       box("#1F5FC0", 0.06, 0.62, 0.22, cxr + 0.02, y + 0.35, z);
     }
+    this.props.push([[cxr - 0.15, 11.78], [cxr + 0.15, 11.78], [cxr + 0.15, 14.7], [cxr - 0.15, 14.7]]);
     const ky = terrainY(x1 + 0.7, 15.3);
     box("#F1F2F2", 0.3, 0.72, 0.3, x1 + 0.7, ky, 15.3);
     box("#2A2D31", 0.32, 0.1, 0.32, x1 + 0.7, ky + 0.72, 15.3);
@@ -1779,10 +1782,28 @@ export class CampusScene {
   }
 
   private addBench(x: number, z: number, yaw: number) {
-    this.benches.push({ x, z, yaw, y: terrainY(x, z) });
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
+    this.benches.push({ x, z, yaw, y: terrainY(x, z), stand: [x + s * 0.72, z + c * 0.72] });
     this.props.push(([[-0.78, -0.3], [0.78, -0.3], [0.78, 0.26], [-0.78, 0.26]] as Pt[]).map(([u, v]) => [x + u * c + v * s, z - u * s + v * c] as Pt));
+  }
+
+  // 두 명씩 마주 앉는 4인용 탁자. 긴 쪽 = x
+  private addTable(x: number, z: number, yaw: number, lift = 0, wood = "#8A6A4C") {
+    const c = Math.cos(yaw);
+    const s = Math.sin(yaw);
+    const at = (u: number, v: number): Pt => [x + u * c + v * s, z - u * s + v * c];
+    const y = terrainY(x, z) + lift;
+    const table = this.tables.length;
+    this.tables.push({ x, z, yaw, y, wood });
+    for (const side of [1, -1]) {
+      for (const u of [-TABLE.seat, TABLE.seat]) {
+        const [sx, sz] = at(u, side * TABLE.bench);
+        this.benches.push({ x: sx, z: sz, yaw: side > 0 ? yaw + Math.PI : yaw, y, stand: at(u, side * (TABLE.bench + 0.52)), table });
+      }
+    }
+    const [h, d] = [TABLE.half, TABLE.bench + 0.14];
+    this.props.push([at(-h, -d), at(h, -d), at(h, d), at(-h, d)]);
   }
 
   // 사진 3987·3988·3990의 벤치: 팔걸이 없이, 곧은 나무 널 등받이·좌판과 S자 무쇠 옆다리. 앞 = +z
@@ -1798,6 +1819,7 @@ export class CampusScene {
       [[-0.235, 0.12], [-0.1, 0.2], [0.05, 0.21], [0.215, 0.12]],
     ];
     for (const b of this.benches) {
+      if (b.table !== undefined) continue;
       const m = new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, b.y, b.z);
       const add = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry) => {
         g.applyMatrix4(m);
@@ -1830,7 +1852,29 @@ export class CampusScene {
       bar.translate(0, 0.2, -0.02);
       add(iron, bar);
     }
-    for (const [list, hex] of [[wood, "#DDAA6B"], [iron, "#1F2327"]] as const) {
+    // 4인용 탁자: 널 상판, 양쪽 긴 의자, A자 다리와 가로대
+    const tableWood = new Map<string, THREE.BufferGeometry[]>();
+    for (const t of this.tables) {
+      const m = new THREE.Matrix4().makeRotationY(t.yaw).setPosition(t.x, t.y, t.z);
+      const list = tableWood.get(t.wood) ?? [];
+      tableWood.set(t.wood, list);
+      const plank = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) => {
+        const g = new THREE.BoxGeometry(w, h, d);
+        g.rotateX(tilt);
+        g.translate(x, y, z);
+        g.applyMatrix4(m);
+        list.push(g);
+      };
+      for (const z of [-0.24, -0.08, 0.08, 0.24]) plank(TABLE.half * 2, 0.05, 0.145, 0, TABLE.top, z);
+      for (const side of [-1, 1]) for (const o of [-0.07, 0.07]) plank(TABLE.half * 2, 0.045, 0.125, 0, SEAT_H, side * (TABLE.bench + o));
+      for (const x of [-0.6, 0.6]) {
+        plank(0.07, 0.07, 0.6, x, TABLE.top - 0.06, 0);
+        plank(0.07, 0.07, TABLE.bench * 2 + 0.24, x, SEAT_H - 0.06, 0);
+        // 비탈에서도 뜨지 않게 다리를 땅속까지 내려요
+        for (const side of [-1, 1]) plank(0.07, 1.02, 0.09, x, TABLE.top - 0.55, side * 0.42, -side * 0.42);
+      }
+    }
+    for (const [list, hex] of [[wood, "#DDAA6B"], [iron, "#1F2327"], ...[...tableWood].map(([h, l]) => [l, h] as const)] as const) {
       const merged = mergeGeometries(list, false);
       for (const g of list) g.dispose();
       if (!merged) continue;
@@ -2019,7 +2063,10 @@ export class CampusScene {
 
   private checkCaution(dt: number) {
     const p = this.avatar.position;
-    const on = this.onWheels && this.isYellow(p.x, p.z);
+    const steep = this.isYellow(p.x, p.z);
+    const pace = steep ? (this.onWheels ? STEEP_PACE.wheel : STEEP_PACE.walk) : 1;
+    this.pace += (pace - this.pace) * Math.min(1, dt * 5);
+    const on = this.onWheels && steep;
     // 길 가장자리에서 깜빡이지 않게, 벗어난 뒤 잠깐 기다렸다 꺼요
     this.cautionHold = on ? 0.6 : Math.max(0, this.cautionHold - dt);
     const show = this.onWheels && this.cautionHold > 0;
@@ -2175,24 +2222,41 @@ export class CampusScene {
     if (this.onWheels) return; // 휠체어 이용자는 옮겨 앉지 않아요
     const p = this.avatar.position;
     const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
+    // 눌러서 고른 자리는 그 앞에 닿으면 앉아요
+    const want = this.benches[this.seatGoal];
+    if (want && goal && Math.hypot(goal.x - want.stand[0], goal.z - want.stand[1]) < 0.1) {
+      if (Math.hypot(p.x - goal.x, p.z - goal.z) < 0.35) this.sitOn(this.seatGoal);
+      return;
+    }
+    const left = this.benches[this.leftBench];
+    // 방금 일어난 자리에서 충분히 멀어지기 전에는 옆자리에도 저절로 앉지 않아요
+    if (left) {
+      if (Math.hypot(p.x - left.x, p.z - left.z) <= (left.table === undefined ? 1.7 : 2.3)) return;
+      this.leftBench = -1;
+    }
+    let near = -1;
+    let best = 1.05;
     this.benches.forEach((b, i) => {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (this.leftBench === i) {
-        if (d > 1.7) this.leftBench = -1;
-        return;
-      }
-      if (this.seated || d > 1.05) return;
-      if (goal && Math.hypot(goal.x - b.x, goal.z - b.z) > 1.5) return;
-      this.seated = { ready: false };
-      this.leftBench = i;
-      this.target = null;
-      this.queue = [];
-      this.pending = null;
-      p.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.58 * CHAR_SCALE, b.z + Math.cos(b.yaw) * 0.02);
-      this.avatar.rotation.y = b.yaw;
-      this.lookYaw = b.yaw;
-      this.sitPose();
+      if (d > best || (goal && Math.hypot(goal.x - b.x, goal.z - b.z) > 1.5)) return;
+      best = d;
+      near = i;
     });
+    if (near >= 0) this.sitOn(near);
+  }
+
+  private sitOn(i: number) {
+    const b = this.benches[i];
+    this.seated = { ready: false };
+    this.leftBench = i;
+    this.seatGoal = -1;
+    this.target = null;
+    this.queue = [];
+    this.pending = null;
+    this.avatar.position.set(b.x + Math.sin(b.yaw) * 0.02, b.y + SEAT_H - 0.58 * CHAR_SCALE, b.z + Math.cos(b.yaw) * 0.02);
+    this.avatar.rotation.y = b.yaw;
+    this.lookYaw = b.yaw;
+    this.sitPose();
   }
 
   // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
@@ -2213,8 +2277,7 @@ export class CampusScene {
     for (const leg of this.rig.legs) leg.position.z = 0;
     const b = this.benches[this.leftBench];
     if (step && b) {
-      const x = b.x + Math.sin(b.yaw) * 0.72;
-      const z = b.z + Math.cos(b.yaw) * 0.72;
+      const [x, z] = b.stand;
       this.avatar.position.set(x, this.surfaceY(x, z), z);
     }
   }
@@ -2397,6 +2460,7 @@ export class CampusScene {
 
   // 다른 높이로 가야 하면 그 방향의 가장 가까운 엘리베이터까지 걸어가고, 도착하면 알림 (타고 나면 다음 엘리베이터로 이어서)
   private routeTo(dest: THREE.Vector3) {
+    this.standUp(); // 앉은 채로 길을 찾으면 탁자에 막혀요
     const ap = this.avatar.position;
     const here = this.level(ap);
     const want = this.level(dest);
@@ -2954,10 +3018,20 @@ export class CampusScene {
         return;
       }
       if (h.object.userData.bench) {
-        let near = this.benches[0];
-        for (const b of this.benches) if (Math.hypot(h.point.x - b.x, h.point.z - b.z) < Math.hypot(h.point.x - near.x, h.point.z - near.z)) near = b;
-        const fx = near.x + Math.sin(near.yaw) * 0.72;
-        const fz = near.z + Math.cos(near.yaw) * 0.72;
+        const far = (b: { x: number; z: number }) => Math.hypot(h.point.x - b.x, h.point.z - b.z);
+        let near = 0;
+        this.benches.forEach((b, i) => {
+          if (far(b) < far(this.benches[near])) near = i;
+        });
+        if (this.seated && this.leftBench === near) return;
+        const [fx, fz] = this.benches[near].stand;
+        this.standUp();
+        const ap = this.avatar.position;
+        if (!this.onWheels && Math.hypot(ap.x - fx, ap.z - fz) < 0.35) {
+          this.sitOn(near);
+          return;
+        }
+        this.seatGoal = near;
         this.routeTo(new THREE.Vector3(fx, terrainY(fx, fz), fz));
         return;
       }
@@ -3072,7 +3146,7 @@ export class CampusScene {
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
       const push = Math.hypot(this.stick.x, this.stick.y);
-      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
+      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * this.pace * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;
@@ -3149,12 +3223,15 @@ export class CampusScene {
     }
 
     const { legs, shins, arms, body, wheels } = this.rig;
+    // 느려진 만큼 발걸음도 천천히
+    this.stride += dt * (0.35 + 0.65 * this.pace);
+    const st = this.stride;
     if (this.onWheels) {
-      const push = walking && !this.reduced ? Math.sin(t * 6) * 0.16 : 0;
+      const push = walking && !this.reduced ? Math.sin(st * 6) * 0.16 : 0;
       for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
       wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
     } else if (!this.seated) {
-      const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
+      const swing = walking && !this.reduced ? Math.sin(st * 11) * 0.55 : 0;
       legs[0].rotation.x = swing;
       legs[1].rotation.x = -swing;
       shins[0].rotation.x = Math.max(0, -swing) * 0.9;
@@ -3165,7 +3242,7 @@ export class CampusScene {
         arms[1].rotation.x = -swing * 0.8;
       }
     }
-    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin(t * 11)) * 0.08 : 0;
+    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin(st * 11)) * 0.08 : 0;
     this.checkCaution(dt);
 
     const desired = this.avatar.position.clone().add(new THREE.Vector3(0, 1, 0));

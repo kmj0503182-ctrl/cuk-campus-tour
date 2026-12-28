@@ -351,13 +351,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     }
     block(-59, -45.2, 8, 8.3);
     // 나무 탁자와 고리 등
-    for (const x of [-56.4, -53.6, -50.8]) {
-      const [g, z] = [ground(x, 18.6) + L, 18.6];
-      cube("#5B4A3E", x, g + 0.26, z, 0.95, 0.05, 0.36);
-      for (const s of [-0.36, 0.36]) cube("#5B4A3E", x, g + 0.14, z + s, 0.95, 0.05, 0.14);
-      for (const s of [-0.32, 0.32]) cube("#4A3B31", x + s, g, z, 0.07, 0.27, 0.62);
-      block(x - 0.48, x + 0.48, z - 0.44, z + 0.44);
-    }
+    for (const x of [-56.4, -53.6, -50.8]) ctx.table(x, 18.2, 0, L, "#5B4A3E");
     for (const x of [-57.8, -52.2, -48.4]) {
       const g = ground(x, 20.4) + 0.05;
       cube("#33383C", x, g, 20.4, 0.12, 2.5, 0.12);
@@ -368,17 +362,16 @@ export function buildAccessDetails(kit: FacadeKit) {
       put("#33383C", ringG);
       block(x - 0.1, x + 0.1, 20.3, 20.5);
     }
-    // 유리 부스
+    // 유리 부스: 네 면이 모두 유리로 막혀 있어요
     {
       const [bx, bz] = [-46.5, 15.8];
       const g = ground(bx, bz);
       cube("#8A7A66", bx, g - 0.05, bz, 1.7, 0.12, 1.2);
-      for (const [ox, oz, w, d] of [[0, -0.5, 1.4, 0.03], [-0.7, 0, 0.03, 1], [0.7, 0, 0.03, 1]]) cube("#BFE0D6", bx + ox, g + 0.07, bz + oz, w, 1.35, d);
+      for (const [ox, oz, w, d] of [[0, -0.5, 1.4, 0.03], [0, 0.5, 1.4, 0.03], [-0.7, 0, 0.03, 1], [0.7, 0, 0.03, 1]]) cube("#BFE0D6", bx + ox, g + 0.07, bz + oz, w, 1.35, d);
       for (const ox of [-0.7, 0.7]) for (const oz of [-0.5, 0.5]) cube("#7FA99B", bx + ox, g + 0.07, bz + oz, 0.05, 1.4, 0.05);
       cube("#CFE6DE", bx, g + 1.45, bz, 1.5, 0.05, 1.1);
-      block(bx - 0.75, bx + 0.75, bz - 0.55, bz - 0.45);
-      block(bx - 0.75, bx - 0.65, bz - 0.55, bz + 0.5);
-      block(bx + 0.65, bx + 0.75, bz - 0.55, bz + 0.5);
+      cube("#7FA99B", bx, g + 0.07, bz + 0.5, 0.04, 1.38, 0.05);
+      block(bx - 0.75, bx + 0.75, bz - 0.55, bz + 0.55);
     }
     // 기숙사 벽 앞 나무 격자
     for (let x = -62; x < -48.6; x += 1.2) {
@@ -459,33 +452,35 @@ export function buildAccessDetails(kit: FacadeKit) {
 
   // ===== 니콜스관 4층 출입구: 둥근 흰 차양 =====
   if (polys.nichols) {
-    const [cx, zf, zb] = [-12.7, -13.7, -9.8];
+    // 앞 사잇길을 편하게 지나다닐 수 있게 폭 2칸, 차양은 얕게 두어요 (2026-12-28 사용자 확인)
+    const [cx, zf, zb] = [-12.7, -13.25, -9.8];
+    const hw = 1;
     const top = ground(-12, -14.3);
-    const f = frame([cx - 1.5, zf], [cx + 1.5, zf], [0, -1]);
-    const zs = -12.7; // 여기부터 언덕에 닿아요. 그 뒤는 아래로 걸어 지나갈 수 있는 연결 통로
-    cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, 3, 2.4, zb - zf);
-    cube("#B9B6AE", cx, top - 1.6, (zf + zs) / 2, 3, 1.4, zs - zf);
-    cube("#E9E8E2", cx, top + 2.1, (zf + zb) / 2, 3.15, 0.14, zb - zf + 0.1);
-    door(f, 1.5, top, 0.03, 1.7, 2, "#8E959A");
+    const f = frame([cx - hw, zf], [cx + hw, zf], [0, -1]);
+    const zs = -12.5; // 여기부터 언덕에 닿아요. 그 뒤는 아래로 걸어 지나갈 수 있는 연결 통로
+    cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, hw * 2, 2.4, zb - zf);
+    cube("#B9B6AE", cx, top - 2.2, (zf + zs) / 2, hw * 2, 2, zs - zf);
+    cube("#C4C1B8", cx, top - 1.2, zf - 0.32, hw * 2, 1.22, 0.7); // 문 앞 참
+    cube("#E9E8E2", cx, top + 2.1, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
+    door(f, hw, top, 0.03, 1.4, 2, "#8E959A");
     // 앞으로 나온 반원 차양과 얇은 기둥
-    const arch = new THREE.CylinderGeometry(1.12, 1.12, 1.15, 14, 1, true, -Math.PI / 2, Math.PI);
+    const arch = new THREE.CylinderGeometry(0.86, 0.86, 0.6, 14, 1, true, -Math.PI / 2, Math.PI);
     arch.rotateX(-Math.PI / 2);
-    arch.translate(1.5, top + 1.9, 0.6);
+    arch.translate(hw, top + 1.9, 0.32);
     put("#F0EFE8", arch, f.m);
-    const face = new THREE.CircleGeometry(1.08, 14, 0, Math.PI);
-    face.translate(1.5, top + 1.9, 0.06);
+    const face = new THREE.CircleGeometry(0.83, 14, 0, Math.PI);
+    face.translate(hw, top + 1.9, 0.06);
     put("#EFE3B6", face, f.m);
     for (const a of [0.25, 0.5, 0.75]) {
-      const rib = new THREE.BoxGeometry(1.05, 0.05, 0.05);
-      rib.translate(0.52, 0, 0);
+      const rib = new THREE.BoxGeometry(0.8, 0.05, 0.05);
+      rib.translate(0.4, 0, 0);
       rib.rotateZ(a * Math.PI);
-      rib.translate(1.5, top + 1.9, 1.15);
+      rib.translate(hw, top + 1.9, 0.6);
       put("#D9D8D2", rib, f.m);
     }
-    box(f, "#D9D8D2", 1.5, top + 1.86, 1.15, 2.24, 0.07, 0.06);
-    for (const s of [-1.06, 1.06]) box(f, "#E4E3DD", 1.5 + s, top - 0.3, 1.13, 0.08, 2.2, 0.08);
-    block(cx - 1.5, cx + 1.5, zf, zs);
-    for (const s of [-1, 1]) block(cx + s * 1.06 - 0.06, cx + s * 1.06 + 0.06, zf - 1.2, zf - 1.06);
+    box(f, "#D9D8D2", hw, top + 1.86, 0.6, 1.72, 0.07, 0.06);
+    for (const s of [-0.8, 0.8]) box(f, "#E4E3DD", hw + s, top - 0.3, 0.58, 0.08, 2.2, 0.08);
+    block(cx - hw, cx + hw, zf - 0.62, zs);
     flush("nichols");
     // 다솔관 쪽 내리막 가장자리의 구리색 등과 검은 낮은 등
     for (const z of [-19.5, -24]) {
@@ -570,7 +565,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     const plateG = sheet(-39.4, -38, 60.15, 60.95, (_, z) => 0.09 - (z - 60.15) * 0.06, 0.4);
     put("#7D4A38", plateG);
     for (let k = 0; k < 4; k++) put("#6A3D2E", sheet(-39.35, -38.05, 60.25 + k * 0.18, 60.28 + k * 0.18, 0.1 - k * 0.011, 0.4));
-    ctx.label("철제 경사로 · 최대 8° · 보수 필요", new THREE.Vector3(-38.7, ground(-38.7, 60.5) + 1.5, 60.5));
+    ctx.label("철제 경사로 · 최대 8°", new THREE.Vector3(-38.7, ground(-38.7, 60.5) + 1.5, 60.5));
     // 정문 왼쪽 인도 끝 콘크리트 블록과 현수막대
     for (const [x, z] of [[-44.4, 65.6], [-45.1, 66], [-45.8, 66.4], [-46.5, 66.8]] as Pt[]) stopper(x, z, null, 0.32);
     const [bx, bz] = [-48.3, 66.4];
