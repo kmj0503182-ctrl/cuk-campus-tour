@@ -24,7 +24,7 @@ export type Varsity = {
   rib: { bg: string; line: string; count: number; gap?: string }; // 시보리 바탕, 줄, 줄 수, 앞 여밈 부분 색
   inside: string; // 깃 사이로 보이는 안쪽
   seam: string; // 여밈선과 박음선
-  button: { fill: string; line: string } | "zip";
+  button: { fill: string; line: string };
   pocket: { kind: "welt" | "bar" | "line"; tilt: number; color: string };
   chest: (ctx: Ctx) => void; // (0, 0)이 글자 가운데 아래
   cord?: boolean; // 골덴 천
@@ -141,34 +141,36 @@ export const VARSITY: Record<VarsityId, Varsity> = {
   public: {
     ...plain,
     base: "#E6E3D8",
-    rib: { bg: GOLD, line: WHITE, count: 2 },
-    inside: "#D8D6CF",
+    rib: { bg: WHITE, line: GOLD, count: 2 },
+    inside: "#A9A9AE",
     seam: "#BDBBB3",
-    button: "zip",
     pocket: { kind: "bar", tilt: 0.42, color: WHITE },
     chest: bigC({ fill: WHITE, line: GOLD }),
     back: (ctx) => {
-      line(ctx, "serif", "PUBLIC", 0, 42, 210, GOLD, 1, 34);
-      line(ctx, "serif", "ADMINISTRATION", 0, 78, 270, GOLD, 1, 14);
-      at(ctx, 0, 210, () => {
-        laurel(ctx, 172, 38, 122, 11, 15, GOLD, 3);
-        fill(
-          ctx,
-          "M0,-114L112,-66L-112,-66ZM-98,-58H98V-46H-98ZM-106,74H106V88H-106ZM-118,92H118V108H-118Z",
-          GOLD,
-        );
-        fill(ctx, "M0,-98L68,-72H-68Z", "#F6E7BC");
-        for (let i = 0; i < 6; i++) {
-          const x = -85 + i * 34;
-          fill(
-            ctx,
-            `M${x - 13},-42H${x + 13}V-34H${x - 13}ZM${x - 9},-34H${x + 9}V66H${x - 9}ZM${x - 13},66H${x + 13}V74H${x - 13}Z`,
-            GOLD,
+      line(ctx, "serif", "PUBLIC", 0, 40, 200, GOLD, 0, 42);
+      line(ctx, "serif", "ADMINISTRATION", 0, 76, 258, GOLD, 0, 8);
+      at(ctx, 0, 206, () => {
+        laurel(ctx, 146, 36, 130, 12, 13, GOLD, 2);
+        // 금색 테두리에 크림색을 채운 신전
+        const parts = [
+          "M0,-116L106,-70H-106Z",
+          "M-96,-70H96V-54H-96Z",
+          "M-92,64H92V82H-92Z",
+          "M-112,82H112V106H-112Z",
+        ];
+        for (const x of [-72, -24, 24, 72])
+          parts.push(
+            `M${x - 15},-54H${x + 15}V-42H${x - 15}Z`,
+            `M${x - 11},-42H${x + 11}V64H${x - 11}Z`,
           );
-          stroke(ctx, `M${x - 3},-28V60M${x + 3},-28V60`, 1.6, "#F6E7BC");
+        for (const d of parts) {
+          fill(ctx, d, "#FFF0C4");
+          stroke(ctx, d, 6, GOLD);
         }
+        stroke(ctx, "M-62,-80H34M50,-80H56", 5, GOLD);
       });
-      fill(ctx, "M-130,330H130V362H-130Z", GOLD);
+      stroke(ctx, "M-124,338H124M-124,370H124", 3, GOLD);
+      line(ctx, "serif", "CATHOLIC UNIV OF KOREA", 0, 362, 250, GOLD, 1, 4);
     },
   },
 
@@ -216,9 +218,9 @@ export const VARSITY: Record<VarsityId, Varsity> = {
   // 경영학과: 날개 달린 B
   business: {
     ...plain,
-    chest: bigC({ fill: WHITE, line: "#CDB67C" }),
+    chest: bigC({ fill: WHITE, line: GOLD }),
     back: (ctx) => {
-      catholic(ctx, { fill: WHITE });
+      catholic(ctx, { fill: "#FFFDF4", line: GOLD });
       at(ctx, 0, 234, () => {
         ctx.scale(0.46, 0.46);
         ctx.translate(-340, -285);
@@ -230,10 +232,13 @@ export const VARSITY: Record<VarsityId, Varsity> = {
           "M334,452C356,448 380,440 404,430L396,466C376,484 350,490 336,480Z",
           "M446,310L522,290L516,330C500,380 490,430 474,480L464,506L416,508C440,450 462,390 470,334L448,334Z",
         ];
-        for (const d of feathers) fill(ctx, d, "#F0DFA8");
+        for (const d of feathers) {
+          stroke(ctx, d, 16, GOLD);
+          fill(ctx, d, "#FFF8E0");
+        }
       });
-      line(ctx, "serif", "THE CATHOLIC UNIVERSITY OF KOREA", 0, 376, 330, GOLD, 2);
-      line(ctx, "serif", "BUSINESS ADMINISTRATION", 0, 406, 245, GOLD, 2);
+      line(ctx, "serif", "THE CATHOLIC UNIVERSITY OF KOREA", 0, 378, 400, GOLD, 1);
+      line(ctx, "serif", "BUSINESS ADMINISTRATION", 0, 412, 290, GOLD, 1);
     },
   },
 
@@ -719,20 +724,12 @@ export function drawVarsity(ctx: Ctx, v: Varsity, W: number, H: number) {
   ctx.fillRect(W - 84, H * 0.855, 84, H * 0.145);
   ctx.fillStyle = v.seam;
   ctx.fillRect(0, H * 0.855, W, 3);
-  // 여밈선과 단추(또는 지퍼). 단추는 선에서 조금 왼쪽 가슴 쪽으로 달려 있어요
+  // 여밈선과 단추. 단추는 선에서 조금 왼쪽 가슴 쪽으로 달려 있어요
   ctx.fillRect(0, 0, 3, H);
   ctx.fillRect(W - 3, 0, 3, H);
-  if (v.button === "zip") {
-    ctx.fillStyle = "#A8A69E";
-    for (let y = H * 0.2; y < H * 0.95; y += 9) {
-      ctx.fillRect(0, y, 8, 5);
-      ctx.fillRect(W - 8, y + 4, 8, 5);
-    }
-  } else {
-    for (const y of [0.24, 0.38, 0.52, 0.66, 0.8, 0.884, 0.925]) {
-      circle(ctx, y > 0.85 ? 12 : 16, 0, v.button.fill, 30, H * y);
-      circle(ctx, y > 0.85 ? 12 : 16, 4, v.button.line, 30, H * y);
-    }
+  for (const y of [0.24, 0.38, 0.52, 0.66, 0.8, 0.884, 0.925]) {
+    circle(ctx, y > 0.85 ? 12 : 16, 0, v.button.fill, 30, H * y);
+    circle(ctx, y > 0.85 ? 12 : 16, 4, v.button.line, 30, H * y);
   }
   // 깃 아래로 비치는 몸판을 깃과 같은 색으로 칠해서 이음새를 매끈하게
   ctx.fillStyle = bg;
