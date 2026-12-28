@@ -289,6 +289,9 @@ export const SURVEY_2026: Record<string, string[]> = {
 
 // 화면의 "출처·라이선스" 대화상자에 그대로 보여 줘요. 새 자료를 쓰면 여기에 한 줄 추가해 주세요.
 export type Credit = { what: string; source: string; license?: string; href?: string };
+// 수정 사항을 받는 연락처(화면 아래 '수정 제안')
+export const CONTACT_EMAIL = "kmj0503182@gmail.com";
+
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
 export const CREDITS: Credit[] = [
   {

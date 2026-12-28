@@ -4,9 +4,24 @@ import type { OutfitId } from "../../lib/departments";
 import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CharacterId } from "./characters";
 import type { IndoorScene } from "./indoor-scene";
+import { CameraIcon } from "./photo-dialog";
 
 // 건물 안을 걸어 보는 전체 화면 창
-export function IndoorDialog({ planId, character, outfit, onExit }: { planId: string; character: CharacterId; outfit: OutfitId | null; onExit: () => void }) {
+export function IndoorDialog({
+  planId,
+  character,
+  outfit,
+  paused,
+  onPhoto,
+  onExit,
+}: {
+  planId: string;
+  character: CharacterId;
+  outfit: OutfitId | null;
+  paused: boolean;
+  onPhoto: (take: () => { shot: HTMLCanvasElement; place: string } | undefined) => void;
+  onExit: () => void;
+}) {
   const plan = INDOOR_PLANS[planId];
   const ref = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -45,6 +60,10 @@ export function IndoorDialog({ planId, character, outfit, onExit }: { planId: st
     };
   }, [plan, character, outfit, onExit]);
 
+  useEffect(() => {
+    if (state === "ready") scene.current?.setPaused(paused);
+  }, [paused, state]);
+
   return (
     <dialog
       ref={ref}
@@ -58,6 +77,15 @@ export function IndoorDialog({ planId, character, outfit, onExit }: { planId: st
       <div ref={stage} className="ct-stage" tabIndex={0} role="region" aria-label={`${plan.title} 실내. 화살표 키나 W, A, S, D 키로 움직이거나 아래 단추로 방까지 걸어갈 수 있어요.`} />
       <header className="ct-indoor-head">
         <h2 id="ct-indoor-title">{plan.title}</h2>
+        <button
+          type="button"
+          className="ct-indoor-photo"
+          disabled={state !== "ready"}
+          onClick={() => onPhoto(() => scene.current ? { shot: scene.current.takePhoto(), place: plan.title } : undefined)}
+        >
+          <CameraIcon />
+          인증샷
+        </button>
         <button type="button" onClick={onExit}>
           밖으로 나가기
         </button>

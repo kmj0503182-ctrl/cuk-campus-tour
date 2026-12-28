@@ -9,6 +9,7 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
@@ -3123,6 +3124,22 @@ export class CampusScene {
     if (!on) {
       this.keys.clear();
       this.stick = { x: 0, y: 0 };
+    }
+  }
+
+  // 인증샷: 지금 보이는 장면(이름표와 도착 표시는 빼고)과 그 자리의 이름
+  takePhoto() {
+    const draw = () => {
+      this.seeThrough.update(0, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced);
+      this.seeThrough.render(this.renderer, this.scene, this.camera);
+    };
+    this.marker.visible = false;
+    try {
+      const { x, z } = this.avatar.position;
+      return { shot: snapFrame(this.renderer, draw), place: this.placeName(x, z) ?? "성심교정" };
+    } finally {
+      this.marker.visible = true;
+      draw(); // 크기를 되돌리면 화면이 지워져서 바로 다시 그려요
     }
   }
 
