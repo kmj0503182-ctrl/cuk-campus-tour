@@ -230,6 +230,7 @@ export type FacadeContext = {
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
   label: (text: string, at: THREE.Vector3) => void;
+  table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자
 };
 
 type Frame = {
