@@ -780,7 +780,9 @@
 .ct-dialog--varsity { width: min(400px, calc(100vw - 28px)); word-break: keep-all; }
 .ct-dialog--varsity .ct-x { position: absolute; top: 12px; right: 12px; }
 .ct-dialog--varsity h2 { padding: 0 40px; line-height: 1.4; margin-bottom: 16px; }
-.ct-dialog--varsity h2 span { display: inline-block; }
+.ct-dialog--varsity :is(h2, .ct-help-close) span { display: inline-block; }
+/* 긴 학과 이름은 닫기 버튼 아래 줄에 조금 작게 */
+.ct-dialog--varsity h2[data-long="true"] { padding: 36px 0 0; font-size: clamp(1rem, 5.2vw, 1.35rem); }
 .ct-dialog--varsity .ct-help-close { line-height: 1.35; }
 .ct-dept {
   width: 100%;
