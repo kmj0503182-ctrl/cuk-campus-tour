@@ -8,6 +8,7 @@ import geoJson from "../../lib/campus-geo.json";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { SeeThrough } from "./see-through";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
@@ -273,7 +274,7 @@ export class CampusScene {
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private flats: { poly: Pt[]; y: number; step: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
-  private bridgeMats: THREE.Material[] = []; // 마리아관 연결부. 그 아래를 지날 때 흐려져요
+  private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무에 구멍을 내요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
   private tables: { x: number; z: number; yaw: number; y: number; wood: string }[] = [];
@@ -423,6 +424,7 @@ export class CampusScene {
     );
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker);
+    this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.memoGroup, this.marker]);
 
     // 정문 바깥에서 캠퍼스를 바라보며 시작
     const start = frontPoint(BUILDINGS[0]);
@@ -1505,7 +1507,6 @@ export class CampusScene {
     const ceiling = mat("#E9E9E5");
     const trim = mat(b.roof);
     const lintel = mat("#8F4636");
-    this.bridgeMats.push(side, roof, ceiling, trim, lintel);
     const group = new THREE.Group();
     const block = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roof, ceiling, side, side]);
     block.position.set(cx, bottom + h / 2, cz);
@@ -1567,7 +1568,6 @@ export class CampusScene {
       this.sideMats.push(nSide);
       const nRoof = mat(nic.roof);
       const soffit = mat("#4A3A30");
-      this.bridgeMats.push(nSide, nRoof, soffit);
       const over = new THREE.Mesh(new THREE.BoxGeometry(e1 - e0, nh, 9.55 - q0), [nSide, nSide, nRoof, soffit, nSide, nSide]);
       over.position.set((e0 + e1) / 2, bottom + nh / 2, (q0 + 9.55) / 2);
       over.castShadow = true;
@@ -1764,21 +1764,6 @@ export class CampusScene {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.23), new THREE.MeshBasicMaterial({ map: tex }));
     sign.position.set(x, y, z);
     this.scene.add(sign);
-  }
-
-  // 다리 아래에 있으면 위쪽 건물이 캐릭터를 가리지 않게 흐려요
-  private fadeBridge() {
-    if (!this.bridgeMats.length) return;
-    const p = this.avatar.position;
-    const { x, z } = UNDERPASS.bridge;
-    const under = !this.fp && p.x > x[0] - 2.2 && p.x < x[1] + 1 && p.z > UNDERPASS.entrance.z[0] && p.z < z[1];
-    for (const m of this.bridgeMats) {
-      if (m.transparent === under) continue;
-      m.transparent = under;
-      m.opacity = under ? 0.22 : 1;
-      m.depthWrite = !under;
-      m.needsUpdate = true;
-    }
   }
 
   private addBench(x: number, z: number, yaw: number) {
@@ -2998,6 +2983,7 @@ export class CampusScene {
     this.ray.setFromCamera(this.pointer, this.camera);
     const hits = this.ray.intersectObjects([...this.pickables, this.ground], true);
     for (const h of hits) {
+      if (!h.object.userData.bench && this.seeThrough.hides(h.point, h.object === this.ground)) continue;
       if (h.object.userData.memoZone) {
         this.routeTo(this.plazaPoint());
         this.cb.onMemoZone();
@@ -3194,7 +3180,6 @@ export class CampusScene {
       const y = this.surfaceY(p.x, p.z);
       p.y = this.stairSurfaceY(p.x, p.z) === null && Math.abs(p.y - y) < 0.05 ? y : p.y + (y - p.y) * Math.min(1, dt * 18);
     }
-    this.fadeBridge();
     // 엘리베이터 앞에 도착하면 알림 (떠났다가 다시 오면 또 알림)
     const ap = this.avatar.position;
     const lvNow = this.level(ap);
@@ -3271,6 +3256,7 @@ export class CampusScene {
       (this.marker.material as THREE.MeshBasicMaterial).opacity = this.markerLife * 0.8;
     }
 
+    this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced);
     this.updatePlaceLabels(dt);
     this.renderer.render(this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
