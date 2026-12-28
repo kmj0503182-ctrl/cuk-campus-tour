@@ -293,6 +293,7 @@ export class CampusScene {
   private seatGoal = -1; // 눌러서 고른 자리
   private pace = 1; // 급경사로에서 서서히 느려져요
   private stride = 0;
+  private resting: Rig | null = null; // 휠체어에서 벤치로 옮겨 앉은 몸. 휠체어(rig)는 그동안 벤치 옆에 있어요
   private seated: { ready: boolean } | null = null; // ready: 앉은 뒤 이동 키를 한 번 뗐는지
   private leftBench = -1; // 방금 일어난 벤치(충분히 멀어지기 전에는 다시 앉지 않아요)
   private target: THREE.Vector3 | null = null;
@@ -2102,7 +2103,7 @@ export class CampusScene {
       const d = Math.atan2(Math.sin(walkYaw - this.lookYaw), Math.cos(walkYaw - this.lookYaw));
       this.lookYaw += d * Math.min(1, dt * 4);
     }
-    const eye = (this.onWheels ? 1.95 : 2.2) * CHAR_SCALE;
+    const eye = (this.onWheels && !this.seated ? 1.95 : 2.2) * CHAR_SCALE;
     const cp = Math.cos(this.lookPitch);
     const fx = Math.sin(this.lookYaw) * cp;
     const fz = Math.cos(this.lookYaw) * cp;
@@ -2143,8 +2144,9 @@ export class CampusScene {
 
   setCharacter(id: CharacterId) {
     if (id === this.character) return;
-    if (id === "wheel") {
-      this.standUp();
+    // 앉아 있으면 그대로 앉은 채 휠체어만 옆에 생겨요. 턱 위의 자리에서는 일어나요
+    if (id === "wheel" && this.seated && this.stepAt(...this.benches[this.leftBench].stand)) this.standUp();
+    if (id === "wheel" && !this.seated) {
       const p = this.avatar.position;
       // 계단이나 단 위에서 바꾸면 갇히지 않게 가까운 평지로 옮겨요
       if (this.stairSurfaceY(p.x, p.z) !== null) {
@@ -2233,7 +2235,6 @@ export class CampusScene {
 
   // 벤치에 가까이 가면 저절로 앉아요. 지나가는 길(자동 이동 중 목적지가 멀 때)에는 앉지 않아요.
   private trySit() {
-    if (this.onWheels) return; // 휠체어 이용자는 옮겨 앉지 않아요
     const p = this.avatar.position;
     const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
     // 눌러서 고른 자리는 그 앞에 닿으면 앉아요
@@ -2252,7 +2253,7 @@ export class CampusScene {
     let best = 1.05;
     this.benches.forEach((b, i) => {
       const d = Math.hypot(p.x - b.x, p.z - b.z);
-      if (d > best || (goal && Math.hypot(goal.x - b.x, goal.z - b.z) > 1.5)) return;
+      if (d > best || (this.onWheels && this.stepAt(...b.stand)) || (goal && Math.hypot(goal.x - b.x, goal.z - b.z) > 1.5)) return;
       best = d;
       near = i;
     });
@@ -2273,20 +2274,61 @@ export class CampusScene {
     this.sitPose();
   }
 
+  // 휠체어를 세워 둘 자리: 의자 양옆, 막혀 있으면 앞쪽
+  private parkSpot(b: { x: number; z: number; yaw: number; y: number; stand: Pt }): Pt {
+    const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
+    for (const [u, v] of [[1.32, 0.12], [-1.32, 0.12], [1.05, 0.95], [-1.05, 0.95]]) {
+      const [x, z] = [b.x + u * c + v * s, b.z - u * s + v * c];
+      if (!this.blocked(x, z) && !this.stepAt(x, z) && Math.abs(this.surfaceY(x, z) - b.y) < 0.3) return [x, z];
+    }
+    return b.stand;
+  }
+
+  // 휠체어는 옆에 세워 두고 몸만 옮겨 앉아요
+  private leaveChair() {
+    const b = this.benches[this.leftBench];
+    if (!b) return;
+    this.resting = buildCharacter(this.character, this.outfit, true);
+    this.avatar.add(this.resting.group);
+    this.rig.person.visible = false;
+    const [x, z] = this.parkSpot(b);
+    const chair = this.rig.group;
+    this.scene.add(chair);
+    chair.position.set(x, this.surfaceY(x, z), z);
+    chair.rotation.y = b.yaw;
+    chair.scale.setScalar(CHAR_SCALE);
+  }
+
+  private backToChair() {
+    if (!this.resting) return;
+    this.avatar.remove(this.resting.group);
+    disposeRig(this.resting);
+    this.resting = null;
+    const chair = this.rig.group;
+    this.avatar.add(chair);
+    chair.position.set(0, 0, 0);
+    chair.rotation.y = 0;
+    chair.scale.setScalar(1);
+    this.rig.person.visible = true;
+  }
+
   // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
   private sitPose() {
-    for (const leg of this.rig.legs) {
+    if (this.onWheels && !this.resting) this.leaveChair();
+    const rig = this.resting ?? this.rig;
+    for (const leg of rig.legs) {
       leg.rotation.x = -1.5;
       leg.position.z = 0.2;
     }
-    for (const shin of this.rig.shins) shin.rotation.x = 1.45;
-    for (const arm of this.rig.arms) arm.rotation.x = -0.55;
-    this.rig.body.position.y = 0;
+    for (const shin of rig.shins) shin.rotation.x = 1.45;
+    for (const arm of rig.arms) arm.rotation.x = -0.55;
+    rig.body.position.y = 0;
   }
 
   private standUp(step = true) {
     if (!this.seated) return;
     this.seated = null;
+    this.backToChair();
     for (const g of [...this.rig.legs, ...this.rig.shins, ...this.rig.arms]) g.rotation.x = 0;
     for (const leg of this.rig.legs) leg.position.z = 0;
     const b = this.benches[this.leftBench];
@@ -2981,6 +3023,7 @@ export class CampusScene {
   // 고른 캐릭터와 옷에 맞춰 모델을 다시 만들어요
   private dressAvatar() {
     const wasSeated = this.seated !== null;
+    this.backToChair();
     if (this.rig) {
       this.avatar.remove(this.rig.group);
       disposeRig(this.rig);
@@ -3174,8 +3217,12 @@ export class CampusScene {
         if (this.seated && this.leftBench === near) return;
         const [fx, fz] = this.benches[near].stand;
         this.standUp();
+        if (this.onWheels && this.stepAt(fx, fz)) {
+          this.notice(STEP_NOTICE);
+          return;
+        }
         const ap = this.avatar.position;
-        if (!this.onWheels && Math.hypot(ap.x - fx, ap.z - fz) < 0.35) {
+        if (Math.hypot(ap.x - fx, ap.z - fz) < 0.35) {
           this.sitOn(near);
           return;
         }
