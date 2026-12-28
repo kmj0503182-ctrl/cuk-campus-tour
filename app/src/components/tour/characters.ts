@@ -19,6 +19,7 @@ export const CHARACTERS: { id: CharacterId; color: string; hair: string }[] = [
 
 export type Rig = {
   group: THREE.Group;
+  person: THREE.Object3D; // 사람만. 휠체어 캐릭터는 이것을 숨기면 빈 휠체어가 남아요
   body: THREE.Object3D; // 걸을 때 위아래로 움직이는 몸통
   legs: THREE.Object3D[]; // 엉덩이 관절 (휠체어는 앉은 자세로 고정이라 빈 배열)
   shins: THREE.Object3D[]; // 무릎 아래
@@ -253,8 +254,8 @@ function buildHands(pose: ArmPose): Part[] {
   return [1, -1].map((s) => carve(mirror(hand, s), boxFor(s, box), 0.036, SKIN, () => [s > 0 ? BONE.armL : BONE.armR, 0, 0]));
 }
 
-function buildTop(id: CharacterId, outfit: OutfitId | null): { solid: Part[]; print: Part | null } {
-  const seated = id === "wheel";
+function buildTop(id: CharacterId, outfit: OutfitId | null, resting = false): { solid: Part[]; print: Part | null } {
+  const seated = id === "wheel" && !resting;
   const body = bodyShape(seated, outfit !== null);
   const torso = bodySdf(body);
   const pose = seated ? ARM_SEAT : ARM_STAND;
@@ -359,7 +360,7 @@ function buildTop(id: CharacterId, outfit: OutfitId | null): { solid: Part[]; pr
       solid.push(strap(line, 0.013, 0.012, () => new THREE.Vector3(0, 0, 1), "#23804E", onBody, 12, 6));
     }
   }
-  if (!seated) solid.push(...buildBag(torso, f));
+  if (!seated && !resting) solid.push(...buildBag(torso, f));
   return { solid, print: null };
 }
 
@@ -553,8 +554,8 @@ const hairs = new Map<CharacterId, Part>();
 
 const copy = (p: Part): Part => ({ ...p, col: p.col.slice() });
 
-function model(id: CharacterId, outfit: OutfitId | null): Model {
-  const key = `${id}-${outfit}`;
+function model(id: CharacterId, outfit: OutfitId | null, resting: boolean): Model {
+  const key = `${id}-${outfit}-${resting}`;
   const hit = cache.get(key);
   if (hit) return hit;
   face ??= buildFace();
@@ -564,8 +565,8 @@ function model(id: CharacterId, outfit: OutfitId | null): Model {
     hair = carve(hairSdf(style), [[-0.76, style.low - 0.06, -0.72], [0.76, 2.86, 0.68]], 0.037, CHARACTERS.find((c) => c.id === id)!.hair, onBody, 0.3);
     hairs.set(id, hair);
   }
-  const top = buildTop(id, outfit);
-  const parts = [...face.map(copy), copy(hair), ...top.solid, ...buildLegs(id === "wheel")];
+  const top = buildTop(id, outfit, resting);
+  const parts = [...face.map(copy), copy(hair), ...top.solid, ...buildLegs(id === "wheel" && !resting)];
   shade(top.print ? [...parts, top.print] : parts);
   const made = { skin: merge(parts), print: top.print && merge([top.print]) };
   cache.set(key, made);
@@ -592,12 +593,15 @@ function clay(extra: THREE.MeshStandardMaterialParameters) {
   return m;
 }
 
-export function buildCharacter(id: CharacterId, outfit: OutfitId | null): Rig {
-  const { skin, print } = model(id, outfit);
+/** resting: 벤치에 옮겨 앉거나 침대에 누울 때 쓰는 몸. 휠체어와 가방이 없고 다리를 움직일 수 있어요 */
+export function buildCharacter(id: CharacterId, outfit: OutfitId | null, resting = false): Rig {
+  const { skin, print } = model(id, outfit, resting);
   const group = new THREE.Group();
+  const person = new THREE.Group();
+  group.add(person);
   const bones = Array.from({ length: 7 }, () => new THREE.Bone());
   const [body, armL, armR, legR, shinR, legL, shinL] = bones;
-  group.add(body, legR, legL);
+  person.add(body, legR, legL);
   body.add(armL, armR);
   armL.position.set(...SHOULDER);
   armR.position.set(-SHOULDER[0], SHOULDER[1], SHOULDER[2]);
@@ -609,13 +613,14 @@ export function buildCharacter(id: CharacterId, outfit: OutfitId | null): Rig {
 
   const mesh = new THREE.SkinnedMesh(share(skin), clay({ roughness: 0.68 }));
   mesh.frustumCulled = false;
-  group.add(mesh);
+  person.add(mesh);
   group.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
   if (print && outfit) body.add(new THREE.Mesh(share(print), clay({ map: bodyTexture(outfit), roughness: 0.78 })));
 
   const wheels: THREE.Object3D[] = [];
-  if (id === "wheel") {
+  const walks = id !== "wheel" || resting;
+  if (!walks) {
     chair ??= { frame: merge(buildFrame()), big: [-1, 1].map((s) => merge([...buildWheel(true), ...handRim(s)])), caster: merge(buildWheel(false)) };
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
     group.add(new THREE.Mesh(share(chair.frame), m));
@@ -641,8 +646,7 @@ export function buildCharacter(id: CharacterId, outfit: OutfitId | null): Rig {
     }
   }
   group.traverse((o) => (o.castShadow = true));
-  const walks = id !== "wheel";
-  return { group, body, legs: walks ? [legR, legL] : [], shins: walks ? [shinR, shinL] : [], arms: [armL, armR], wheels };
+  return { group, person, body, legs: walks ? [legR, legL] : [], shins: walks ? [shinR, shinL] : [], arms: [armL, armR], wheels };
 }
 
 export function disposeRig(rig: Rig) {

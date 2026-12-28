@@ -28,6 +28,7 @@ export function IndoorDialog({
   const scene = useRef<IndoorScene | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [roomId, setRoomId] = useState(plan.rooms[0].id);
+  const [lying, setLying] = useState(false);
   const room = plan.rooms.find((r) => r.id === roomId);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function IndoorDialog({
           outfit,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onRoom: setRoomId,
+          onRest: setLying,
           onExit,
         });
         setState("ready");
@@ -95,8 +97,8 @@ export function IndoorDialog({
       )}
       <section className="ct-indoor-info" aria-label="실내 안내">
         <div role="status" aria-live="polite">
-          <strong>{room?.name}</strong>
-          <p>{room?.note}</p>
+          <strong>{lying ? "간이 침대" : room?.name}</strong>
+          <p>{lying ? `누워서 쉬는 중이에요. ${character === "wheel" ? "휠체어는 침대 옆에 세워 뒀어요. " : ""}다시 움직이면 일어나요.` : room?.note}</p>
         </div>
         <div className="ct-indoor-go" role="group" aria-label="걸어갈 곳">
           {plan.rooms
@@ -106,15 +108,24 @@ export function IndoorDialog({
                 {r.name}
               </button>
             ))}
+          {plan.beds && (
+            <button type="button" disabled={state !== "ready"} aria-pressed={lying} onClick={() => scene.current?.goToBed()}>
+              침대에 눕기
+            </button>
+          )}
         </div>
         <details className="ct-indoor-note">
           <summary>배치 안내와 출처</summary>
           <p>
             {plan.caveat} 출처:{" "}
-            <a href={plan.source.href} target="_blank" rel="noreferrer">
-              {plan.source.label}
-              <span className="ct-sr"> (새 창)</span>
-            </a>
+            {plan.source.href ? (
+              <a href={plan.source.href} target="_blank" rel="noreferrer">
+                {plan.source.label}
+                <span className="ct-sr"> (새 창)</span>
+              </a>
+            ) : (
+              plan.source.label
+            )}
           </p>
         </details>
       </section>

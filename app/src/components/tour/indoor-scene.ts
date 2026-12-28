@@ -17,6 +17,7 @@ const WALL_H = 1.15; // 안이 보이게 벽을 낮게 잘라 그려요
 const WALL_T = 0.2;
 const BODY = 0.34; // 벽과 가구에서 떨어지는 거리(m)
 const CELL = 0.25;
+const BED = { w: 0.8, l: 1.8, h: 0.42 }; // 간이 침대
 const SPOT_COLOR = { lift: "#3B78C2", toilet: "#7A5BB5", exit: "#1E8A4C", aed: "#C22F2F", gate: "#24508A" } as const;
 
 export class IndoorScene {
@@ -46,12 +47,18 @@ export class IndoorScene {
   private rolled = 0;
   private leaving = false;
   private wheels: boolean;
+  private shade: THREE.Mesh; // 발밑 그림자
+  private beds: { x: number; z: number; head: 1 | -1; stand: V2; box: Box }[] = [];
+  private bedMeshes: THREE.Mesh[] = [];
+  private bedGoal = -1; // 눌러서 고른 침대
+  private leftBed = -1; // 방금 일어난 침대(멀어지기 전에는 저절로 다시 눕지 않아요)
+  private lying: { rig: Rig; ready: boolean } | null = null; // ready: 누운 뒤 이동 키를 한 번 뗐는지
   private resizeObs: ResizeObserver;
 
   constructor(
     private container: HTMLElement,
     private plan: IndoorPlan,
-    private opts: { character: CharacterId; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onExit: () => void },
+    private opts: { character: CharacterId; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onExit: () => void },
   ) {
     this.wheels = opts.character === "wheel";
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -85,7 +92,7 @@ export class IndoorScene {
 
     this.rig = buildCharacter(opts.character, opts.outfit);
     this.rig.group.scale.setScalar(PERSON);
-    const shade = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: "#3A2F25", transparent: true, opacity: 0.2, depthWrite: false }));
+    const shade = this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: "#3A2F25", transparent: true, opacity: 0.2, depthWrite: false }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
     this.avatar.add(this.rig.group, shade);
@@ -119,6 +126,14 @@ export class IndoorScene {
     this.resizeObs.observe(container);
     this.resize();
     this.renderer.setAnimationLoop(this.tick);
+  }
+
+  // 가장 가까운 침대로 걸어가 누워요
+  goToBed() {
+    if (this.lying) return;
+    const p = this.avatar.position;
+    const far = (i: number) => Math.hypot(this.beds[i].stand.x - p.x, this.beds[i].stand.z - p.z);
+    this.toBed(this.beds.reduce((best, _, i) => (far(i) < far(best) ? i : best), 0));
   }
 
   // 방 바로가기: 걸어서 이동해요
@@ -157,6 +172,7 @@ export class IndoorScene {
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
     this.controls.dispose();
+    this.getUp();
     this.avatar.remove(this.rig.group);
     disposeRig(this.rig);
     this.scene.traverse((o) => {
@@ -186,14 +202,14 @@ export class IndoorScene {
     return m;
   }
 
-  // 대리석 바닥 타일
+  // 바닥 타일
   private tiles(w: number, d: number) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d")!;
-    g.fillStyle = "#EADFCF";
+    g.fillStyle = this.plan.floor.base;
     g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = "#D3C5B0";
+    g.strokeStyle = this.plan.floor.line;
     g.lineWidth = 2;
     g.strokeRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
@@ -264,11 +280,34 @@ export class IndoorScene {
     }
   }
 
+  // 간이 침대: 낮은 철제 다리, 남색 매트, 통로 쪽 베개. 긴 쪽이 칸막이를 따라 가로로 놓여요
+  private buildBeds() {
+    for (const b of this.plan.beds ?? []) {
+      const { x, z } = this.at(b.at);
+      const box = { x1: x - BED.l / 2, x2: x + BED.l / 2, z1: z - BED.w / 2, z2: z + BED.w / 2 };
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const [lx, lz] = [x + sx * (BED.l / 2 - 0.12), z + sz * (BED.w / 2 - 0.06)];
+          this.block({ x1: lx - 0.025, x2: lx + 0.025, z1: lz - 0.025, z2: lz + 0.025 }, BED.h - 0.1, "#8E979F");
+        }
+      }
+      const pillow = x + b.head * (BED.l / 2 - 0.225);
+      this.bedMeshes.push(
+        this.block(box, 0.12, "#2F4468", BED.h - 0.12),
+        this.block({ x1: pillow - 0.175, x2: pillow + 0.175, z1: z - 0.3, z2: z + 0.3 }, 0.09, "#F4F1EA", BED.h),
+      );
+      this.solids.push(box);
+      this.beds.push({ x, z, head: b.head, box, stand: { x: x + b.head * 0.1, z: z - BED.w / 2 - 0.52 } });
+    }
+  }
+
   private buildFurniture() {
+    this.buildBeds();
     const wood = "#C79A6B";
     for (const b of this.plan.blocks) {
       const box = this.box(b.area);
-      this.block(box, b.height, b.color);
+      const m = this.block(box, b.height, b.color);
+      if (b.faint) Object.assign(m.material, { transparent: true, opacity: 0.4, depthWrite: false });
       this.solids.push(box);
     }
     if (this.wheels) for (const n of this.plan.narrow) this.solids.push(this.box(n));
@@ -356,7 +395,7 @@ export class IndoorScene {
       this.spotLabels.push(o);
     }
     const [x1, , x2, y2] = this.plan.exit;
-    this.tag("정문 · 나가기", "ct-label--spot ct-label--door", this.at([(x1 + x2) / 2, y2]), 0.4);
+    this.tag(this.plan.exitName, "ct-label--spot ct-label--door", this.at([(x1 + x2) / 2, y2]), 0.4);
   }
 
   // ---------- 걷기 ----------
@@ -389,7 +428,73 @@ export class IndoorScene {
     return true;
   }
 
+  // ---------- 눕기 ----------
+  private toBed(i: number) {
+    this.getUp();
+    this.walkTo(this.beds[i].stand);
+    this.bedGoal = i;
+  }
+
+  // 침대 가까이 가면 저절로 누워요. 눌러서 고른 침대는 그 앞에 닿으면 누워요
+  private tryLie() {
+    if (this.lying) return;
+    const p = this.avatar.position;
+    const gap = (b: Box) => Math.hypot(Math.max(b.x1 - p.x, 0, p.x - b.x2), Math.max(b.z1 - p.z, 0, p.z - b.z2));
+    if (this.bedGoal >= 0) {
+      if (!this.path.length) this.lieOn(this.bedGoal);
+      return;
+    }
+    if (this.leftBed >= 0) {
+      if (gap(this.beds[this.leftBed].box) < 0.85) return;
+      this.leftBed = -1;
+    }
+    if (this.path.length) return;
+    const near = this.beds.findIndex((b) => gap(b.box) < 0.6);
+    if (near >= 0) this.lieOn(near);
+  }
+
+  private lieOn(i: number) {
+    const b = this.beds[i];
+    this.bedGoal = -1;
+    this.leftBed = i;
+    this.path = [];
+    const rig = buildCharacter(this.opts.character, this.opts.outfit, true);
+    this.lying = { rig, ready: false };
+    // 휠체어는 침대 옆에 세워 두고, 걷는 캐릭터는 가방을 벗은 몸으로 바꿔요
+    if (this.wheels) {
+      this.rig.person.visible = false;
+      this.rig.group.position.set(b.stand.x, 0, b.stand.z);
+      this.rig.group.rotation.y = (b.head * Math.PI) / 2; // 통로 쪽을 봐요
+      this.scene.add(this.rig.group);
+    } else this.rig.group.visible = false;
+    this.avatar.position.set(b.x - b.head * 0.83, 0, b.z);
+    this.avatar.rotation.y = (-b.head * Math.PI) / 2;
+    rig.group.scale.setScalar(PERSON);
+    rig.group.position.y = BED.h + 0.15;
+    rig.group.rotation.x = -(Math.PI / 2 - 0.2); // 머리가 베개에 얹히게 살짝 들려요
+    this.avatar.add(rig.group);
+    this.shade.visible = false;
+    this.opts.onRest(true);
+  }
+
+  private getUp() {
+    if (!this.lying) return;
+    this.avatar.remove(this.lying.rig.group);
+    disposeRig(this.lying.rig);
+    this.lying = null;
+    this.avatar.add(this.rig.group);
+    this.rig.group.position.set(0, 0, 0);
+    this.rig.group.rotation.y = 0;
+    this.rig.group.visible = this.rig.person.visible = this.shade.visible = true;
+    const { head, stand } = this.beds[this.leftBed];
+    this.avatar.position.set(stand.x, 0, stand.z);
+    this.avatar.rotation.y = (head * Math.PI) / 2; // 통로 쪽을 봐요
+    this.opts.onRest(false);
+  }
+
   private walkTo(to: V2) {
+    this.getUp();
+    this.bedGoal = -1;
     const from = { x: this.avatar.position.x, z: this.avatar.position.z };
     const s = this.nearest(from);
     const g = this.nearest(to);
@@ -438,8 +543,11 @@ export class IndoorScene {
     const r = this.renderer.domElement.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.camera);
-    const hit = ray.intersectObject(this.floor)[0];
-    if (hit) this.walkTo(hit.point);
+    const hit = ray.intersectObjects([this.floor, ...this.bedMeshes])[0];
+    if (!hit) return;
+    const i = this.bedMeshes.indexOf(hit.object as THREE.Mesh);
+    if (i < 0) this.walkTo(hit.point);
+    else this.toBed(Math.floor(i / 2)); // 침대마다 매트와 베개 둘
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -448,6 +556,7 @@ export class IndoorScene {
     e.preventDefault();
     this.keys.add(k);
     this.path = [];
+    this.bedGoal = -1;
   };
   private onKeyUp = (e: KeyboardEvent) => void this.keys.delete(e.key.toLowerCase());
   private onBlur = () => this.keys.clear();
@@ -467,7 +576,13 @@ export class IndoorScene {
     const step = 3.6 * dt;
     let mx = 0;
     let mz = 0;
-    if (this.keys.size) {
+    if (this.lying) {
+      if (!this.keys.size) this.lying.ready = true;
+      else if (this.lying.ready) this.getUp();
+    }
+    if (this.lying) {
+      // 누워 있는 동안에는 움직이지 않아요
+    } else if (this.keys.size) {
       const has = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
       const f = has("w", "arrowup") - has("s", "arrowdown");
       const s = has("d", "arrowright") - has("a", "arrowleft");
@@ -497,6 +612,7 @@ export class IndoorScene {
       const turn = Math.atan2(mx, mz) - this.avatar.rotation.y;
       this.avatar.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 12);
     }
+    if (walking || this.bedGoal >= 0) this.tryLie();
     if (!this.path.length) this.marker.visible = false;
     this.animate(dt, walking);
 
