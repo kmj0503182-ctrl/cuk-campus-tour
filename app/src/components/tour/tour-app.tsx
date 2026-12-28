@@ -3,6 +3,9 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 
 import {
   ACCESS_SOURCE,
+  AED_AT,
+  AED_NEAR,
+  AED_SOURCE_URL,
   BUILDINGS,
   CREDITS,
   OSM_COPYRIGHT_URL,
@@ -766,6 +769,34 @@ function VarsityDialog({
   );
 }
 
+// 자동심장충격기 위치. 이 건물에 없으면 가까운 건물의 위치를 알려 줘요
+function AedInfo({ id }: { id: string }) {
+  const own = AED_AT[id];
+  const near = AED_NEAR[id] ?? [];
+  return (
+    <section className="ct-aed" aria-label="자동심장충격기(AED) 위치">
+      <h3>자동심장충격기(AED)</h3>
+      {!own && <p>학교 목록에 이곳의 AED는 없어요. 지도에서 가까운 건물의 위치예요.</p>}
+      <ul>
+        {own
+          ? own.map((t) => <li key={t}>{t}</li>)
+          : near.flatMap((n) => {
+              const name = BUILDINGS.find((x) => x.id === n)?.shortName;
+              // 기숙사 10층처럼 멀리 올라가야 하는 곳은 빼고 앞의 두 곳만
+              return AED_AT[n].slice(0, 2).map((t) => <li key={n + t}>{`${name} ${t}`}</li>);
+            })}
+      </ul>
+      <p className="ct-source">
+        출처:{" "}
+        <a href={AED_SOURCE_URL} target="_blank" rel="noreferrer">
+          가톨릭대학교 AED 위치 안내<span className="ct-sr"> (새 창)</span>
+        </a>
+        , 2026년 12월 28일 확인
+      </p>
+    </section>
+  );
+}
+
 function BuildingCard({
   buildingId,
   headingRef,
@@ -796,6 +827,12 @@ function BuildingCard({
           <li key={d}>{d}</li>
         ))}
       </ul>
+      {b.homepage && (
+        <a className="ct-card-link" href={b.homepage.href} target="_blank" rel="noreferrer">
+          {b.homepage.label} <span aria-hidden="true">↗</span>
+          <span className="ct-sr">(새 창)</span>
+        </a>
+      )}
       <section className="ct-access" aria-label="편의시설과 접근성 안내">
         <h3>
           <span aria-hidden="true">♿</span> 편의시설 · 접근성
@@ -807,6 +844,7 @@ function BuildingCard({
         </ul>
         <p className="ct-source">{ACCESS_SOURCE}</p>
       </section>
+      <AedInfo id={b.id} />
       {SURVEY_2026[b.id] && (
         <section className="ct-survey" aria-label="2026 시설조사 메모">
           <h3>2026 시설조사 메모</h3>

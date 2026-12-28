@@ -589,6 +589,13 @@
 .ct-legend span { width: 22px; height: 8px; border-radius: 4px; background: #f6d64a; border: 1px solid #b89a14; }
 @media (max-width: 899px) { .ct-legend { bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 70px); left: auto; right: 12px; font-size: 0.72rem; } }
 
+.ct-aed { margin-top: 12px; border-radius: 16px; background: #fdeeee; border: 1.5px dashed #cf7272; padding: 12px 14px; font-size: 0.92rem; line-height: 1.6; color: #401c1c; }
+.ct-aed h3 { margin: 0 0 6px; font-size: 1rem; color: #8a1f1f; }
+.ct-aed p { margin: 0 0 6px; }
+.ct-aed ul { margin: 0; padding-left: 1.1rem; }
+.ct-aed .ct-source { margin: 8px 0 0; color: #5a2c2c; }
+.ct-aed a { color: inherit; text-decoration: underline; }
+.ct-card-link { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; margin: 0 0 14px; border-radius: 14px; border: 1.5px solid #557b6c; color: #1f5a3a; background: #fff; font-weight: 700; text-decoration: none; }
 .ct-survey { margin-top: 12px; border-radius: 16px; background: #fff5e6; border: 1.5px dashed #d79b4a; padding: 12px 14px; }
 .ct-survey h3 { margin: 0 0 6px; font-size: 1rem; color: #7a4310; }
 .ct-survey ul { margin: 0; padding-left: 1.1rem; line-height: 1.6; font-size: 0.9rem; color: #3d2a14; }

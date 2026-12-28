@@ -28,6 +28,7 @@ export type Building = {
   roofPanels?: boolean; // 지붕 위 태양광 패널
   roofTop?: string; // 지붕 면 색(없으면 roof). roof는 지붕 끝선 색으로도 써요
   unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유
+  homepage?: { label: string; href: string }; // 공식 홈페이지
   heightNote?: string; // 층수 안내에 덧붙일 메모
   baseAt?: [number, number]; // 층수를 세기 시작하는 지면 위치(월드 좌표). 없으면 건물 둘레에서 가장 높은 지면
   front?: [number, number]; // 건물 바로가기로 도착하는 출입구 앞(월드 좌표). 없으면 자동 계산
@@ -341,6 +342,35 @@ export const CREDITS: Credit[] = [
 
 export const MEMO_BUILDING = "church";
 
+// 자동심장충격기(AED) 설치 위치. 학교 안내 페이지의 표를 그대로 옮겼어요(2026-12-28 확인).
+export const AED_SOURCE_URL = "https://www.catholic.ac.kr/ko/campuslife/aed.do";
+export const AED_AT: Record<string, string[]> = {
+  nichols: ["4층 카페 하랑 앞"],
+  dasol: ["2층 안내실 옆 로비"],
+  sophie: ["1층 CUK 드림라운지 앞"],
+  michael: ["본관 1층 로비"],
+  pharmacy: ["1층 안내실 옆"],
+  seongsim: ["2층 출입구 좌측"],
+  concert: ["2층 로비 출입구 옆"],
+  maria: ["1층 출입구 방풍문 안"],
+  library: ["2층 출입구 안내데스크"],
+  kimsuhwan: ["1층 주출입구 방풍문 앞", "스테파노기숙사 4층 안내실 앞", "스테파노기숙사 10층 엘리베이터 앞"],
+  andrea: ["1층 주 출입구 로비", "6층 엘리베이터 앞"],
+  virtus: ["1층 보건실 앞"],
+};
+// 학교 목록에 없는 곳은 투어 지도에서 직선거리로 가까운 건물을 대신 안내해요
+export const AED_NEAR: Record<string, string[]> = {
+  gate: ["kimsuhwan"],
+  church: ["kimsuhwan"],
+  bambino: ["nichols", "virtus"],
+  cluster: ["sophie"],
+  "michael-lab": ["michael"],
+  changup: ["kimsuhwan"],
+  convention: ["kimsuhwan"],
+  intl: ["dasol"],
+  paul: ["dasol"],
+};
+
 export const BUILDINGS: Building[] = [
   {
     id: "gate",
@@ -635,6 +665,7 @@ export const BUILDINGS: Building[] = [
     shortName: "중앙도서관",
     intro: "초록 지붕선을 두른 5층 도서관이에요. 정문 출입구가 2층에 있어요.",
     details: ["제1·제2열람실과 개가식 서가", "자료검색실", "휠체어 전용 책상과 전동 높낮이 책상"],
+    homepage: { label: "중앙도서관 홈페이지", href: "https://library.catholic.ac.kr/" },
     access: [
       "주출입구: 2층 정문. 계단 오른쪽에 난간 있는 경사로가 있지만 다소 가팔라요",
       "앞 광장은 길가 턱이 높아요. 미카엘관 쪽 끝의 낮춘 턱으로 들어오세요",
