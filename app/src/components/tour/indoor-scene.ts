@@ -15,7 +15,7 @@ const WALL_H = 1.15; // 안이 보이게 벽을 낮게 잘라 그려요
 const WALL_T = 0.2;
 const BODY = 0.34; // 벽과 가구에서 떨어지는 거리(m)
 const CELL = 0.25;
-const SPOT_COLOR = { lift: "#3B78C2", toilet: "#7A5BB5", exit: "#1E8A4C" } as const;
+const SPOT_COLOR = { lift: "#3B78C2", toilet: "#7A5BB5", exit: "#1E8A4C", aed: "#C22F2F", gate: "#24508A" } as const;
 
 export class IndoorScene {
   private renderer: THREE.WebGLRenderer;
@@ -27,6 +27,7 @@ export class IndoorScene {
   private avatar = new THREE.Group();
   private rig: Rig;
   private floor: THREE.Mesh;
+  private tile: THREE.Texture;
   private solids: Box[] = [];
   private path: V2[] = [];
   private keys = new Set<string>();
@@ -63,7 +64,8 @@ export class IndoorScene {
     this.scene.add(sun);
 
     const [w, h] = plan.size;
-    this.floor = this.slab([0, 0, w, h], "#EFE6D6", 0);
+    this.floor = this.slab([0, 0, w, h], "#ffffff", 0);
+    (this.floor.material as THREE.MeshStandardMaterial).map = this.tile = this.tiles(w * plan.scale, h * plan.scale);
     this.buildWalls();
     this.buildFurniture();
     this.buildLabels();
@@ -137,6 +139,7 @@ export class IndoorScene {
       o.geometry.dispose();
       (o.material as THREE.Material).dispose();
     });
+    this.tile.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     el.remove();
@@ -156,6 +159,46 @@ export class IndoorScene {
     m.position.set((a.x + b.x) / 2, y, (a.z + b.z) / 2);
     this.scene.add(m);
     return m;
+  }
+
+  // 대리석 바닥 타일
+  private tiles(w: number, d: number) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#EADFCF";
+    g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = "#D3C5B0";
+    g.lineWidth = 2;
+    g.strokeRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(w / 1.2, d / 1.2);
+    t.anisotropy = 4;
+    return t;
+  }
+
+  private box([x1, y1, x2, y2]: [number, number, number, number]): Box {
+    const a = this.at([x1, y1]);
+    const b = this.at([x2, y2]);
+    return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
+  }
+
+  // 책장 벽에 꽂힌 책. 세로로 뻗은 벽만 써요
+  private books(b: Box, side: 1 | -1) {
+    const colors = ["#8C3B2E", "#2F4F6F", "#D8C9A8", "#4C6B4F", "#B98A3C", "#5B4A6B", "#E9E2D2"].map((c) => new THREE.Color(c));
+    const per = Math.floor((b.z2 - b.z1 - 0.1) / 0.13);
+    if (per < 1) return;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1, 0.1), new THREE.MeshStandardMaterial({ roughness: 0.9 }), per * 3);
+    const m = new THREE.Matrix4();
+    for (let i = 0; i < per * 3; i++) {
+      const tall = 0.2 + ((i * 7) % 5) * 0.018;
+      m.makeScale(1, tall, 1).setPosition((side > 0 ? b.x2 : b.x1) + side * 0.03, 0.08 + (i % 3) * 0.36 + tall / 2, b.z1 + 0.12 + Math.floor(i / 3) * 0.13);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, colors[(i * 5 + Math.floor(i / 4)) % colors.length]);
+    }
+    this.scene.add(mesh);
   }
 
   private block(b: Box, height: number, color: string, bottom = 0) {
@@ -179,8 +222,13 @@ export class IndoorScene {
         const b = this.at(across ? [s, fixed] : [fixed, s]);
         const t = WALL_T / 2;
         const box = across ? { x1: a.x, x2: b.x, z1: a.z - t, z2: a.z + t } : { x1: a.x - t, x2: a.x + t, z1: a.z, z2: b.z };
-        this.block(box, WALL_H, "#FBFAF7");
-        this.block({ x1: box.x1 - 0.02, x2: box.x2 + 0.02, z1: box.z1 - 0.02, z2: box.z2 + 0.02 }, 0.06, "#557B6C", WALL_H);
+        if (w.look === "glass") {
+          const m = this.block(box, WALL_H, "#A9D3E6").material as THREE.MeshStandardMaterial;
+          Object.assign(m, { transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.2 });
+        } else this.block(box, WALL_H, w.look === "books" ? "#6A452D" : "#FBFAF7");
+        if (w.look === "books" && w.shelfSide) this.books(box, w.shelfSide);
+        const cap = w.look === "glass" ? "#7F8C95" : w.look === "books" ? "#8A5C3C" : "#557B6C";
+        this.block({ x1: box.x1 - 0.02, x2: box.x2 + 0.02, z1: box.z1 - 0.02, z2: box.z2 + 0.02 }, 0.06, cap, WALL_H);
         this.solids.push(box);
         from = e;
       }
@@ -193,6 +241,13 @@ export class IndoorScene {
 
   private buildFurniture() {
     const wood = "#C79A6B";
+    for (const b of this.plan.blocks) {
+      const box = this.box(b.area);
+      this.block(box, b.height, b.color);
+      this.solids.push(box);
+    }
+    if (this.wheels) for (const n of this.plan.narrow) this.solids.push(this.box(n));
+    for (const s of this.plan.spots) if (s.kind === "lift") this.lift(this.at(s.at), s.facing ?? 1);
     for (const [x1, y1, x2, y2] of this.plan.tables) {
       const a = this.at([x1, y1]);
       const b = this.at([x2, y2]);
@@ -232,6 +287,19 @@ export class IndoorScene {
     }
   }
 
+  // 엘리베이터: 흰 벽에 금색 문
+  private lift(p: V2, face: 1 | -1) {
+    const box = { x1: p.x - 1.3, x2: p.x + 1.3, z1: p.z - 0.55, z2: p.z + 0.55 };
+    this.block(box, 2.2, "#F4F1EA");
+    this.solids.push(box);
+    const z = p.z + face * 0.57;
+    this.block({ x1: p.x - 0.72, x2: p.x + 0.72, z1: z - 0.03, z2: z + 0.03 }, 2.05, "#7A5C3E");
+    for (const s of [-1, 1]) {
+      const x = p.x + s * 0.29;
+      this.block({ x1: x - 0.275, x2: x + 0.275, z1: z + face * 0.04 - 0.02, z2: z + face * 0.04 + 0.02 }, 1.75, "#C9AE82");
+    }
+  }
+
   private tag(text: string, cls: string, p: V2, y: number) {
     const el = document.createElement("div");
     el.className = `ct-label ${cls}`;
@@ -250,10 +318,13 @@ export class IndoorScene {
     }
     for (const s of this.plan.spots) {
       const p = this.at(s.at);
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ color: SPOT_COLOR[s.kind], roughness: 0.9 }));
-      pad.rotation.x = -Math.PI / 2;
-      pad.position.set(p.x, 0.03, p.z);
-      this.scene.add(pad);
+      if (s.kind === "lift") p.z += (s.facing ?? 1) * 1.45; // 문 앞 바닥
+      if (s.kind !== "gate") {
+        const pad = new THREE.Mesh(new THREE.CircleGeometry(0.75, 28), new THREE.MeshStandardMaterial({ color: SPOT_COLOR[s.kind], roughness: 0.9 }));
+        pad.rotation.x = -Math.PI / 2;
+        pad.position.set(p.x, 0.03, p.z);
+        this.scene.add(pad);
+      }
       const o = this.tag(s.name, "ct-label--spot", p, 0.6);
       o.element.style.background = SPOT_COLOR[s.kind];
       this.spotLabels.push(o);
