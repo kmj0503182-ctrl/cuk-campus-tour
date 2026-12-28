@@ -161,14 +161,14 @@ export class IndoorScene {
     return m;
   }
 
-  // 대리석 바닥 타일
+  // 바닥 타일
   private tiles(w: number, d: number) {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d")!;
-    g.fillStyle = "#EADFCF";
+    g.fillStyle = this.plan.floor.base;
     g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = "#D3C5B0";
+    g.strokeStyle = this.plan.floor.line;
     g.lineWidth = 2;
     g.strokeRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
@@ -330,7 +330,7 @@ export class IndoorScene {
       this.spotLabels.push(o);
     }
     const [x1, , x2, y2] = this.plan.exit;
-    this.tag("정문 · 나가기", "ct-label--spot ct-label--door", this.at([(x1 + x2) / 2, y2]), 0.4);
+    this.tag(this.plan.exitName, "ct-label--spot ct-label--door", this.at([(x1 + x2) / 2, y2]), 0.4);
   }
 
   // ---------- 걷기 ----------

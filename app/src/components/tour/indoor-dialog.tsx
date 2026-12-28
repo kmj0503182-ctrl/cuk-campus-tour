@@ -81,10 +81,14 @@ export function IndoorDialog({ planId, character, outfit, onExit }: { planId: st
         </div>
         <p className="ct-indoor-note">
           {plan.caveat} 출처:{" "}
-          <a href={plan.source.href} target="_blank" rel="noreferrer">
-            {plan.source.label}
-            <span className="ct-sr"> (새 창)</span>
-          </a>
+          {plan.source.href ? (
+            <a href={plan.source.href} target="_blank" rel="noreferrer">
+              {plan.source.label}
+              <span className="ct-sr"> (새 창)</span>
+            </a>
+          ) : (
+            plan.source.label
+          )}
         </p>
       </section>
     </dialog>

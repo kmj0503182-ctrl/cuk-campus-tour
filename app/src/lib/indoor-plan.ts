@@ -20,6 +20,8 @@ export type IndoorPlan = {
   scale: number;
   start: Px;
   exit: [number, number, number, number]; // 이 안으로 걸어가면 밖으로 나가요
+  exitName: string;
+  floor: { base: string; line: string }; // 바닥 타일 색과 줄눈 색
   // doors·guessed: 벽 방향 좌표로 비우는 구간. look: glass 유리벽, books 책장(shelfSide 쪽 면에 책이 보임)
   walls: { from: Px; to: Px; doors?: [number, number][]; guessed?: [number, number][]; look?: "glass" | "books"; shelfSide?: 1 | -1 }[];
   blocks: { area: [number, number, number, number]; height: number; color: string }[]; // 기둥, 안내데스크, 게이트 기둥처럼 네모난 것
@@ -29,7 +31,7 @@ export type IndoorPlan = {
   tables: [number, number, number, number][];
   strokes: Px[][]; // 글자 모양 책상의 가운데 선
   chairs: { at: Px; yaw: number }[];
-  source: { label: string; href: string };
+  source: { label: string; href?: string };
   caveat: string;
 };
 
@@ -50,6 +52,8 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     scale: 53 / 715, // 건물 윤곽의 가로 길이(약 53m)에 맞춤
     start: [327, 357],
     exit: [305, 380, 349, 393],
+    exitName: "정문 · 나가기",
+    floor: { base: "#EADFCF", line: "#D3C5B0" },
     walls: [
       { from: [4, 4], to: [711, 4] },
       { from: [4, 4], to: [4, 389] },
@@ -131,5 +135,58 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     ],
     source: { label: "중앙도서관 층별 이용안내", href: "https://library.catholic.ac.kr/webcontent/info/57" },
     caveat: "층별 배치도와 2026년 9월 현장 사진을 보고 만들었어요. 주황 바닥은 위치를 확인하지 못해 임시로 낸 통로예요. 실제 문 위치, 문턱, 통로 폭은 다를 수 있어요.",
+  },
+  // 배치도가 없어 사진 두 장(입구, 문에서 본 안쪽)의 비율로 어림했어요. 1픽셀 = 2cm
+  bambino: {
+    id: "bambino-3f",
+    building: "bambino",
+    title: "밤비노관 3층 휴게실",
+    floorName: "3층 휴게실",
+    size: [440, 520],
+    scale: 0.02,
+    start: [345, 468],
+    exit: [0, 500, 440, 520],
+    exitName: "복도 · 나가기",
+    floor: { base: "#CFCBCB", line: "#C5C1C1" },
+    walls: [
+      // 옆방 쉼;남. 안쪽 자료가 없어 들어갈 수 없는 방으로 둬요
+      { from: [5, 5], to: [195, 5] },
+      { from: [5, 5], to: [5, 420] },
+      { from: [5, 420], to: [55, 420] },
+      { from: [55, 420], to: [150, 420], look: "glass" },
+      { from: [150, 420], to: [195, 420] },
+      // 쉼;여
+      { from: [195, 5], to: [245, 5] },
+      { from: [245, 5], to: [435, 5], look: "glass" }, // 창문
+      { from: [195, 5], to: [195, 420] },
+      { from: [435, 5], to: [435, 420] },
+      // 유리 미닫이문
+      { from: [195, 420], to: [260, 420] },
+      { from: [260, 420], to: [385, 420], doors: [[320, 380]], look: "glass" },
+      { from: [385, 420], to: [435, 420] },
+    ],
+    rooms: [
+      { id: "lounge", name: "쉼;여 (BA308)", area: [190, 0, 440, 420], labelAt: [337, 215], goTo: [337, 215], note: "장애학생도 이용할 수 있어요. 가운데 통로 양옆에 칸막이 자리가 있어요. 칸막이 안의 가구는 확인 전이라 비워 뒀어요." },
+      { id: "hall", name: "휴게실 앞 복도", area: [0, 420, 440, 520], labelAt: [245, 460], goTo: [345, 468], note: "유리 미닫이문이에요. 문패에는 '쉼;여 (Female student Lounge)', BA308이라고 적혀 있어요. 문 옆에 카드 단말기와 열림 단추가 있어요. 옆에는 쉼;남이 있어요." },
+      { id: "men", name: "쉼;남", area: [0, 0, 190, 420], labelAt: [98, 215], note: "" },
+    ],
+    spots: [],
+    blocks: [
+      { area: [200, 55, 222, 85], height: 1.15, color: "#F2F0EA" }, // 벽 기둥
+      // 왼쪽 칸막이 네 자리: 문 쪽 판과 통로 쪽 판
+      ...[90, 170, 250, 330].flatMap((y) => [
+        { area: [200, y - 3, 288, y] as [number, number, number, number], height: 1.05, color: "#E3E1DA" },
+        { area: [285, y - 33, 288, y - 3] as [number, number, number, number], height: 1.05, color: "#D3D1CA" },
+      ]),
+      // 오른쪽 안쪽 한 자리
+      { area: [379, 167, 430, 170], height: 1.05, color: "#E3E1DA" },
+      { area: [379, 132, 382, 167], height: 1.05, color: "#D3D1CA" },
+    ],
+    narrow: [],
+    tables: [],
+    strokes: [],
+    chairs: [],
+    source: { label: "2026년 9월 시설조사 사진" },
+    caveat: "현장 사진 두 장을 보고 만들었어요. 방 크기, 통로 폭, 칸막이 간격은 잰 값이 아니라 어림한 값이에요. 쉼;남이 어느 쪽 옆인지는 확인 전이라 왼쪽에 그려 뒀어요. 휠체어로 가시기 전에 장애학생지원센터에 확인해 주세요.",
   },
 };
