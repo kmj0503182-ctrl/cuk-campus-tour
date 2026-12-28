@@ -55,6 +55,13 @@ const SHAPES = {
     </>
   ),
   lift: <path d="M5.4 3.4h13.2A1.4 1.4 0 0 1 20 4.8v14.4a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 19.2V4.8a1.4 1.4 0 0 1 1.4-1.4ZM12 3.4v17.2M6.4 13l1.7-2.2L9.8 13M14.2 11l1.7 2.2 1.7-2.2" />,
+  contrast: (
+    <>
+      <circle cx="12" cy="12" r="8.6" />
+      <path d="M12 3.4v17.2a8.6 8.6 0 0 0 0-17.2Z" fill="currentColor" />
+    </>
+  ),
+  plus: <path d="M12 5v14M5 12h14" />,
   open: <path d="m9 5 7 7-7 7" />,
   shut: <path d="m15 5-7 7 7 7" />,
   close: <path d="m6 6 12 12M18 6 6 18" />,

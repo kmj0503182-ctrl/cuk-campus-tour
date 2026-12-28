@@ -361,7 +361,7 @@ export class CampusScene {
     ld.style.pointerEvents = "none";
     ld.setAttribute("aria-hidden", "true");
     container.appendChild(ld);
-    this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
+    this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-fab, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -3120,6 +3120,10 @@ export class CampusScene {
     this.walkGrid = null;
     this.midGrid.clear();
     if (!this.pickables.includes(this.memoGroup)) this.pickables.push(this.memoGroup);
+  }
+
+  remeasureLabels() {
+    this.fit.reset();
   }
 
   setKeyboardEnabled(on: boolean) {

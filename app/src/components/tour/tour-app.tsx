@@ -29,8 +29,9 @@ import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
+import { useViewSettings, ViewDialog } from "./view-settings";
 
-type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "contact" | "character" | "varsity" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "contact" | "view" | "character" | "varsity" | null;
 
 // 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
 const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
@@ -62,7 +63,7 @@ function writeSpot(spot: Spot | null) {
 }
 
 // 짧은 괄호 안, 괄호 뒤 조사, 날짜가 다른 줄로 떨어지지 않게 붙여요: "(1층 N109)에"
-const glue = (text: string) => text.replace(/\([^()]{1,14}\)/g, (m) => m.replaceAll(" ", "\u00a0")).replace(/\)(?=[가-힣])|(?<=\d)-(?=\d)/g, "$&\u2060");
+const glue = (text: string) => text.replace(/\([^()]{1,10}\)/g, (m) => m.replaceAll(" ", "\u00a0")).replace(/\)(?=[가-힣])|(?<=\w)-(?=\w)/g, "$&\u2060");
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -114,6 +115,9 @@ export function TourApp() {
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
   const [photo, setPhoto] = useState<Photo | "failed" | null>(null); // 방금 찍은 인증샷
   const developing = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [view, changeView] = useViewSettings();
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -294,11 +298,27 @@ export function TourApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && menuOpen) return setMenuOpen(false);
       if (e.key === "Escape" && activeId && dialog === null && photo === null) closeCard();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeId, dialog, photo, closeCard]);
+  }, [activeId, dialog, photo, menuOpen, closeCard]);
+
+  // 메뉴 바깥을 누르면 접어요
+  useEffect(() => {
+    if (!menuOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", away);
+    return () => window.removeEventListener("pointerdown", away);
+  }, [menuOpen]);
+
+  // 글씨 크기가 바뀌면 3D 이름표의 자리를 다시 재요
+  useEffect(() => {
+    sceneRef.current?.remeasureLabels();
+  }, [view, status]);
 
   useEffect(() => {
     if (!toast) return;
@@ -319,7 +339,7 @@ export function TourApp() {
   }, []);
 
   return (
-    <div className="ct-root" data-mood={mood} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined}>
+    <div className="ct-root" data-mood={mood} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined} data-text={view.text} data-contrast={view.contrast ? "high" : undefined}>
       <div
         ref={stageRef}
         className="ct-stage"
@@ -415,54 +435,6 @@ export function TourApp() {
       )}
       {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} paused={photo !== null} onPhoto={takePhoto} onExit={leaveIndoor} />}
 
-      <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
-        <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
-          <Icon kind="character" />
-          <span>캐릭터</span>
-        </button>
-        <button
-          type="button"
-          disabled={status !== "ready"}
-          data-on={outfit === "school"}
-          onClick={() => {
-            wear(outfit === "school" ? null : "school");
-            backToStage();
-          }}
-        >
-          <Icon kind="jacket" />
-          <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
-        </button>
-        <button
-          type="button"
-          disabled={status !== "ready"}
-          data-on={inVarsity}
-          onClick={() => {
-            if (!inVarsity) return setDialog("varsity");
-            wear(null);
-            backToStage();
-          }}
-        >
-          <Icon kind="varsity" />
-          <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
-        </button>
-        <button
-          type="button"
-          disabled={status !== "ready"}
-          data-on={firstPerson}
-          onClick={() => {
-            setFirstPerson((v) => !v);
-            backToStage();
-          }}
-        >
-          <Icon kind="eye" />
-          <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
-        </button>
-        <button type="button" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
-          <Icon kind="camera" />
-          <span>인증샷</span>
-        </button>
-      </div>
-
       <div className="ct-caution" role="status" aria-live="polite">
         {caution && (
           <p>
@@ -477,40 +449,107 @@ export function TourApp() {
 
       {firstPerson && status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
 
-      <div className="ct-dock">
-        <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
-          <Icon kind="pencil" size={20} /> 응원 메모 남기기
-        </button>
-        <button type="button" className="ct-map-btn" onClick={() => setDialog("map")}>
-          <Icon kind="map" size={20} /> 전체 지도 보기
-        </button>
-        <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
-          <Icon kind="note" size={20} /> 메모 구경하기
-          <span className="ct-count">{memos.length}</span>
-        </button>
-      </div>
-
       <p className="ct-legend">
         <span aria-hidden="true" /> 노란 길은 급한 경사로예요 (전동휠체어 권장)
       </p>
 
-      <p className="ct-foot">
-        제작: 가톨릭대학교 장애학생지원센터 · 실제 배치와 다를 수 있어요.{" "}
-        <span className="ct-attrib">
-          <span className="ct-attrib-lead">지도 데이터 </span>
-          <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
-            © OpenStreetMap contributors
-          </a>
-          {" · "}
-          <button type="button" onClick={() => setDialog("credits")}>
-            출처 · 라이선스
-          </button>
-          {" · "}
-          <button type="button" onClick={() => setDialog("contact")}>
-            수정 제안
-          </button>
-        </span>
-      </p>
+      <div className="ct-bottom">
+        <div className="ct-dock-row">
+          <div className="ct-dock">
+            <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
+              <Icon kind="pencil" size={20} /> 응원 메모 남기기
+            </button>
+            <button type="button" className="ct-map-btn" onClick={() => setDialog("map")}>
+              <Icon kind="map" size={20} /> 전체 지도 보기
+            </button>
+            <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
+              <Icon kind="note" size={20} /> 메모 구경하기
+              <span className="ct-count">{memos.length}</span>
+            </button>
+          </div>
+          <div className="ct-fab-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className="ct-fab"
+              aria-expanded={menuOpen}
+              aria-controls="ct-menu"
+              aria-label={menuOpen ? "메뉴 접기" : "메뉴 펼치기: 인증샷, 캐릭터, 옷, 시점, 화면 설정"}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              <Icon kind="plus" size={28} />
+            </button>
+            {/* 하나를 고르면 접혀요 */}
+            <div id="ct-menu" className="ct-tools" role="group" aria-label="인증샷, 캐릭터, 시점, 화면 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
+            <button type="button" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
+              <Icon kind="camera" />
+              <span>인증샷</span>
+            </button>
+            <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
+              <Icon kind="character" />
+              <span>캐릭터</span>
+            </button>
+            <button
+              type="button"
+              disabled={status !== "ready"}
+              data-on={outfit === "school"}
+              onClick={() => {
+                wear(outfit === "school" ? null : "school");
+                backToStage();
+              }}
+            >
+              <Icon kind="jacket" />
+              <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={status !== "ready"}
+              data-on={inVarsity}
+              onClick={() => {
+                if (!inVarsity) return setDialog("varsity");
+                wear(null);
+                backToStage();
+              }}
+            >
+              <Icon kind="varsity" />
+              <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={status !== "ready"}
+              data-on={firstPerson}
+              onClick={() => {
+                setFirstPerson((v) => !v);
+                backToStage();
+              }}
+            >
+              <Icon kind="eye" />
+              <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
+            </button>
+            <button type="button" onClick={() => setDialog("view")}>
+              <Icon kind="contrast" />
+              <span>화면 설정</span>
+            </button>
+            </div>
+          </div>
+        </div>
+        <p className="ct-foot">
+          제작: 가톨릭대학교 장애학생지원센터 · 실제 배치와 다를 수 있어요.{" "}
+          <span className="ct-attrib">
+            <span className="ct-attrib-lead">지도 데이터 </span>
+            <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
+              © OpenStreetMap contributors
+            </a>
+            {" · "}
+            <button type="button" onClick={() => setDialog("credits")}>
+              출처 · 라이선스
+            </button>
+            {" · "}
+            <button type="button" onClick={() => setDialog("contact")}>
+              수정 제안
+            </button>
+          </span>
+        </p>
+      </div>
 
       <StartDialog
         open={resume !== null}
@@ -559,6 +598,7 @@ export function TourApp() {
         }}
       />
       <PhotoDialog photo={photo} onClose={closePhoto} />
+      <ViewDialog open={dialog === "view"} view={view} onChange={changeView} onClose={closeDialog} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <ContactDialog open={dialog === "contact"} onClose={closeDialog} />
       <CreditsDialog open={dialog === "credits"} onClose={closeDialog} />
@@ -1041,7 +1081,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>캐릭터</dt>
-          <dd>오른쪽 버튼으로 캐릭터를 바꾸고 학잠이나 학과 과잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
+          <dd>오른쪽 아래 + 버튼을 누르면 메뉴가 펼쳐져요. 캐릭터를 바꾸고 학잠이나 학과 과잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
         </div>
         <div>
           <dt>1인칭</dt>
@@ -1049,7 +1089,11 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>인증샷</dt>
-          <dd>마음에 드는 곳에서 화면을 돌려 구도를 잡고 인증샷 버튼을 누르면, 보이는 장면에 장소와 날짜를 적은 사진이 만들어져요. 저장하거나 공유할 수 있어요.</dd>
+          <dd>마음에 드는 곳에서 화면을 돌려 구도를 잡고 메뉴에서 인증샷을 누르면, 보이는 장면에 장소와 날짜를 적은 사진이 만들어져요. 저장하거나 공유할 수 있어요.</dd>
+        </div>
+        <div>
+          <dt>화면 설정</dt>
+          <dd>메뉴의 화면 설정에서 글씨를 키우거나 고대비로 바꿀 수 있어요.</dd>
         </div>
         <div>
           <dt>벤치와 계단</dt>
@@ -1121,7 +1165,7 @@ function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }
               ) : (
                 glue(c.source)
               )}
-              {c.license && <span className="ct-credits-license">{c.license}</span>}
+              {c.license && <span className="ct-credits-license">{glue(c.license)}</span>}
             </dd>
           </div>
         ))}
