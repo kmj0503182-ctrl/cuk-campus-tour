@@ -2,10 +2,15 @@
 // 좌우 돌리기와 높낮이를 나누고, 손을 떼면 높낮이와 줌이 가까운 단계에 멈춰요.
 import * as THREE from "three";
 
-const TILT = { min: 0.3, max: 1.12 }; // 수직에서 기운 각도(rad). 클수록 눕혀 봐요
-const ZOOM = { min: 6, max: 140 };
-const TILT_STOPS = [0.4, 0.96]; // 위에서, 비스듬히
-const ZOOM_STOPS = [16, 32, 80]; // 가까이, 보통, 전체
+export type RigRange = {
+  tilt: { min: number; max: number; stops: number[] }; // 수직에서 기운 각도(rad). 클수록 눕혀 봐요
+  zoom: { min: number; max: number; stops: number[] }; // 캐릭터까지의 거리
+};
+// 바깥: 높낮이는 위에서·비스듬히, 줌은 가까이·보통·전체
+const OUTDOOR: RigRange = {
+  tilt: { min: 0.3, max: 1.12, stops: [0.4, 0.96] },
+  zoom: { min: 6, max: 140, stops: [16, 32, 80] },
+};
 const LEAVE = 0.35; // 다음 단계까지의 거리에서 이만큼 움직이면 넘어가요(작을수록 잘 넘어가요)
 const TURN_SPEED = 0.8; // 화면 높이만큼 끌면 한 바퀴 × 이 값
 const TILT_SPEED = 0.4;
@@ -47,6 +52,7 @@ export class CameraRig {
     private el: HTMLElement,
     private instant: boolean,
     private floor: (x: number, z: number) => number,
+    private range: RigRange = OUTDOOR,
   ) {
     el.addEventListener("pointerdown", this.onDown);
     el.addEventListener("pointermove", this.onMove);
@@ -71,10 +77,14 @@ export class CameraRig {
     return this.still < REST;
   }
 
+  get yaw() {
+    return this.now.turn;
+  }
+
   // 카메라를 직접 옮긴 뒤에 불러요
   sync() {
     const s = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(this.target));
-    this.now = { turn: s.theta, tilt: clamp(s.phi, TILT.min, TILT.max), zoom: clamp(s.radius, ZOOM.min, ZOOM.max) };
+    this.now = { turn: s.theta, tilt: clamp(s.phi, this.range.tilt.min, this.range.tilt.max), zoom: clamp(s.radius, this.range.zoom.min, this.range.zoom.max) };
     this.goal = { ...this.now };
     this.from = { ...this.now };
     this.still = REST;
@@ -134,7 +144,7 @@ export class CameraRig {
       p.y = e.clientY;
       if (this.touches.size !== 2) return; // 한 손가락만 남아도 갑자기 돌지 않게
       const gap = this.gap();
-      this.goal.zoom = clamp((this.goal.zoom * this.spread) / gap, ZOOM.min, ZOOM.max);
+      this.goal.zoom = clamp((this.goal.zoom * this.spread) / gap, this.range.zoom.min, this.range.zoom.max);
       this.spread = gap;
       return;
     }
@@ -147,15 +157,15 @@ export class CameraRig {
     p.y = e.clientY;
     const lap = (Math.PI * 2) / (this.el.clientHeight || 1);
     if (this.axis !== "tilt") this.goal.turn -= dx * lap * TURN_SPEED;
-    if (this.axis !== "turn") this.goal.tilt = clamp(this.goal.tilt - dy * lap * TILT_SPEED, TILT.min, TILT.max);
+    if (this.axis !== "turn") this.goal.tilt = clamp(this.goal.tilt - dy * lap * TILT_SPEED, this.range.tilt.min, this.range.tilt.max);
   };
 
   private onEnd = (e: PointerEvent) => {
     if (!this.touches.delete(e.pointerId) || this.touches.size > 0 || !this.enabled || !this.snapping) return;
     // 이번에 움직인 것만 단계에 맞춰요
     const { goal, from } = this;
-    if (goal.tilt !== from.tilt) goal.tilt = pickStop(TILT_STOPS, from.tilt, goal.tilt);
-    if (goal.zoom !== from.zoom) goal.zoom = Math.exp(pickStop(ZOOM_STOPS.map(Math.log), Math.log(from.zoom), Math.log(goal.zoom)));
+    if (goal.tilt !== from.tilt) goal.tilt = pickStop(this.range.tilt.stops, from.tilt, goal.tilt);
+    if (goal.zoom !== from.zoom) goal.zoom = Math.exp(pickStop(this.range.zoom.stops.map(Math.log), Math.log(from.zoom), Math.log(goal.zoom)));
   };
 
   // 마우스 휠은 한 칸씩 끊어 굴리므로 단계 없이 그대로 둬요
@@ -163,7 +173,7 @@ export class CameraRig {
     if (!this.enabled) return;
     e.preventDefault();
     const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1) * (e.ctrlKey ? 10 : 1);
-    this.goal.zoom = clamp(this.goal.zoom * Math.exp(clamp(px, -240, 240) * 0.0008), ZOOM.min, ZOOM.max);
+    this.goal.zoom = clamp(this.goal.zoom * Math.exp(clamp(px, -240, 240) * 0.0008), this.range.zoom.min, this.range.zoom.max);
   };
 
   private onMenu = (e: Event) => e.preventDefault();

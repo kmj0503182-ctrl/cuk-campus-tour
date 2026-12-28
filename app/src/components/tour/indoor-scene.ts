@@ -1,11 +1,11 @@
 // 건물 안을 위에서 내려다보며 걷는 장면. 바깥 캠퍼스와 따로 그리고, 열 때만 불러와요.
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
 import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 
@@ -25,7 +25,7 @@ export class IndoorScene {
   private labels = new CSS2DRenderer();
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(42, 1, 0.1, 160);
-  private controls: OrbitControls;
+  private controls: CameraRig;
   private clock = new THREE.Clock();
   private avatar = new THREE.Group();
   private rig: Rig;
@@ -109,13 +109,13 @@ export class IndoorScene {
     // 세로로 긴 휴대폰 화면에서는 배치가 보이게 더 멀리서 봐요
     const back = container.clientWidth < container.clientHeight ? 1.75 : 1;
     this.camera.position.set(start.x, 13 * back, start.z + 11 * back);
-    this.controls = new OrbitControls(this.camera, el);
+    const far = Math.hypot(12 * back + (back - 1), 11 * back);
+    this.controls = new CameraRig(this.camera, el, opts.reducedMotion, () => 0, {
+      tilt: { min: 0.15, max: 1.12, stops: [0.3, 0.74] },
+      zoom: { min: 6, max: 48, stops: [11, far, 42] },
+    });
     this.controls.target.set(start.x, 1, start.z);
-    this.controls.enablePan = false;
-    this.controls.minDistance = 6;
-    this.controls.maxDistance = 48;
-    this.controls.minPolarAngle = 0.15;
-    this.controls.maxPolarAngle = 1.2;
+    this.controls.sync();
 
     el.addEventListener("pointerdown", this.onDown);
     el.addEventListener("pointerup", this.onUp);
@@ -153,6 +153,11 @@ export class IndoorScene {
       this.marker.visible = marked;
       draw();
     }
+  }
+
+  // 손을 떼면 높낮이와 줌이 가까운 단계에 멈출지
+  setViewSnap(on: boolean) {
+    this.controls.snapping = on;
   }
 
   // 인증샷을 보는 동안 멈춰요
@@ -585,7 +590,7 @@ export class IndoorScene {
       const has = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
       const f = has("w", "arrowup") - has("s", "arrowdown");
       const s = has("d", "arrowright") - has("a", "arrowleft");
-      const yaw = this.controls.getAzimuthalAngle();
+      const yaw = this.controls.yaw;
       mx = s * Math.cos(yaw) - f * Math.sin(yaw);
       mz = -s * Math.sin(yaw) - f * Math.cos(yaw);
     } else if (this.path.length) {
@@ -617,9 +622,9 @@ export class IndoorScene {
 
     const want = new THREE.Vector3(p.x, 1, p.z).sub(this.controls.target).multiplyScalar(this.opts.reducedMotion ? 1 : 1 - Math.pow(0.002, dt));
     this.controls.target.add(want);
-    this.camera.position.add(want);
-    this.controls.update();
-    for (const o of this.spotLabels) o.visible = Math.hypot(o.position.x - p.x, o.position.z - p.z) < 11;
+    this.controls.update(dt);
+    const turning = this.controls.moving; // 시점을 돌리는 동안에는 이름표를 새로 켜거나 끄지 않아요
+    if (!turning) for (const o of this.spotLabels) o.visible = Math.hypot(o.position.x - p.x, o.position.z - p.z) < 11;
 
     const at: Px = [p.x / this.plan.scale, p.z / this.plan.scale];
     const room = this.plan.rooms.find((r) => inArea(r.area, at))?.id;
@@ -631,7 +636,9 @@ export class IndoorScene {
       if (!size) continue;
       const v = o.position.clone().project(this.camera);
       const x = ((v.x + 1) / 2) * w;
-      this.fit.place(o.element, x, ((1 - v.y) / 2) * h, size, this.fit.shift(x, size[0]));
+      const dx = this.fit.shift(x, size[0]);
+      if (turning) this.fit.slide(o.element, dx);
+      else this.fit.place(o.element, x, ((1 - v.y) / 2) * h, size, dx);
     }
     this.labels.render(this.scene, this.camera);
     if (!this.leaving && inArea(this.plan.exit, at)) {

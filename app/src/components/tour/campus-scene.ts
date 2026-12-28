@@ -332,6 +332,7 @@ export class CampusScene {
   private queue: THREE.Vector3[] = [];
   private walkGrid: Int8Array | null = null;
   private midGrid = new Map<number, boolean>();
+  private bounds = new WeakMap<Pt[], [number, number, number, number]>(); // 건물·시설물 자리를 두른 네모(처음 볼 때 한 번 계산)
   private stuck = { best: Infinity, time: 0, tries: 0, step: false }; // 자동으로 걷다가 막혔는지
   private lastPath = { found: false, length: 0 };
 
@@ -1994,8 +1995,8 @@ export class CampusScene {
       if (along > -0.1 && along < s.totalLen + 0.1 && across <= s.cfg.width / 2 + 0.05) return true;
     }
     if (this.walkways.some((w) => w.tread && this.onWalkway(w, x, z))) return true;
-    if (this.flats.some((f) => f.step && inside(f.poly, x, z))) return true;
-    return this.platforms.some((f) => f.step && inside(f.poly, x, z));
+    if (this.flats.some((f) => f.step && this.near(f.poly, x, z) && inside(f.poly, x, z))) return true;
+    return this.platforms.some((f) => f.step && this.near(f.poly, x, z) && inside(f.poly, x, z));
   }
 
   private notice(text: string) {
@@ -2445,6 +2446,14 @@ export class CampusScene {
     push([h(sc, sr), sc, sr]);
     let found = false;
     let guard = 0;
+    // 같은 칸을 이웃마다 다시 재지 않게 기억해요
+    const shun = new Map<number, boolean>();
+    const avoidCell = (c: number, r: number) => {
+      const k = key(c, r);
+      let v = shun.get(k);
+      if (v === undefined) shun.set(k, (v = this.avoided(min[0] + c, min[1] + r)));
+      return v;
+    };
     while (open.length && guard++ < 40000) {
       const [, c, r] = pop();
       if (Math.abs(c - gc) <= 1 && Math.abs(r - gr) <= 1) {
@@ -2460,7 +2469,7 @@ export class CampusScene {
           if (!dc && !dr) continue;
           const nc = c + dc;
           const nr = r + dr;
-          if (!this.cellFree(nc, nr) || this.avoided(min[0] + nc, min[1] + nr) || !this.midFree(c + nc, r + nr)) continue;
+          if (!this.cellFree(nc, nr) || avoidCell(nc, nr) || !this.midFree(c + nc, r + nr)) continue;
           const step = Math.hypot(dc, dr);
           const y1 = yAt(nc, nr);
           if (Math.abs(y1 - y0) / step >= 0.8 * ELEV_SCALE) continue;
@@ -2901,6 +2910,8 @@ export class CampusScene {
       inside([[82.5, -55.5], [92.5, -65.8], [103.5, -54], [94, -42.3]], x, z) ||
       (x > CHURCH_SQUARE.x[0] && x < CHURCH_SQUARE.x[1] && z > CHURCH_SQUARE.z[0] && z < CHURCH_SQUARE.z[1]) || // 성당 앞 광장
       (x > 3 && x < 42.8 && z > -29.6 && z < -26.6) || // 지혜의길 차도
+      (x > -19.9 && x < -16.4 && z > -14 && z < -9) || // 밤비노관 3층 진입로
+      (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
@@ -3365,11 +3376,24 @@ export class CampusScene {
     return (this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2))?.some(hit) ?? false) || this.memoPosts.some(hit);
   }
 
+  // 둘레 네모로 먼저 걸러요. 휠체어가 멀리 돌아가는 길을 찾을 때 화면이 멈추지 않게 해요
+  private near(p: Pt[], x: number, z: number, gap = 0) {
+    let b = this.bounds.get(p);
+    if (!b) {
+      const xs = p.map((v) => v[0]);
+      const zs = p.map((v) => v[1]);
+      b = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      this.bounds.set(p, b);
+    }
+    return x >= b[0] - gap && x <= b[1] + gap && z >= b[2] - gap && z <= b[3] + gap;
+  }
+
   private blocked(x: number, z: number) {
     const { min, max } = GEO.ground;
     if (x < min[0] + 1 || x > max[0] - 1 || z < min[1] + 1 || z > max[1] - 1) return true;
     if (this.atPost(x, z) || this.railed(x, z)) return true;
-    return this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.45) || this.props.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.3);
+    const hit = (p: Pt[], gap: number) => this.near(p, x, z, gap) && (inside(p, x, z) || edgeDist(p, x, z) < gap);
+    return this.solids.some((p) => hit(p, 0.45)) || this.props.some((p) => hit(p, 0.3));
   }
 
   private tick = () => {

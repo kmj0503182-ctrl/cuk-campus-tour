@@ -574,10 +574,11 @@ export function buildFacades(ctx: FacadeContext) {
     const c: Pt = [-14.14, -16.79];
     const f = frame([c[0] - k * 2.4, c[1] + k * 2.4], [c[0] + k * 2.4, c[1] - k * 2.4], [1, 1]);
     const u = f.len / 2;
-    const y = ground(-13.2, -15.9);
+    const g = ground(-13.2, -15.9);
+    const y = g + 0.36; // 돌계단 다섯 단 위 (사진 4156)
     const plan = (s: number, o: number): Pt[] => [[u - 2.7 * s, -1.6], [u - 1.7 * s, o], [u + 1.7 * s, o], [u + 2.7 * s, -1.6]];
-    const b0 = y + 2.5;
-    const b1 = y + 5.2;
+    const b0 = g + 2.5;
+    const b1 = g + 5.2;
     prism(f, brick, plan(1, 1), b0, b1);
     prism(f, "#3A3432", plan(0.95, 0.6), b1, b1 + 0.5);
     prism(f, brick, plan(1, 1), b1 + 0.5, top + 0.55);
@@ -595,13 +596,35 @@ export function buildFacades(ctx: FacadeContext) {
     signs.push(mark);
     sign(f, "9 다솔관", u, b0 + 0.56, 1.05, 0.46, "#F1ECE0");
     for (let j = -2; j <= 2; j++) box(f, "#5B6B74", u + j * 0.36, top - 0.95, 1.01, 0.12, 0.62, 0.03);
-    box(f, "#8A4B38", u, y - 0.3, -0.75, 3.7, 2.85, 1.6);
+    box(f, "#8A4B38", u, g - 0.3, -0.75, 3.7, 2.85, 1.6);
     solid(f, u - 1.85, u + 1.85, -1.55, 0.05);
     door(f, u, y + 0.02, 0.08, 2.2, 4, "#6E7579");
     for (const s of [-1, 1]) {
-      post(f, "#D5D3CD", u + s * 1.85, y - 0.1, 0.75, 0.2, 2.62, 14);
+      post(f, "#D5D3CD", u + s * 1.85, g - 0.1, 0.75, 0.2, 2.62, 14);
       solid(f, u + s * 1.85 - 0.18, u + s * 1.85 + 0.18, 0.57, 0.93);
     }
+    // 문 앞 참과 돌계단, 이름을 단 벽돌 옆벽
+    const strip = (a: number, b: number, o0: number, o1: number, lift: number, step: boolean) => {
+      ctx.platforms.push({ poly: [f.world(a, o0), f.world(b, o0), f.world(b, o1), f.world(a, o1)], lift, step });
+      box(f, step ? "#B7B5AE" : "#A9A79F", (a + b) / 2, g - 0.4, (o0 + o1) / 2, b - a, 0.4 + lift, o1 - o0);
+    };
+    const [s0, s1] = [u - 1.55, u + 0.85];
+    strip(s0, s1, 0.02, 0.62, 0.36, false);
+    for (let j = 0; j < 4; j++) strip(s0, s1, 0.62 + j * 0.2, 0.82 + j * 0.2, 0.288 - j * 0.072, true);
+    for (const [a, b] of [[u - 1.8, s0], [s1, u + 1.1]] as Pt[]) {
+      box(f, "#9C4F3C", (a + b) / 2, g - 0.3, 0.7, b - a, 0.82, 1.36);
+      box(f, "#C9C6BE", (a + b) / 2, g + 0.52, 0.7, b - a + 0.05, 0.06, 1.42);
+      solid(f, a, b, 0.02, 1.38);
+    }
+    // 이름과 파란 주차금지 판은 길을 좁히지 않게 벽 쪽에 붙여요
+    sign(f, "다솔관", u - 2.35, g + 1.1, 0.12, 0.3, "#D9B45A");
+    for (const [x, t] of [[-17.3, "주차"], [-16.85, "금지"]] as [number, string][]) {
+      const b = frame([x - 0.17, -15.95], [x + 0.17, -15.95], [0, 1]);
+      box(b, "#2A5BC4", 0.17, ground(x, -15.95), 0, 0.34, 0.8, 0.06);
+      sign(b, t, 0.17, ground(x, -15.95) + 0.55, 0.04, 0.17, "#FFFFFF");
+      solid(b, 0, 0.34, -0.05, 0.05);
+    }
+    ctx.label("다솔관 2층 출입구 · 돌계단", new THREE.Vector3(...([f.world(u, 1.2)[0], g + 2.1, f.world(u, 1.2)[1]] as [number, number, number])));
     // 옆면 위쪽 글자(사진 4004 왼쪽)
     const p = ring("dasol");
     const side = frame(p[32], p[37], [0, 1]);

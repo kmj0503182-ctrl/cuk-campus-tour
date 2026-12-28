@@ -2,6 +2,7 @@
 // 위치는 사진 속 배경을 위성지도와 맞춰 잡은 어림값이에요 (2026-12-24).
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
+import { buildPhotoDetails } from "./photo-details";
 
 type Pt = [number, number];
 export type Walkway = { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number };
@@ -366,14 +367,15 @@ export function buildAccessDetails(kit: FacadeKit) {
     }
     // 유리 부스: 네 면이 모두 유리로 막혀 있어요
     {
-      const [bx, bz] = [-46.5, 15.8];
+      const [bx, bz] = [-46.45, 15.8]; // 길쭉한 유리 상자, 안에 아래로 내려가는 계단이 있어요 (사진 4137)
       const g = ground(bx, bz);
-      cube("#8A7A66", bx, g - 0.05, bz, 1.7, 0.12, 1.2);
-      for (const [ox, oz, w, d] of [[0, -0.5, 1.4, 0.03], [0, 0.5, 1.4, 0.03], [-0.7, 0, 0.03, 1], [0.7, 0, 0.03, 1]]) cube("#BFE0D6", bx + ox, g + 0.07, bz + oz, w, 1.35, d);
-      for (const ox of [-0.7, 0.7]) for (const oz of [-0.5, 0.5]) cube("#7FA99B", bx + ox, g + 0.07, bz + oz, 0.05, 1.4, 0.05);
-      cube("#CFE6DE", bx, g + 1.45, bz, 1.5, 0.05, 1.1);
+      cube("#8A7A66", bx, g - 0.05, bz, 2.6, 0.12, 1.3);
+      for (let k = 0; k < 4; k++) cube("#8D8F8B", bx + 0.7 - k * 0.3, g + 0.07, bz, 0.3, 0.3 - k * 0.07, 0.7);
+      for (const [ox, oz, w, d] of [[0, -0.5, 2.3, 0.03], [0, 0.5, 2.3, 0.03], [-1.15, 0, 0.03, 1], [1.15, 0, 0.03, 1]]) cube("#BFE0D6", bx + ox, g + 0.07, bz + oz, w, 1.35, d);
+      for (const ox of [-1.15, -0.4, 0.4, 1.15]) for (const oz of [-0.5, 0.5]) cube("#7FA99B", bx + ox, g + 0.07, bz + oz, 0.05, 1.4, 0.05);
+      cube("#CFE6DE", bx, g + 1.45, bz, 2.4, 0.05, 1.1);
       cube("#7FA99B", bx, g + 0.07, bz + 0.5, 0.04, 1.38, 0.05);
-      block(bx - 0.75, bx + 0.75, bz - 0.55, bz + 0.55);
+      block(bx - 1.2, bx + 1.2, bz - 0.55, bz + 0.55);
     }
     // 기숙사 벽 앞 나무 격자
     for (let x = -62; x < -48.6; x += 1.2) {
@@ -453,7 +455,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     flush(null);
   }
 
-  // ===== 니콜스관 4층 출입구: 둥근 흰 차양 =====
+  // ===== 니콜스관 4층 출입구: 짙은 평지붕 차양 =====
   if (polys.nichols) {
     // 앞 사잇길을 편하게 지나다닐 수 있게 폭 2칸, 차양은 얕게 두어요 (2026-12-28 사용자 확인)
     const [cx, zf, zb] = [-12.7, -13.25, -9.8];
@@ -466,23 +468,11 @@ export function buildAccessDetails(kit: FacadeKit) {
     cube("#C4C1B8", cx, top - 1.2, zf - 0.32, hw * 2, 1.22, 0.7); // 문 앞 참
     cube("#E9E8E2", cx, top + 2.1, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
     door(f, hw, top, 0.03, 1.4, 2, "#8E959A");
-    // 앞으로 나온 반원 차양과 얇은 기둥
-    const arch = new THREE.CylinderGeometry(0.86, 0.86, 0.6, 14, 1, true, -Math.PI / 2, Math.PI);
-    arch.rotateX(-Math.PI / 2);
-    arch.translate(hw, top + 1.9, 0.32);
-    put("#F0EFE8", arch, f.m);
-    const face = new THREE.CircleGeometry(0.83, 14, 0, Math.PI);
-    face.translate(hw, top + 1.9, 0.06);
-    put("#EFE3B6", face, f.m);
-    for (const a of [0.25, 0.5, 0.75]) {
-      const rib = new THREE.BoxGeometry(0.8, 0.05, 0.05);
-      rib.translate(0.4, 0, 0);
-      rib.rotateZ(a * Math.PI);
-      rib.translate(hw, top + 1.9, 0.6);
-      put("#D9D8D2", rib, f.m);
-    }
-    box(f, "#D9D8D2", hw, top + 1.86, 0.6, 1.72, 0.07, 0.06);
-    for (const s of [-0.8, 0.8]) box(f, "#E4E3DD", hw + s, top - 0.3, 0.58, 0.08, 2.2, 0.08);
+    // 짙은 평지붕 차양과 이름, 검은 기둥 둘 (사진 4153)
+    box(f, "#2E3338", hw, top + 1.98, 0.42, hw * 2 + 0.9, 0.34, 1.1);
+    box(f, "#1F2326", hw, top + 1.95, 0.42, hw * 2 + 0.8, 0.04, 1);
+    sign(f, "니콜스관", hw, top + 2.15, 0.98, 0.3, "#F4F4F0");
+    for (const s of [-1.05, 1.05]) box(f, "#24282C", hw + s, top - 0.3, 0.58, 0.14, 2.3, 0.14);
     block(cx - hw, cx + hw, zf - 0.62, zs);
     flush("nichols");
     // 다솔관 쪽 내리막 가장자리의 구리색 등과 검은 낮은 등
@@ -528,9 +518,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     door(g, 1.2, ground(-26.4, 3.7) + 0.02, 0.03, 2.2, 4, "#6B5648");
     for (const [x, z] of [[-24.4, 1.1], [-24.1, 2.1], [-24, 3.2]] as Pt[]) bush(x, z, 0.4);
     ctx.label("비르투스관 앞 돌계단 · 휠체어 진입 불가", new THREE.Vector3(-26.4, y + 2.6, 1.4));
-    // 다솔길 쪽: 서쪽 벽돌길과 주차 차단기
-    drape("#B9674B", -38.6, -37.6, -9.8, 7.8);
-    for (let z = -9.6; z < 7.6; z += 0.8) drape("#8A6A5C", -38.6 + (Math.round(z / 0.8) % 2 ? 0 : 0.5), -38.1 + (Math.round(z / 0.8) % 2 ? 0 : 0.5), z, z + 0.4, 0.041);
+    // 다솔길 쪽 주차 차단기 (서쪽 벽돌길은 photo-details.ts)
     const [bx, bz] = [-38.9, -10.9];
     const by = ground(bx, bz);
     cube("#EFEFEC", bx, by, bz, 0.26, 0.78, 0.26);
@@ -544,7 +532,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       for (let k = 0; k < 6; k++) cube(k % 2 ? "#E9B32C" : "#26292C", px, q + k * 0.13, pz, 0.1, 0.13, 0.1);
       block(px - 0.06, px + 0.06, pz - 0.06, pz + 0.06);
     }
-    for (const [x, z] of [[-39.6, -10.2], [-40.5, -10], [-41.4, -9.9], [-39.6, -9.2]] as Pt[]) bush(x, z, 0.45, x > -40 ? "#C93F7E" : "#6E9A4F");
+    for (const [x, z] of [[-39.6, -10.2], [-40.5, -10], [-41.4, -9.9]] as Pt[]) bush(x, z, 0.45, x > -40 ? "#C93F7E" : "#6E9A4F");
     ctx.label("다솔길 차단기", new THREE.Vector3(bx, by + 1.6, bz - 1));
     flush(null);
   }
@@ -581,4 +569,6 @@ export function buildAccessDetails(kit: FacadeKit) {
     ctx.label("정문 앞 인도 · 경사 7~10°", new THREE.Vector3(-45.4, ground(-45.4, 66.2) + 1.5, 66.2));
     flush(null);
   }
+
+  buildPhotoDetails(kit, { rect, block, sheet, drape, pattern, rand, bush });
 }

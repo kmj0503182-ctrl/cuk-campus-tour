@@ -442,7 +442,7 @@ export function TourApp() {
           }
         />
       )}
-      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} paused={photo !== null} onPhoto={takePhoto} onExit={leaveIndoor} />}
+      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} paused={photo !== null} snap={view.snap} onPhoto={takePhoto} onExit={leaveIndoor} />}
 
       <div className="ct-caution" role="status" aria-live="polite">
         {caution && (
