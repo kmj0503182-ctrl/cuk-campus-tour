@@ -2199,7 +2199,7 @@ export class CampusScene {
   private sitPose() {
     for (const leg of this.rig.legs) {
       leg.rotation.x = -1.5;
-      leg.position.z = 0.36;
+      leg.position.z = 0.2;
     }
     for (const shin of this.rig.shins) shin.rotation.x = 1.45;
     for (const arm of this.rig.arms) arm.rotation.x = -0.55;
@@ -3150,9 +3150,9 @@ export class CampusScene {
 
     const { legs, shins, arms, body, wheels } = this.rig;
     if (this.onWheels) {
-      const push = walking && !this.reduced ? Math.sin(t * 6) * 0.35 : 0;
-      for (const a of arms) a.rotation.x = -0.45 + push;
-      wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.32 : 0.08)));
+      const push = walking && !this.reduced ? Math.sin(t * 6) * 0.16 : 0;
+      for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
+      wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
     } else if (!this.seated) {
       const swing = walking && !this.reduced ? Math.sin(t * 11) * 0.55 : 0;
       legs[0].rotation.x = swing;

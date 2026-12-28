@@ -25,7 +25,7 @@ type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" 
 // 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
 const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
   { id: "short", name: "짧은 머리", note: "초록 옷" },
-  { id: "long", name: "긴 머리", note: "주황 옷" },
+  { id: "long", name: "미디엄 웨이브", note: "주황 옷" },
   { id: "wheel", name: "휠체어", note: "노랑 옷" },
 ];
 const LOOK_KEY = "cuk-tour-look";
