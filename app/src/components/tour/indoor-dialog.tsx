@@ -114,20 +114,6 @@ export function IndoorDialog({
             </button>
           )}
         </div>
-        <details className="ct-indoor-note">
-          <summary>배치 안내와 출처</summary>
-          <p>
-            {plan.caveat} 출처:{" "}
-            {plan.source.href ? (
-              <a href={plan.source.href} target="_blank" rel="noreferrer">
-                {plan.source.label}
-                <span className="ct-sr"> (새 창)</span>
-              </a>
-            ) : (
-              plan.source.label
-            )}
-          </p>
-        </details>
       </section>
     </dialog>
   );
