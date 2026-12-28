@@ -230,6 +230,8 @@ const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 
 // 하늘색 이름표가 보이기 시작하는 거리(1칸 = 3m)
 const PLACE_LABEL_RANGE = 9;
 
+export type Spot = { x: number; z: number; yaw: number };
+
 export class CampusScene {
   private container: HTMLElement;
   private cb: SceneCallbacks;
@@ -2486,6 +2488,64 @@ export class CampusScene {
 
   cancelPending() {
     this.pending = null;
+  }
+
+  // 다음에 이어서 시작할 자리와 바라보는 방향. 앉아 있으면 벤치 앞에 선 자리예요
+  getSpot(): Spot {
+    const p = this.avatar.position;
+    const b = this.seated ? this.benches[this.leftBench] : undefined;
+    const [x, z] = b ? b.stand : [p.x, p.z];
+    return { x, z, yaw: this.fp ? this.lookYaw : this.avatar.rotation.y };
+  }
+
+  // 그 자리에서 가장 가까운 곳의 이름. 이름 붙일 만한 곳이 멀면 null
+  placeName(x: number, z: number): string | null {
+    if (Math.hypot(x - GEO.plaza[0], z - GEO.plaza[1]) < 7) return "성당 앞 광장";
+    let name: string | null = null;
+    let best = 12;
+    for (const b of BUILDINGS) {
+      const poly = GEO.buildings[b.id];
+      if (!poly && b.id !== "gate") continue;
+      const d = poly ? (inside(poly, x, z) ? 0 : edgeDist(poly, x, z)) : Math.hypot(x - gateMid[0], z - gateMid[1]);
+      if (d < best) {
+        best = d;
+        name = b.shortName;
+      }
+    }
+    return name;
+  }
+
+  // 지난번 자리로 옮겨요. 지도가 바뀌어 막힌 자리면 같은 높이의 가까운 빈 곳을 찾고, 없으면 옮기지 않아요
+  resumeAt(spot: Spot): boolean {
+    const ok = (x: number, z: number) => !this.blocked(x, z) && !(this.onWheels && this.stepAt(x, z));
+    let at: Pt | null = ok(spot.x, spot.z) ? [spot.x, spot.z] : null;
+    for (let r = 0.25; !at && r < 8; r += 0.25) {
+      for (let k = 0; !at && k < 16; k++) {
+        const x = spot.x + Math.cos((k / 16) * Math.PI * 2) * r;
+        const z = spot.z + Math.sin((k / 16) * Math.PI * 2) * r;
+        if (levelAt(x, z) === levelAt(spot.x, spot.z) && ok(x, z)) at = [x, z];
+      }
+    }
+    if (!at) return false;
+    const [x, z] = at;
+    this.standUp(false);
+    this.target = null;
+    this.queue = [];
+    this.pending = null;
+    this.avatar.position.set(x, this.surfaceY(x, z), z);
+    this.avatar.rotation.y = spot.yaw;
+    this.lookYaw = spot.yaw;
+    // 엘리베이터나 벤치 옆에서 시작하면 바로 묻거나 앉지 않고, 한 번 멀어진 뒤부터 반응해요
+    for (const lf of this.lifts) {
+      lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > 4, down: Math.hypot(x - lf.high.x, z - lf.high.z) > 4 };
+    }
+    this.leftBench = this.benches.findIndex((b) => Math.hypot(x - b.x, z - b.z) < 1.05);
+    const y = this.avatar.position.y;
+    const far = this.camera.aspect < 0.8 ? 1.4 : 1;
+    this.controls.target.set(x, y + 1, z);
+    this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
+    this.controls.update();
+    return true;
   }
 
   getPosition() {

@@ -17,7 +17,7 @@ import {
   type MemoColorId,
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
-import type { CampusScene, Mood } from "./campus-scene";
+import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | null;
@@ -29,6 +29,27 @@ const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
   { id: "wheel", name: "휠체어", note: "노랑 옷" },
 ];
 const LOOK_KEY = "cuk-tour-look";
+const SPOT_KEY = "cuk-tour-spot";
+const NEAR_START = 5; // 정문 시작 자리에서 이만큼(칸) 안이면 따로 묻지 않아요
+
+// 지난번에 이 기기에서 나간 자리
+function readSpot(): Spot | null {
+  try {
+    const s = JSON.parse(window.localStorage.getItem(SPOT_KEY) ?? "null") as Partial<Spot> | null;
+    return s && [s.x, s.z, s.yaw].every((n) => Number.isFinite(n)) ? (s as Spot) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSpot(spot: Spot | null) {
+  try {
+    if (spot) window.localStorage.setItem(SPOT_KEY, JSON.stringify(spot));
+    else window.localStorage.removeItem(SPOT_KEY);
+  } catch {
+    // 저장소를 쓸 수 없으면 다음에도 정문에서 시작해요
+  }
+}
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -75,6 +96,8 @@ export function TourApp() {
   const [jacket, setJacket] = useState(false);
   const [firstPerson, setFirstPerson] = useState(false);
   const [caution, setCaution] = useState(false);
+  const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
+  const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const qc = useQueryClient();
@@ -122,6 +145,12 @@ export function TourApp() {
             { reducedMotion: reduced },
           );
           sceneRef.current = scene;
+          const spot = readSpot();
+          const start = scene.getSpot();
+          gateRef.current = start;
+          if (spot && Math.hypot(spot.x - start.x, spot.z - start.z) > NEAR_START) {
+            setResume({ spot, place: scene.placeName(spot.x, spot.z) });
+          }
           setStatus("ready");
         } catch (err) {
           console.error(err);
@@ -168,6 +197,28 @@ export function TourApp() {
     sceneRef.current?.setFirstPerson(firstPerson);
   }, [firstPerson, status]);
 
+  // 나간 자리를 기억해요. 고르는 중이거나 아직 움직이지 않았으면 지난번 자리를 덮어쓰지 않아요
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (status !== "ready" || resume || !scene) return;
+    let last = scene.getSpot();
+    const gate = gateRef.current ?? last;
+    const save = () => {
+      const now = scene.getSpot();
+      if (Math.hypot(now.x - last.x, now.z - last.z) < 0.5) return;
+      last = now;
+      writeSpot(Math.hypot(now.x - gate.x, now.z - gate.z) > NEAR_START ? now : null);
+    };
+    const timer = window.setInterval(save, 2000);
+    window.addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+    };
+  }, [status, resume]);
+
   // 버튼을 누른 뒤 바로 방향키로 움직일 수 있게 지도로 초점을 돌려요
   const backToStage = () => stageRef.current?.focus({ preventScroll: true });
 
@@ -180,8 +231,8 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null);
-  }, [dialog, liftFor, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null);
+  }, [dialog, liftFor, resume, status]);
 
   useEffect(() => {
     if (activeId) cardHeadingRef.current?.focus();
@@ -203,6 +254,10 @@ export function TourApp() {
 
   const active = BUILDINGS.find((b) => b.id === activeId) ?? null;
   const closeDialog = useCallback(() => setDialog(null), []);
+  const closeStart = useCallback(() => {
+    setResume(null);
+    stageRef.current?.focus({ preventScroll: true });
+  }, []);
 
   return (
     <div className="ct-root" data-mood={mood} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined}>
@@ -369,6 +424,15 @@ export function TourApp() {
         </span>
       </p>
 
+      <StartDialog
+        open={resume !== null}
+        place={resume?.place ?? null}
+        onResume={() => {
+          if (resume && !sceneRef.current?.resumeAt(resume.spot)) setToast("지난번 자리로 갈 수 없어 정문에서 시작해요");
+          closeStart();
+        }}
+        onGate={closeStart}
+      />
       <ElevatorDialog
         lift={liftFor}
         onYes={() => {
@@ -609,6 +673,37 @@ function BuildingCard({
         닫기
       </button>
     </aside>
+  );
+}
+
+// 다시 들어왔을 때 시작할 곳 고르기. 창을 그냥 닫으면 정문에서 시작해요
+function StartDialog({
+  open,
+  place,
+  onResume,
+  onGate,
+}: {
+  open: boolean;
+  place: string | null;
+  onResume: () => void;
+  onGate: () => void;
+}) {
+  const ref = useDialog(open, onGate);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--start" aria-labelledby="ct-start-title" aria-describedby="ct-start-desc">
+      <h2 id="ct-start-title">어디에서 시작할까요?</h2>
+      <p id="ct-start-desc" className="ct-lift-desc">
+        {place ? `지난번에는 ${place} 근처까지 둘러봤어요.` : "지난번에 둘러보던 곳이 있어요."}
+      </p>
+      <div className="ct-start-actions">
+        <button type="button" className="ct-help-close" onClick={onResume} autoFocus>
+          지난번 자리에서 이어서
+        </button>
+        <button type="button" className="ct-card-done" onClick={onGate}>
+          정문에서 시작
+        </button>
+      </div>
+    </dialog>
   );
 }
 

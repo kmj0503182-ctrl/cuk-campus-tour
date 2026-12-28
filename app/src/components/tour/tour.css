@@ -769,3 +769,9 @@
   .ct-stick { width: 104px; height: 104px; bottom: 26px; }
 }
 @media (max-width: 380px) { .ct-character-list { gap: 6px; } .ct-dialog--character { padding: 16px; } }
+
+/* 시작할 곳 고르기 */
+.ct-dialog--start { width: min(360px, calc(100vw - 28px)); text-align: center; }
+.ct-dialog--start h2 { margin-bottom: 8px; }
+.ct-dialog--start .ct-lift-desc { word-break: keep-all; }
+.ct-start-actions .ct-card-done { margin-top: 14px; }
