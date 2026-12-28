@@ -92,8 +92,8 @@ export function ViewDialog({ open, view, onChange, onClose }: { open: boolean; v
       </button>
       <button type="button" className="ct-switch" role="switch" aria-checked={view.snap} onClick={() => onChange({ snap: !view.snap })}>
         <span>
-          <strong>시점 단계별로 멈추기</strong>
-          <small>손을 떼면 높낮이와 확대가 가까운 단계에 맞춰져요</small>
+          <strong>시점 자동 맞춤</strong>
+          <small>손을 떼면 보기 좋은 각도와 거리로 맞춰요</small>
         </span>
         <i aria-hidden="true" />
       </button>
