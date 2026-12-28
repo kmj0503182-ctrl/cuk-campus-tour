@@ -276,7 +276,6 @@ export class IndoorScene {
       const strip = (list: [number, number][] | undefined, color: string) =>
         list?.forEach(([s, e]) => this.slab(across ? [s, fixed - half, e, fixed + half] : [fixed - half, s, fixed + half, e], color, 0.02));
       strip(w.doors, "#A9C3DF");
-      strip(w.guessed, "#F0A35E");
     }
   }
 

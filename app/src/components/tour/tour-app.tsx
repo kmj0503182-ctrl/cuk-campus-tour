@@ -2,13 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import {
-  ACCESS_SOURCE,
   AED_AT,
   AED_NEAR,
-  AED_SOURCE_URL,
   BUILDINGS,
   CONTACT_EMAIL,
-  CREDITS,
   OSM_COPYRIGHT_URL,
   floorText,
   ELEVATORS,
@@ -31,7 +28,7 @@ import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
 import { useViewSettings, ViewDialog } from "./view-settings";
 
-type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "contact" | "view" | "character" | "varsity" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "contact" | "view" | "character" | "varsity" | null;
 
 // 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
 const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
@@ -533,16 +530,12 @@ export function TourApp() {
           </div>
         </div>
         <p className="ct-foot">
-          제작: 가톨릭대학교 장애학생지원센터 · 실제 배치와 다를 수 있어요.{" "}
+          제작: 가톨릭대학교 장애학생지원센터<span className="ct-foot-dot"> · </span>
           <span className="ct-attrib">
             <span className="ct-attrib-lead">지도 데이터 </span>
             <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
               © OpenStreetMap contributors
             </a>
-            {" · "}
-            <button type="button" onClick={() => setDialog("credits")}>
-              출처 · 라이선스
-            </button>
             {" · "}
             <button type="button" onClick={() => setDialog("contact")}>
               수정 제안
@@ -601,7 +594,6 @@ export function TourApp() {
       <ViewDialog open={dialog === "view"} view={view} onChange={changeView} onClose={closeDialog} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
       <ContactDialog open={dialog === "contact"} onClose={closeDialog} />
-      <CreditsDialog open={dialog === "credits"} onClose={closeDialog} />
       <WriteDialog
         open={dialog === "write"}
         onClose={closeDialog}
@@ -851,13 +843,6 @@ function AedInfo({ id }: { id: string }) {
               return AED_AT[n].slice(0, 2).map((t) => <li key={n + t}>{glue(`${name} ${t}`)}</li>);
             })}
       </ul>
-      <p className="ct-source">
-        출처:{" "}
-        <a href={AED_SOURCE_URL} target="_blank" rel="noreferrer">
-          가톨릭대학교 AED 위치 안내<span className="ct-sr"> (새 창)</span>
-        </a>
-        , 2026년 12월 28일 확인
-      </p>
     </section>
   );
 }
@@ -914,12 +899,11 @@ function BuildingCard({
             <li key={a}>{glue(a)}</li>
           ))}
         </ul>
-        <p className="ct-source">{glue(ACCESS_SOURCE)}</p>
       </section>
       <AedInfo id={b.id} />
       {SURVEY_2026[b.id] && (
-        <section className="ct-survey" aria-label="2026 시설조사 메모">
-          <h3>2026 시설조사 메모</h3>
+        <section className="ct-survey" aria-label="이용 참고">
+          <h3>이용 참고</h3>
           <ul>
             {SURVEY_2026[b.id].map((t) => (
               <li key={t}>{glue(t)}</li>
@@ -1139,37 +1123,6 @@ function ContactDialog({ open, onClose }: { open: boolean; onClose: () => void }
         이메일 보내기
       </a>
       <p className="ct-contact-mail">{CONTACT_EMAIL}</p>
-    </dialog>
-  );
-}
-
-function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useDialog(open, onClose);
-  return (
-    <dialog ref={ref} className="ct-dialog ct-dialog--credits" aria-labelledby="ct-credits-title">
-      <div className="ct-browse-head">
-        <h2 id="ct-credits-title">출처 · 라이선스</h2>
-        <button type="button" className="ct-x" onClick={onClose} aria-label="출처 · 라이선스 닫기">
-          <Icon kind="close" size={18} />
-        </button>
-      </div>
-      <dl className="ct-credits">
-        {CREDITS.map((c) => (
-          <div key={c.what}>
-            <dt>{c.what}</dt>
-            <dd>
-              {c.href ? (
-                <a href={c.href} target="_blank" rel="noopener noreferrer">
-                  {glue(c.source)}
-                </a>
-              ) : (
-                glue(c.source)
-              )}
-              {c.license && <span className="ct-credits-license">{glue(c.license)}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
     </dialog>
   );
 }

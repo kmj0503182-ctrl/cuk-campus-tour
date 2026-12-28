@@ -27,7 +27,7 @@ export type Building = {
   brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
   roofPanels?: boolean; // 지붕 위 태양광 패널
   roofTop?: string; // 지붕 면 색(없으면 roof). roof는 지붕 끝선 색으로도 써요
-  unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유
+  unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유. 화면에는 "층수 미확정"만 보여요
   homepage?: { label: string; href: string }; // 공식 홈페이지
   heightNote?: string; // 층수 안내에 덧붙일 메모
   baseAt?: [number, number]; // 층수를 세기 시작하는 지면 위치(월드 좌표). 없으면 건물 둘레에서 가장 높은 지면
@@ -49,12 +49,9 @@ export function floorText(b: Building): string {
     ? `지상 ${total}층 (높은 쪽 출입구가 ${below + 1}층, 그 위로 ${above}개 층)`
     : `${total}층 건물`;
   if (b.heightNote) t += ` · ${b.heightNote}`;
-  if (b.unconfirmed) t += ` · 층수 미확정: ${b.unconfirmed}`;
+  if (b.unconfirmed) t += ` · 층수 미확정`;
   return t;
 }
-
-export const ACCESS_SOURCE =
-  "출처: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사, 학교 배리어프리 캠퍼스맵. 지금과 다를 수 있으니 장애학생지원센터(니콜스관 N109)에 확인해 주세요.";
 
 // 캠퍼스 높이 3단: 0 아래(정문·김수환관 앞 광장) / 1 가운데(김수환관 4층 높이: 성당·안드레아·니콜스·마리아·밤비노·비르투스관)
 // / 2 위(니콜스관 4층 높이: 다솔관·학생미래인재관·미카엘관·중앙도서관 쪽). 층 사이는 엘리베이터나 비르투스관·다솔관 사이 노란 오르막길로 오가요.
@@ -287,76 +284,14 @@ export const SURVEY_2026: Record<string, string[]> = {
   concert: ["주출입구 접근로: 보행로와 차도 구분이 부족해요", "장애인 전용 주차구역: 적정"],
 };
 
-// 화면의 "출처·라이선스" 대화상자에 그대로 보여 줘요. 새 자료를 쓰면 여기에 한 줄 추가해 주세요.
-export type Credit = { what: string; source: string; license?: string; href?: string };
 // 수정 사항을 받는 연락처(화면 아래 '수정 제안')
 export const CONTACT_EMAIL = "kmj0503182@gmail.com";
 
 export const OSM_COPYRIGHT_URL = "https://www.openstreetmap.org/copyright";
-export const CREDITS: Credit[] = [
-  {
-    what: "건물 윤곽(평면 모양과 위치)",
-    source: "© OpenStreetMap contributors",
-    license: "ODbL 1.0. 이 투어의 campus-geo.json은 OpenStreetMap 데이터를 가공한 파생 데이터예요",
-    href: OSM_COPYRIGHT_URL,
-  },
-  {
-    what: "건물 층수",
-    source: "제작자 현장 확인(2026). 확인 전인 건물은 안내 카드에 '층수 미확정'으로 표시해요",
-  },
-  {
-    what: "건물 높이",
-    source: "층수 × 층고 3.7m로 어림한 값이에요. 실제 높이와 다를 수 있어요",
-  },
-  {
-    what: "지붕 색 · 태양광 패널, 운동장 · 코트 색",
-    source: "위성사진을 보고 색과 재질만 참고했어요(사진을 그대로 쓰거나 따라 그리지 않았어요)",
-  },
-  {
-    what: "지면 높이",
-    source:
-      "출입구 층 사이 높이 차이로 만든 단 모양 지형에, 실제 고도의 큰 흐름(정문 약 40m → 북쪽 약 85m)을 완만하게 더했어요. 실제 경사 수치는 현장 측정값만 안내해요",
-  },
-  {
-    what: "고도 자료",
-    source: "AWS Terrain Tiles (Mapzen/Tilezen, SRTM 등 공개 고도 자료 기반)",
-    href: "https://registry.opendata.aws/terrain-tiles/",
-  },
-  {
-    what: "전체 지도",
-    source: "가톨릭대학교 배리어프리 캠퍼스맵. 저작권은 가톨릭대학교에 있어요",
-  },
-  {
-    what: "바닥 그림",
-    source:
-      "가톨릭대학교 배리어프리 캠퍼스맵(포장면·잔디·노란 경사로)에 © OpenStreetMap contributors의 도로·운동장·주거지 자료(Overture Maps 배포본)를 더해 그렸어요",
-    href: OSM_COPYRIGHT_URL,
-  },
-  {
-    what: "편의시설 · 접근성 정보",
-    source:
-      "2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사·이동경로조사, 2026 배리어프리 현황 점검(학생 제공 사진 포함), 학교 배리어프리 캠퍼스맵",
-  },
-  { what: "가톨릭대학교 엠블럼", source: "저작권은 가톨릭대학교에 있어요" },
-  { what: "학과 과잠", source: "학과별 과잠 시안을 보고 다시 그렸어요. 색과 글자, 문양이 실제 옷과 다를 수 있어요" },
-  {
-    what: "화면 글꼴",
-    source: "KoddiUD 온고딕(한국장애인개발원), 도현(우아한형제들)",
-  },
-  {
-    what: "과잠 글자 모양",
-    source: "Yesteryear, Playball, Kaushan Script, Poppins, Crimson Text, Bebas Neue, Archivo Black, Patrick Hand, Ma Shan Zheng, LXGW WenKai TC, Pinyon Script, Cookie",
-    license: "SIL Open Font License 1.1",
-    href: "https://openfontlicense.org/",
-  },
-  { what: "과잠 속 세계지도", source: "Natural Earth", license: "퍼블릭 도메인", href: "https://www.naturalearthdata.com/" },
-  { what: "3D 그래픽", source: "three.js", license: "MIT 라이선스", href: "https://threejs.org/" },
-];
 
 export const MEMO_BUILDING = "church";
 
-// 자동심장충격기(AED) 설치 위치. 학교 안내 페이지의 표를 그대로 옮겼어요(2026-12-28 확인).
-export const AED_SOURCE_URL = "https://www.catholic.ac.kr/ko/campuslife/aed.do";
+// 자동심장충격기(AED) 설치 위치. 학교 안내 페이지의 표를 그대로 옮겼어요(2026-12-28 확인): https://www.catholic.ac.kr/ko/campuslife/aed.do
 export const AED_AT: Record<string, string[]> = {
   nichols: ["4층 카페 하랑 앞"],
   dasol: ["2층 안내실 옆 로비"],

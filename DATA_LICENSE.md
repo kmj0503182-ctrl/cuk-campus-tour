@@ -1,7 +1,7 @@
 # 데이터 출처와 라이선스
 
 이 저장소의 코드와 별개로, 투어에 쓰인 데이터와 이미지는 아래 조건을 따릅니다.
-화면에서도 오른쪽 아래 "출처 · 라이선스"에서 같은 내용을 볼 수 있습니다(`app/src/lib/campus-data.ts`의 `CREDITS`).
+화면에는 아래쪽에 `© OpenStreetMap contributors` 링크만 보여 주고, 나머지 출처는 이 문서에만 적습니다. 새 자료를 쓰면 여기에 추가해 주세요.
 
 ## OpenStreetMap 파생 데이터 (ODbL 1.0)
 
@@ -44,7 +44,11 @@ OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이�
   여기에 OpenStreetMap 자료(Overture Maps 배포본, ODbL)의 차도, 운동장·코트, 캠퍼스 밖 주거지 구역을 `geoRef`로 옮겨 그렸습니다.
   운동장은 캠퍼스맵보다 약 25m 남서쪽인 OpenStreetMap 위치에 그렸습니다(건물 윤곽과 같은 자료 기준).
 - `app/public/assets/cuk-emblem.png` 및 앱 아이콘: 가톨릭대학교 엠블럼. 저작권은 가톨릭대학교에 있습니다.
-- 편의시설 정보: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사.
+- 편의시설 정보: 2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사·이동경로조사, 2026 배리어프리 현황 점검(학생 제공 사진 포함).
+- AED 위치: 가톨릭대학교 AED 위치 안내(https://www.catholic.ac.kr/ko/campuslife/aed.do), 2026-12-28 확인.
+- 도서관 2층 실내: 중앙도서관 층별 이용안내(https://library.catholic.ac.kr/webcontent/info/57)와 2026년 9월 시설조사 사진.
+- 밤비노관 3층 휴게실 실내: 2026년 9월 시설조사 사진과 이용자 안내. 치수는 어림입니다.
+- 학과 과잠: 학과별 과잠 시안을 보고 다시 그렸습니다.
 
 학교 자료는 오픈 라이선스가 아니므로 이 저장소 밖에서 다시 쓰려면 학교의 허락이 필요합니다.
 
@@ -52,3 +56,9 @@ OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이�
 
 - KoddiUD 온고딕(`app/src/assets/fonts`): 한국장애인개발원. 상업적·비상업적으로 자유롭게 쓸 수 있으나, 글꼴 자체를 팔거나 유통해 이익을 얻는 것과 글꼴 파일을 고치는 것은 제한됩니다.
 - 도현(Do Hyeon): 우아한형제들, SIL Open Font License 1.1. 구글 폰트에서 불러옵니다.
+- 과잠 글자: Yesteryear, Playball, Kaushan Script, Poppins, Crimson Text, Bebas Neue, Archivo Black, Patrick Hand, Ma Shan Zheng, LXGW WenKai TC, Pinyon Script, Cookie. SIL Open Font License 1.1(https://openfontlicense.org/).
+
+## 그 밖의 자료
+
+- 과잠 속 세계지도: Natural Earth, 퍼블릭 도메인(https://www.naturalearthdata.com/).
+- 3D 그래픽: three.js, MIT 라이선스(https://threejs.org/).

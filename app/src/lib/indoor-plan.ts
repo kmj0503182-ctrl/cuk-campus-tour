@@ -1,5 +1,5 @@
 // 실내 배치 데이터. 좌표는 원본 배치도 그림의 픽셀이고, 화면에서는 scale(1픽셀 = 몇 m)을 곱해요.
-// 배치도에 없는 것은 지어내지 않아요. 걸어 다니려고 임시로 낸 통로는 guessed로 표시해 화면에서도 구분해 보여 줘요.
+// 배치도에 없는 것은 지어내지 않아요. 걸어 다니려고 임시로 낸 통로는 guessed로 적고, 화면에는 문 띠 없이 바닥만 이어요.
 export type Px = [number, number];
 
 export type IndoorRoom = {
@@ -32,8 +32,6 @@ export type IndoorPlan = {
   tables: [number, number, number, number][];
   strokes: Px[][]; // 글자 모양 책상의 가운데 선
   chairs: { at: Px; yaw: number }[];
-  source: { label: string; href?: string };
-  caveat: string;
 };
 
 const arc = (cx: number, cy: number, r: number, from: number, to: number): Px[] =>
@@ -87,8 +85,8 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     rooms: [
       { id: "lobby", name: "메인로비", area: [4, 273, 569, 389], labelAt: [345, 300], goTo: [330, 302], note: "출입 게이트를 지나면 나와요. 좌석 발권 없이 쓸 수 있어요. 24시간 이용할 수 있고 편하게 대화해도 돼요." },
       { id: "square", name: "메인스퀘어", area: [191, 118, 524, 273], labelAt: [356, 185], goTo: [356, 215], note: "60석이에요. 앱이나 2층 출입구 좌석배정시스템에서 좌석을 발권해요. 24시간 이용할 수 있어요." },
-      { id: "reading", name: "제1자유열람실", area: [4, 4, 539, 118], labelAt: [290, 50], goTo: [290, 78], note: "290석이에요. 좌석을 발권해서 쓰고 대화와 통화는 할 수 없어요. 안쪽 책상 배치는 확인 전이라 비워 뒀어요." },
-      { id: "lounge", name: "휴게실", area: [4, 168, 107, 273], labelAt: [55, 205], goTo: [60, 225], note: "정문으로 들어와 왼쪽 안에 있어요. 안쪽 가구 배치는 확인 전이라 비워 뒀어요." },
+      { id: "reading", name: "제1자유열람실", area: [4, 4, 539, 118], labelAt: [290, 50], goTo: [290, 78], note: "290석이에요. 좌석을 발권해서 쓰고 대화와 통화는 할 수 없어요." },
+      { id: "lounge", name: "휴게실", area: [4, 168, 107, 273], labelAt: [55, 205], goTo: [60, 225], note: "정문으로 들어와 왼쪽 안에 있어요." },
       { id: "west", name: "왼쪽 엘리베이터 앞", area: [68, 118, 191, 273], labelAt: [150, 218], goTo: [150, 215], note: "엘리베이터, 화장실, 비상구가 있어요." },
       { id: "east", name: "오른쪽 엘리베이터 앞", area: [524, 118, 711, 273], labelAt: [600, 225], goTo: [600, 218], note: "엘리베이터, 화장실, 비상구가 있어요." },
       { id: "lumen", name: "루멘홀", area: [539, 4, 711, 118], labelAt: [625, 60], note: "" },
@@ -134,8 +132,6 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       ...row(19, [300, 358], 1),
       ...row(65, [290, 368], -1),
     ],
-    source: { label: "중앙도서관 층별 이용안내", href: "https://library.catholic.ac.kr/webcontent/info/57" },
-    caveat: "층별 배치도와 2026년 9월 현장 사진을 보고 만들었어요. 주황 바닥은 위치를 확인하지 못해 임시로 낸 통로예요. 실제 문 위치, 문턱, 통로 폭은 다를 수 있어요.",
   },
   // 배치도가 없어 사진 두 장(입구, 문에서 본 안쪽)의 비율로 어림했어요. 1픽셀 = 2cm
   bambino: {
@@ -191,7 +187,5 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     tables: [],
     strokes: [],
     chairs: [],
-    source: { label: "2026년 9월 시설조사 사진" },
-    caveat: "현장 사진 두 장과 이용자 안내를 보고 만들었어요. 방 크기, 통로 폭, 칸막이와 침대의 크기는 잰 값이 아니라 어림한 값이에요. 휠체어로 가시기 전에 장애학생지원센터에 확인해 주세요.",
   },
 };

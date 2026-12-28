@@ -563,7 +563,6 @@
   .ct-root * { transition: none !important; }
 }
 
-.ct-source { margin: 8px 0 0; font-size: 0.78rem; line-height: 1.5; color: #33493b; }
 
 .ct-legend {
   position: absolute;
@@ -588,7 +587,6 @@
 .ct-aed h3 { margin: 0 0 6px; font-size: 1rem; color: #8a1f1f; }
 .ct-aed p { margin: 0 0 6px; }
 .ct-aed ul { margin: 0; padding-left: 1.1rem; }
-.ct-aed .ct-source { margin: 8px 0 0; color: #5a2c2c; }
 .ct-aed a { color: inherit; text-decoration: underline; }
 .ct-card-link { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 46px; margin: 0 0 14px; border-radius: 14px; border: 1.5px solid #557b6c; color: #1f5a3a; background: #fff; font-weight: 700; text-decoration: none; }
 .ct-survey { margin-top: 12px; border-radius: 16px; background: #fff5e6; border: 1.5px dashed #d79b4a; padding: 12px 14px; }
@@ -624,11 +622,6 @@
 }
 
 .ct-card-floors { margin: -4px 0 10px; font-size: 0.88rem; line-height: 1.5; color: var(--ct-ink-soft); }
-.ct-credits { margin: 0; display: grid; gap: 12px; }
-.ct-credits dt { font-weight: 700; font-size: 0.92rem; color: var(--ct-navy); }
-.ct-credits dd { margin: 2px 0 0; font-size: 0.88rem; line-height: 1.55; }
-.ct-credits a { color: var(--ct-navy); }
-.ct-credits-license { display: block; color: var(--ct-ink-soft); font-size: 0.82rem; }
 
 /* 아래쪽: 버튼 줄과 만든 곳 안내 */
 .ct-bottom {
@@ -844,9 +837,6 @@
 .ct-indoor-go { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 .ct-indoor-go button { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid #9fb3d6; border-radius: 12px; background: #fff; color: var(--ct-navy); cursor: pointer; }
 .ct-indoor-go button[aria-pressed="true"] { background: var(--ct-navy); border-color: var(--ct-navy); color: #fff; }
-.ct-indoor-info .ct-indoor-note, .ct-indoor-note p { margin-top: 6px; font-size: 0.78rem; color: var(--ct-ink-soft); }
-.ct-indoor-note summary { min-height: 28px; line-height: 28px; width: max-content; cursor: pointer; }
-.ct-indoor-note a { color: inherit; text-decoration: underline; }
 .ct-indoor :where(button, a, [tabindex]):focus-visible { outline: 3px solid #ffbf3c; outline-offset: -3px; }
 .ct-label--room { font-size: calc(14px * var(--ct-zoom, 1)); }
 .ct-label--closed { background: #6b6f7a; box-shadow: none; }
@@ -889,6 +879,7 @@
 @media (max-width: 480px) {
   .ct-foot { font-size: 0.68rem; }
   .ct-attrib { display: block; }
+  .ct-foot-dot { display: none; }
   .ct-indoor-go { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .ct-indoor-go button { padding: 4px 2px; text-wrap: balance; font-size: 0.82rem; line-height: 1.25; }
 }
