@@ -61,14 +61,17 @@ function writeSpot(spot: Spot | null) {
 }
 
 // 짧은 괄호 안, 괄호 뒤 조사, 날짜가 다른 줄로 떨어지지 않게 붙여요: "(1층 N109)에"
-const glue = (text: string) => text.replace(/\([^()]{1,10}\)/g, (m) => m.replaceAll(" ", "\u00a0")).replace(/\)(?=[가-힣])|(?<=\w)-(?=\w)/g, "$&\u2060");
+const glue = (text: string) => text.replace(/\((?=[가-힣])/g, "$&\u2060").replace(/\([^()]{1,11}\)/g, (m) => m.replaceAll(" ", "\u00a0")).replace(/\)(?=[가-힣])|(?<=\w)-(?=\w)/g, "$&\u2060");
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("[data-first]")?.focus(); // 긴 창이 아래쪽 단추부터 보이지 않게
+    }
     if (!open && d.open) d.close();
   }, [open]);
   useEffect(() => {
@@ -401,12 +404,16 @@ export function TourApp() {
                 type="button"
                 className={activeId === b.id ? "is-active" : ""}
                 aria-current={activeId === b.id ? "true" : undefined}
-                onClick={() => openBuilding(b.id, true)}
+                onClick={() => {
+                  openBuilding(b.id, true);
+                  // 휴대폰에서는 건물 카드와 겹치지 않게 목록을 접어요
+                  if (window.matchMedia("(max-width: 899px)").matches) setNavOpen(false);
+                }}
               >
                 <span className="ct-nav-num" aria-hidden="true">
                   {i + 1}
                 </span>
-                {b.name}
+                <span>{glue(b.name)}</span>
               </button>
             </li>
           ))}
@@ -854,9 +861,9 @@ function BuildingCard({
   const hid = useId();
   return (
     <aside className="ct-card" role="dialog" aria-modal="false" aria-labelledby={hid}>
-      <div className="ct-card-head" style={{ borderTopColor: b.roof }}>
+      <div className="ct-card-head">
         <h2 id={hid} ref={headingRef} tabIndex={-1}>
-          {b.name}
+          {glue(b.name)}
         </h2>
         <button type="button" className="ct-card-close" onClick={onClose} aria-label={`${b.name} 안내 닫기`}>
           <Icon kind="close" size={18} />
@@ -1059,7 +1066,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useDialog(open, onClose);
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--help" aria-labelledby="ct-help-title">
-      <h2 id="ct-help-title">이렇게 둘러보세요</h2>
+      <h2 id="ct-help-title" tabIndex={-1} data-first>이렇게 둘러보세요</h2>
       <dl className="ct-help-list">
         <div>
           <dt>걷기</dt>
@@ -1103,14 +1110,18 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>엘리베이터</dt>
-          <dd>캠퍼스는 높이가 세 단이에요. 정문에서 완만한 오르막 광장을 지나 김수환관 1층 엘리베이터를 타면 성당·안드레아관·니콜스관·마리아관이 있는 4층 높이로 올라가요. 마리아관 1층 엘리베이터로 4층에 오르면 니콜스관 4층과 이어지고, 나가면 다솔관과 학생미래인재관 사이 오르막길이 나와요. 비르투스관과 다솔관 사이 노란 오르막길로도 걸어 올라갈 수 있어요. 도서관은 뒤쪽 1층 출입구와 앞쪽 2층 정문이 엘리베이터로 이어져요. 엘리베이터 앞에 서면 탈지 물어보고, 건물을 누르면 필요한 엘리베이터를 거쳐 알아서 걸어가요.</dd>
+          <dd>캠퍼스는 높이가 세 단이에요. 정문에서 완만한 오르막 광장을 지나 김수환관 1층 엘리베이터를 타면 성당·안드레아관·니콜스관·마리아관이 있는 4층 높이로 올라가요.</dd>
+          <dd>마리아관 1층 엘리베이터로 4층에 오르면 니콜스관 4층과 이어지고, 나가면 다솔관과 학생미래인재관 사이 오르막길이 나와요.</dd>
+          <dd>비르투스관과 다솔관 사이 노란 오르막길로도 걸어 올라갈 수 있어요.</dd>
+          <dd>도서관은 뒤쪽 1층 출입구와 앞쪽 2층 정문이 엘리베이터로 이어져요.</dd>
+          <dd>엘리베이터 앞에 서면 탈지 물어보고, 건물을 누르면 필요한 엘리베이터를 거쳐 알아서 걸어가요.</dd>
         </div>
         <div>
           <dt>전체 지도</dt>
-          <dd>아래 전체 지도 보기 버튼을 누르면 캠퍼스맵 위에 지금 내 위치가 표시돼요.</dd>
+          <dd>아래 전체 지도 버튼을 누르면 캠퍼스맵 위에 지금 내 위치가 표시돼요.</dd>
         </div>
       </dl>
-      <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
+      <button type="button" className="ct-help-close" onClick={onClose}>
         알겠어요
       </button>
     </dialog>
