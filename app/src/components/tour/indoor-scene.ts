@@ -6,6 +6,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
 import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { snapFrame } from "./photo";
 
 type V2 = { x: number; z: number };
 type Box = { x1: number; z1: number; x2: number; z2: number };
@@ -120,6 +121,25 @@ export class IndoorScene {
   goTo(roomId: string) {
     const to = this.plan.rooms.find((r) => r.id === roomId)?.goTo;
     if (to) this.walkTo(this.at(to));
+  }
+
+  // 인증샷: 지금 보이는 장면(이름표와 도착 표시는 빼고)
+  takePhoto() {
+    const draw = () => this.renderer.render(this.scene, this.camera);
+    const marked = this.marker.visible;
+    this.marker.visible = false;
+    try {
+      return snapFrame(this.renderer, draw);
+    } finally {
+      this.marker.visible = marked;
+      draw();
+    }
+  }
+
+  // 인증샷을 보는 동안 멈춰요
+  setPaused(on: boolean) {
+    this.keys.clear();
+    this.renderer.setAnimationLoop(on ? null : this.tick);
   }
 
   dispose() {

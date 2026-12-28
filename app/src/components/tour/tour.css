@@ -840,3 +840,30 @@
 .ct-label--closed { background: #6b6f7a; box-shadow: none; }
 .ct-label--spot { font-size: 12px; padding: 5px 9px 4px; box-shadow: none; }
 .ct-label--door { background: #24508a; }
+
+/* 인증샷 */
+.ct-dialog--photo { width: max-content; max-width: min(720px, calc(100vw - 28px)); min-width: min(320px, calc(100vw - 28px)); max-height: 94dvh; padding: 18px; box-sizing: border-box; }
+.ct-photo { display: block; max-width: 100%; max-height: max(150px, calc(94dvh - 250px)); margin: 12px auto 14px; border-radius: 6px; box-shadow: 0 6px 20px rgb(31 36 51 / 0.22); }
+.ct-photo-actions { display: flex; gap: 8px; }
+.ct-photo-actions > * { flex: 1; box-sizing: border-box; margin: 0; min-height: 46px; padding: 10px; font-size: 1rem; line-height: 1.5; text-align: center; text-decoration: none; }
+.ct-dialog--photo .ct-error { min-height: 0; margin: 8px 0 0; }
+.ct-dialog--photo .ct-error:empty { display: none; }
+.ct-photo-note { margin: 10px 0 0; font-size: 0.86rem; line-height: 1.5; color: var(--ct-ink-soft); text-align: center; word-break: keep-all; }
+.ct-indoor-head .ct-indoor-photo { display: flex; align-items: center; gap: 6px; margin-left: auto; background: var(--ct-paper); color: var(--ct-navy); }
+
+/* 수정 제안 */
+.ct-dialog--contact { width: min(360px, calc(100vw - 28px)); box-sizing: border-box; word-break: keep-all; }
+.ct-dialog--contact > p { margin: 12px 0 16px; font-size: 0.94rem; line-height: 1.6; }
+.ct-dialog--contact .ct-card-link { margin: 0; }
+.ct-dialog--contact > .ct-contact-mail { margin: 6px 0 14px; font-size: 0.84rem; text-align: center; color: var(--ct-ink-soft); user-select: text; }
+.ct-indoor-head :is(h2, button) { white-space: nowrap; }
+@media (max-width: 480px) {
+  .ct-indoor-head { gap: 6px; }
+  .ct-indoor-head h2 { padding: 11px 12px; font-size: 1rem; }
+  .ct-indoor-head button { padding: 0 12px; font-size: 0.9rem; }
+}
+/* 짧은 휴대폰에서는 오른쪽 버튼이 아래 버튼에 가리지 않게 두 줄로 */
+@media (max-width: 480px) and (max-height: 640px) {
+  .ct-tools { grid-template-columns: 1fr 1fr; top: calc(max(12px, env(safe-area-inset-top)) + 146px); }
+}
+@media (max-width: 360px) { .ct-attrib { white-space: normal; } }

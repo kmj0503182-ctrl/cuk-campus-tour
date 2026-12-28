@@ -7,6 +7,7 @@ import {
   AED_NEAR,
   AED_SOURCE_URL,
   BUILDINGS,
+  CONTACT,
   CREDITS,
   OSM_COPYRIGHT_URL,
   floorText,
@@ -25,8 +26,10 @@ import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
 import { IndoorDialog } from "./indoor-dialog";
+import { developPhoto, type Photo } from "./photo";
+import { CameraIcon, PhotoDialog } from "./photo-dialog";
 
-type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | "varsity" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "contact" | "character" | "varsity" | null;
 
 // 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
 const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
@@ -105,6 +108,8 @@ export function TourApp() {
   const [caution, setCaution] = useState(false);
   const [indoor, setIndoor] = useState<string | null>(null); // 들어가 있는 건물
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
+  const [photo, setPhoto] = useState<Photo | "failed" | null>(null); // 방금 찍은 인증샷
+  const developing = useRef(false);
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -251,13 +256,28 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null && indoor === null);
-  }, [dialog, liftFor, resume, indoor, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null && indoor === null && photo === null);
+  }, [dialog, liftFor, resume, indoor, photo, status]);
 
   // 실내에 있는 동안 바깥 장면은 그리지 않아요
   useEffect(() => {
     sceneRef.current?.setPaused(indoor !== null);
   }, [indoor, status]);
+
+  const takePhoto = async (take: () => { shot: HTMLCanvasElement; place: string } | undefined) => {
+    if (developing.current) return;
+    developing.current = true;
+    try {
+      const taken = take();
+      if (taken) setPhoto(await developPhoto(taken.shot, taken.place, indoor ? "" : "© OpenStreetMap contributors"));
+    } catch (err) {
+      console.error(err);
+      setPhoto("failed");
+    } finally {
+      developing.current = false;
+    }
+  };
+  const closePhoto = useCallback(() => setPhoto(null), []);
 
   const leaveIndoor = useCallback(() => {
     setIndoor(null);
@@ -270,11 +290,11 @@ export function TourApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && activeId && dialog === null) closeCard();
+      if (e.key === "Escape" && activeId && dialog === null && photo === null) closeCard();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeId, dialog, closeCard]);
+  }, [activeId, dialog, photo, closeCard]);
 
   useEffect(() => {
     if (!toast) return;
@@ -389,7 +409,7 @@ export function TourApp() {
           }
         />
       )}
-      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} onExit={leaveIndoor} />}
+      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} paused={photo !== null} onPhoto={takePhoto} onExit={leaveIndoor} />}
 
       <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
         <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
@@ -432,6 +452,10 @@ export function TourApp() {
         >
           <ToolIcon kind="eye" />
           <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
+        </button>
+        <button type="button" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
+          <CameraIcon />
+          <span>인증샷</span>
         </button>
       </div>
 
@@ -476,6 +500,10 @@ export function TourApp() {
           {" · "}
           <button type="button" onClick={() => setDialog("credits")}>
             출처 · 라이선스
+          </button>
+          {" · "}
+          <button type="button" onClick={() => setDialog("contact")}>
+            수정 제안
           </button>
         </span>
       </p>
@@ -526,7 +554,9 @@ export function TourApp() {
           setDialog(null);
         }}
       />
+      <PhotoDialog photo={photo} onClose={closePhoto} />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
+      <ContactDialog open={dialog === "contact"} onClose={closeDialog} />
       <CreditsDialog open={dialog === "credits"} onClose={closeDialog} />
       <WriteDialog
         open={dialog === "write"}
@@ -1046,6 +1076,10 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
           <dd>화면을 끌어 둘러보고, 가고 싶은 바닥을 누르면 걸어가요. 휴대폰은 왼쪽 아래 막대로, 컴퓨터는 위아래 화살표로 걷고 좌우 화살표로 고개를 돌려요.</dd>
         </div>
         <div>
+          <dt>인증샷</dt>
+          <dd>마음에 드는 곳에서 화면을 돌려 구도를 잡고 인증샷 버튼을 누르면, 보이는 장면에 장소와 날짜를 적은 사진이 만들어져요. 저장하거나 공유할 수 있어요.</dd>
+        </div>
+        <div>
           <dt>벤치와 계단</dt>
           <dd>벤치에 가까이 다가가면 자동으로 앉고, 다시 움직이면 일어서요. 계단은 직접 걸어서 오르내리거나 계단을 눌러도 돼요.</dd>
         </div>
@@ -1069,6 +1103,30 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
       <button type="button" className="ct-help-close" onClick={onClose} autoFocus>
         알겠어요
       </button>
+    </dialog>
+  );
+}
+
+// 틀린 곳이나 고칠 점을 만든 사람에게 알리는 창
+function ContactDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const ref = useDialog(open, onClose);
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--contact" aria-labelledby="ct-contact-title">
+      <div className="ct-browse-head">
+        <h2 id="ct-contact-title">수정 제안</h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="수정 제안 닫기">
+          ✕
+        </button>
+      </div>
+      <p>실제와 다른 곳이나 고칠 점이 있으면 만든 사람에게 알려 주세요. 어느 건물이나 길인지 적어 주시면 찾기 쉬워요.</p>
+      <a className="ct-card-link" href={`mailto:${CONTACT.email}?subject=${encodeURIComponent("[성심교정 3D 투어] 수정 제안")}`}>
+        이메일 보내기
+      </a>
+      <p className="ct-contact-mail">{CONTACT.email}</p>
+      <a className="ct-card-link" href={CONTACT.github} target="_blank" rel="noopener noreferrer">
+        GitHub에 남기기<span className="ct-sr"> (새 창)</span>
+      </a>
+      <p className="ct-contact-mail">GitHub 계정이 필요하고, 남긴 글은 누구나 볼 수 있어요.</p>
     </dialog>
   );
 }
