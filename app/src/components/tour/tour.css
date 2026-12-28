@@ -595,6 +595,7 @@
 .ct-label--lift { background: #e4f1fc; color: #0b2a6f; box-shadow: 0 3px 0 #8fb6dd; font-size: 12px; padding: 5px 10px 4px; }
 @media (prefers-reduced-motion: no-preference) {
   .ct-label--lift { animation: ct-label-in 0.25s ease-out; }
+  .ct-label { transition: translate 0.18s ease-out; }
 }
 @keyframes ct-label-in { from { opacity: 0; } }
 .ct-dialog--lift { text-align: center; }
