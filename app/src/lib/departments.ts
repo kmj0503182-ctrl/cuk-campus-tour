@@ -13,6 +13,13 @@ export type VarsityId =
   | "space"
   | "bmsw"
   | "ai"
+  | "liberal"
+  | "data"
+  | "tax"
+  | "accounting"
+  | "psychology"
+  | "japanese"
+  | "english"
   | "child"
   | "math"
   | "french"
@@ -34,12 +41,12 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "국어국문학과" },
       { name: "철학과", outfit: "philosophy" },
       { name: "국사학과", outfit: "history" },
-      { name: "영어영문학부" },
+      { name: "영어영문학부", outfit: "english" },
       { name: "중국언어문화학과", outfit: "chinese" },
-      { name: "일어일본문화학과" },
+      { name: "일어일본문화학과", outfit: "japanese" },
       { name: "프랑스어문화학과", outfit: "french" },
       { name: "사회복지학과" },
-      { name: "심리학과" },
+      { name: "심리학과", outfit: "psychology" },
       { name: "사회학과" },
       { name: "아동학과", outfit: "child" },
       { name: "특수교육과", outfit: "special-edu" },
@@ -71,9 +78,9 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
     name: "경영대학",
     departments: [
       { name: "경영학과", outfit: "business" },
-      { name: "회계학과" },
+      { name: "회계학과", outfit: "accounting" },
       { name: "국제경영학과" },
-      { name: "세무회계금융학과" },
+      { name: "세무회계금융학과", outfit: "tax" },
       { name: "IT파이낸스학과" },
     ],
   },
@@ -95,12 +102,12 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "미디어기술콘텐츠학과" },
       { name: "정보통신전자공학부", outfit: "ice" },
       { name: "인공지능학과", outfit: "ai" },
-      { name: "데이터사이언스학과" },
+      { name: "데이터사이언스학과", outfit: "data" },
     ],
   },
   {
     name: "자유전공",
-    departments: [{ name: "자유전공학부" }],
+    departments: [{ name: "자유전공학부", outfit: "liberal" }],
   },
   {
     name: "약학대학",
