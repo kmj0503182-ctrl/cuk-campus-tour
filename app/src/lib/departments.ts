@@ -4,7 +4,7 @@ export type Department = { name: string; outfit?: Exclude<OutfitId, "school"> };
 
 // 가톨릭대학교 홈페이지 "입학·교육 > 대학" 메뉴의 분류와 순서를 따랐어요 (2026년 12월 확인).
 // https://www.catholic.ac.kr/ko/academics/edu_undergraduate1.do
-// 의과대학과 신학대학 페이지에는 학과 이름이 따로 없어 통용되는 이름을 적었어요.
+// 간호대학, 의과대학, 신학대학은 넣지 않아요.
 export const COLLEGES: { name: string; departments: Department[] }[] = [
   {
     name: "인문사회계열",
@@ -90,24 +90,6 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
     name: "약학대학",
     departments: [
       { name: "약학과" },
-    ],
-  },
-  {
-    name: "간호대학",
-    departments: [
-      { name: "간호학과" },
-    ],
-  },
-  {
-    name: "의과대학",
-    departments: [
-      { name: "의예과·의학과" },
-    ],
-  },
-  {
-    name: "신학대학",
-    departments: [
-      { name: "신학과" },
     ],
   },
 ];

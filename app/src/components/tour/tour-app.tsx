@@ -715,11 +715,11 @@ function VarsityDialog({
       {asking ? (
         <>
           <h2 id="ct-varsity-title">
-            <span>[{last}]</span> <span>과잠을 입을까요?</span>
+            <span>{last}</span> <span>과잠을 입을까요?</span>
           </h2>
           <div className="ct-start-actions">
             <button type="button" className="ct-help-close" onClick={() => onWear(last)}>
-              [{last}] 과잠 입기
+              {last} 과잠 입기
             </button>
             <button type="button" className="ct-card-done" onClick={() => setPicking(true)}>
               학과 바꾸기
