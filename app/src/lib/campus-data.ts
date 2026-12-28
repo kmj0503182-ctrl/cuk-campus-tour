@@ -340,6 +340,10 @@ export const CREDITS: Credit[] = [
   { what: "가톨릭대학교 엠블럼", source: "저작권은 가톨릭대학교에 있어요" },
   { what: "학과 과잠", source: "학과별 과잠 시안을 보고 다시 그렸어요. 색과 글자, 문양이 실제 옷과 다를 수 있어요" },
   {
+    what: "화면 글꼴",
+    source: "KoddiUD 온고딕(한국장애인개발원), 도현(우아한형제들)",
+  },
+  {
     what: "과잠 글자 모양",
     source: "Yesteryear, Playball, Kaushan Script, Poppins, Crimson Text, Bebas Neue, Archivo Black, Patrick Hand, Ma Shan Zheng, LXGW WenKai TC, Pinyon Script, Cookie",
     license: "SIL Open Font License 1.1",

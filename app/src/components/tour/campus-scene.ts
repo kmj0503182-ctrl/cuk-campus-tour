@@ -9,6 +9,7 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
 import { buildRoads, onSteepRoad } from "./roads";
@@ -270,7 +271,7 @@ export class CampusScene {
   private labelList: CSS2DObject[] = []; // 늘 보이는 건물 이름
   private placeLabels: CSS2DObject[] = []; // 가까이 가면 보이는 하늘색 이름표
   private placeLabelTimer = 0;
-  private labelSizes = new Map<CSS2DObject, [number, number]>(); // 이름표의 반폭·반높이(px)
+  private fit: LabelFit;
   private wheelTurn = 0;
   private yellow: { data: Uint8ClampedArray; w: number; h: number } | null = null; // 바닥 그림(노란 길 판정용)
   private caution = false;
@@ -359,6 +360,7 @@ export class CampusScene {
     ld.style.pointerEvents = "none";
     ld.setAttribute("aria-hidden", "true");
     container.appendChild(ld);
+    this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
@@ -433,7 +435,6 @@ export class CampusScene {
     this.buildForest();
     this.buildAvatar();
     this.loadYellow();
-    document.fonts?.ready.then(() => this.labelSizes.clear());
     this.scene.add(this.memoGroup);
 
     this.marker = new THREE.Mesh(
@@ -794,7 +795,7 @@ export class CampusScene {
         ctx.drawImage(img, 22, 38, 84, 62);
       }
       ctx.fillStyle = "#ffffff";
-      ctx.font = "600 76px 'IBM Plex Sans KR', 'Apple SD Gothic Neo', sans-serif";
+      ctx.font = "600 76px 'KoddiUD OnGothic', 'Apple SD Gothic Neo', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       [..."가톨릭대학교"].forEach((ch, i) => ctx.fillText(ch, 64, 180 + i * 94));
@@ -821,7 +822,7 @@ export class CampusScene {
     ctx.save();
     ctx.translate(60, 380);
     ctx.rotate(Math.PI / 2);
-    ctx.font = "italic 600 50px 'IBM Plex Sans KR', Georgia, serif";
+    ctx.font = "italic 600 50px 'KoddiUD OnGothic', Georgia, serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Far Reaching Spirit", 0, 0);
@@ -2940,19 +2941,20 @@ export class CampusScene {
     const feet = at(p.x, p.y, p.z);
     const tag = at(p.x, p.y + 3.3 * CHAR_SCALE, p.z);
     const half = Math.max(14, Math.abs(tag.y - feet.y) * 0.3);
-    const taken = [{ x0: feet.x - half, x1: feet.x + half, y0: tag.y - 13, y1: feet.y }];
+    const taken = this.fp ? [] : [{ x0: feet.x - half, x1: feet.x + half, y0: tag.y - 13, y1: feet.y }];
     const boxes = [...this.labelList, ...this.placeLabels]
       .filter((l) => l.visible || l.element.style.translate)
       .map((l) => ({ l, ...at(l.position.x, l.position.y, l.position.z) }))
       .sort((a, b) => b.y - a.y);
-    for (const { l, x, y, ahead } of boxes) {
+    for (const { l, x: x0, y, ahead } of boxes) {
       const el = l.element;
       const was = el.style.translate;
       let up = 0;
-      if (l.visible && ahead && !this.fp) {
-        let size = this.labelSizes.get(l);
-        if (!size && el.offsetWidth) this.labelSizes.set(l, (size = [el.offsetWidth / 2, el.offsetHeight / 2]));
+      if (l.visible && ahead) {
+        const size = this.fit.size(el);
         if (size) {
+          const dx = this.fit.shift(x0, size[0]);
+          const x = x0 + dx;
           const gap = was ? 8 : 4; // 경계에서 오르락내리락하지 않게
           for (let i = 0; i < taken.length; i++) {
             const o = taken[i];
@@ -2961,7 +2963,8 @@ export class CampusScene {
               i = -1; // 올라간 자리에서 다른 이름표와 겹치는지 처음부터 다시 봐요
             }
           }
-          if (up) taken.push({ x0: x - size[0], x1: x + size[0], y0: y - up - size[1], y1: y - up + size[1] });
+          this.fit.place(el, x0, y - up, size, dx);
+          if (up || dx) taken.push({ x0: x - size[0], x1: x + size[0], y0: y - up - size[1], y1: y - up + size[1] });
         }
       }
       const now = up ? `0 ${-Math.round(up)}px` : "";
@@ -3118,6 +3121,7 @@ export class CampusScene {
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.seeThrough.dispose();
+    this.fit.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) {
         o.geometry.dispose();
@@ -3248,7 +3252,7 @@ export class CampusScene {
     const h = this.container.clientHeight || 1;
     this.renderer.setSize(w, h);
     this.labels.setSize(w, h);
-    this.labelSizes.clear();
+    this.fit.reset();
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }

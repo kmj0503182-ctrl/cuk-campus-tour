@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { OutfitId } from "../../lib/departments";
 import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CharacterId } from "./characters";
+import { Icon } from "./icons";
 import type { IndoorScene } from "./indoor-scene";
-import { CameraIcon } from "./photo-dialog";
 
 // 건물 안을 걸어 보는 전체 화면 창
 export function IndoorDialog({
@@ -81,7 +81,7 @@ export function IndoorDialog({
           disabled={state !== "ready"}
           onClick={() => onPhoto(() => scene.current ? { shot: scene.current.takePhoto(), place: plan.title } : undefined)}
         >
-          <CameraIcon />
+          <Icon kind="camera" />
           인증샷
         </button>
         <button type="button" onClick={onExit}>
@@ -107,13 +107,16 @@ export function IndoorDialog({
               </button>
             ))}
         </div>
-        <p className="ct-indoor-note">
-          {plan.caveat} 출처:{" "}
-          <a href={plan.source.href} target="_blank" rel="noreferrer">
-            {plan.source.label}
-            <span className="ct-sr"> (새 창)</span>
-          </a>
-        </p>
+        <details className="ct-indoor-note">
+          <summary>배치 안내와 출처</summary>
+          <p>
+            {plan.caveat} 출처:{" "}
+            <a href={plan.source.href} target="_blank" rel="noreferrer">
+              {plan.source.label}
+              <span className="ct-sr"> (새 창)</span>
+            </a>
+          </p>
+        </details>
       </section>
     </dialog>
   );

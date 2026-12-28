@@ -32,7 +32,7 @@ export async function developPhoto(shot: HTMLCanvasElement, place: string, credi
   const band = Math.round(unit * 0.15);
   // 글꼴을 받지 못해도 기본 글꼴로 사진은 만들어요
   await Promise.race([
-    Promise.all([document.fonts.load(`40px Jua`, place + title), document.fonts.load(`40px "IBM Plex Sans KR"`, date)]).catch(() => null),
+    Promise.all([document.fonts.load(`40px "Do Hyeon"`, place + title), document.fonts.load(`40px "KoddiUD OnGothic"`, date)]).catch(() => null),
     new Promise((done) => setTimeout(done, 1500)),
   ]);
 
@@ -44,8 +44,8 @@ export async function developPhoto(shot: HTMLCanvasElement, place: string, credi
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.drawImage(shot, edge, edge);
 
-  const display = (px: number) => `${Math.round(px)}px Jua, "IBM Plex Sans KR", sans-serif`;
-  const body = (px: number) => `${Math.round(px)}px "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
+  const display = (px: number) => `${Math.round(px)}px "Do Hyeon", "KoddiUD OnGothic", sans-serif`;
+  const body = (px: number) => `${Math.round(px)}px "KoddiUD OnGothic", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif`;
   const top = shot.height + edge;
   const [line1, line2] = [top + band * 0.5, top + band * 0.8];
   const right = canvas.width - edge * 1.3;

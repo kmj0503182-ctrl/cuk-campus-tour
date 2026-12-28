@@ -6,6 +6,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
 import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 
 type V2 = { x: number; z: number };
@@ -34,6 +35,8 @@ export class IndoorScene {
   private keys = new Set<string>();
   private marker: THREE.Mesh;
   private spotLabels: CSS2DObject[] = [];
+  private tags: CSS2DObject[] = [];
+  private fit: LabelFit;
   private grid: Uint8Array;
   private cols: number;
   private rows: number;
@@ -57,6 +60,7 @@ export class IndoorScene {
     el.style.touchAction = "none";
     this.labels.domElement.className = "ct-indoor-labels";
     container.append(el, this.labels.domElement);
+    this.fit = new LabelFit(container, ".ct-indoor-head > *, .ct-indoor-info");
 
     this.scene.background = new THREE.Color("#E9EEF3");
     this.scene.add(new THREE.HemisphereLight("#ffffff", "#D9CDBD", 2.1));
@@ -145,6 +149,7 @@ export class IndoorScene {
   dispose() {
     this.renderer.setAnimationLoop(null);
     this.resizeObs.disconnect();
+    this.fit.dispose();
     const el = this.renderer.domElement;
     el.removeEventListener("pointerdown", this.onDown);
     el.removeEventListener("pointerup", this.onUp);
@@ -328,6 +333,7 @@ export class IndoorScene {
     const o = new CSS2DObject(el);
     o.position.set(p.x, y, p.z);
     this.scene.add(o);
+    this.tags.push(o);
     return o;
   }
 
@@ -504,6 +510,14 @@ export class IndoorScene {
     const room = this.plan.rooms.find((r) => inArea(r.area, at))?.id;
     if (room && room !== this.room) this.opts.onRoom((this.room = room));
     this.renderer.render(this.scene, this.camera);
+    const { clientWidth: w, clientHeight: h } = this.container;
+    for (const o of this.tags) {
+      const size = this.fit.size(o.element);
+      if (!size) continue;
+      const v = o.position.clone().project(this.camera);
+      const x = ((v.x + 1) / 2) * w;
+      this.fit.place(o.element, x, ((1 - v.y) / 2) * h, size, this.fit.shift(x, size[0]));
+    }
     this.labels.render(this.scene, this.camera);
     if (!this.leaving && inArea(this.plan.exit, at)) {
       this.leaving = true;

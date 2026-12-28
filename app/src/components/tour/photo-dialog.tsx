@@ -1,15 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
+import { Icon } from "./icons";
 import type { Photo } from "./photo";
-
-export function CameraIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4.4 7.4h3l1.5-2.6h6.2l1.5 2.6h3a1.8 1.8 0 0 1 1.8 1.8v8.6a1.8 1.8 0 0 1-1.8 1.8H4.4a1.8 1.8 0 0 1-1.8-1.8V9.2a1.8 1.8 0 0 1 1.8-1.8Z" />
-      <circle cx="12" cy="13.2" r="3.6" />
-    </svg>
-  );
-}
 
 // 찍은 인증샷을 보고 저장하거나 공유하는 창
 export function PhotoDialog({ photo, onClose }: { photo: Photo | "failed" | null; onClose: () => void }) {
@@ -46,7 +38,7 @@ export function PhotoDialog({ photo, onClose }: { photo: Photo | "failed" | null
       <div className="ct-browse-head">
         <h2 id="ct-photo-title">{photo === "failed" ? "사진을 찍지 못했어요" : "찰칵! 인증샷이에요"}</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="인증샷 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       {photo === "failed" && <p className="ct-photo-note">창을 닫고 한 번 더 찍어 주세요.</p>}

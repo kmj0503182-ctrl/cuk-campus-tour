@@ -25,9 +25,10 @@ import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
 import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
+import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
-import { CameraIcon, PhotoDialog } from "./photo-dialog";
+import { PhotoDialog } from "./photo-dialog";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "contact" | "character" | "varsity" | null;
 
@@ -59,6 +60,9 @@ function writeSpot(spot: Spot | null) {
     // 저장소를 쓸 수 없으면 다음에도 정문에서 시작해요
   }
 }
+
+// 짧은 괄호 안, 괄호 뒤 조사, 날짜가 다른 줄로 떨어지지 않게 붙여요: "(1층 N109)에"
+const glue = (text: string) => text.replace(/\([^()]{1,14}\)/g, (m) => m.replaceAll(" ", "\u00a0")).replace(/\)(?=[가-힣])|(?<=\d)-(?=\d)/g, "$&\u2060");
 
 function useDialog(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -350,10 +354,10 @@ export function TourApp() {
         <div className="ct-top-actions">
           <div className="ct-mood" role="group" aria-label="캠퍼스 분위기">
             <button type="button" aria-pressed={mood === "day"} onClick={() => setMood("day")}>
-              <span aria-hidden="true">☀️</span> 낮
+              <Icon kind="sun" size={18} /> 낮
             </button>
             <button type="button" aria-pressed={mood === "sunset"} onClick={() => setMood("sunset")}>
-              <span aria-hidden="true">🌇</span> 노을
+              <Icon kind="sunset" size={18} /> 노을
             </button>
           </div>
           <button type="button" className="ct-help-btn" onClick={() => setDialog("help")} aria-label="조작법 안내">
@@ -370,7 +374,7 @@ export function TourApp() {
           aria-controls="ct-nav-list"
           onClick={() => setNavOpen((v) => !v)}
         >
-          <span aria-hidden="true">{navOpen ? "◀" : "▶"}</span> 건물 바로가기
+          <Icon kind={navOpen ? "shut" : "open"} size={18} /> 건물 바로가기
         </button>
         <ol id="ct-nav-list" className="ct-nav-list" hidden={!navOpen}>
           {BUILDINGS.map((b, i) => (
@@ -413,7 +417,7 @@ export function TourApp() {
 
       <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
         <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
-          <ToolIcon kind="character" />
+          <Icon kind="character" />
           <span>캐릭터</span>
         </button>
         <button
@@ -425,7 +429,7 @@ export function TourApp() {
             backToStage();
           }}
         >
-          <ToolIcon kind="jacket" />
+          <Icon kind="jacket" />
           <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
         </button>
         <button
@@ -438,7 +442,7 @@ export function TourApp() {
             backToStage();
           }}
         >
-          <ToolIcon kind="varsity" />
+          <Icon kind="varsity" />
           <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
         </button>
         <button
@@ -450,11 +454,11 @@ export function TourApp() {
             backToStage();
           }}
         >
-          <ToolIcon kind="eye" />
+          <Icon kind="eye" />
           <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
         </button>
         <button type="button" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
-          <CameraIcon />
+          <Icon kind="camera" />
           <span>인증샷</span>
         </button>
       </div>
@@ -462,7 +466,7 @@ export function TourApp() {
       <div className="ct-caution" role="status" aria-live="polite">
         {caution && (
           <p>
-            <span aria-hidden="true">⚠️</span>
+            <Icon kind="warning" size={28} />
             <span>
               <strong>주의: 급한 경사로예요</strong>
               휠체어로 이동하기 어려워요
@@ -475,13 +479,13 @@ export function TourApp() {
 
       <div className="ct-dock">
         <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
-          <span aria-hidden="true">✍️</span> 응원 메모 남기기
+          <Icon kind="pencil" size={20} /> 응원 메모 남기기
         </button>
         <button type="button" className="ct-map-btn" onClick={() => setDialog("map")}>
-          <span aria-hidden="true">🗺️</span> 전체 지도 보기
+          <Icon kind="map" size={20} /> 전체 지도 보기
         </button>
         <button type="button" className="ct-browse-btn" onClick={() => setDialog("browse")}>
-          <span aria-hidden="true">🏮</span> 메모 구경하기
+          <Icon kind="note" size={20} /> 메모 구경하기
           <span className="ct-count">{memos.length}</span>
         </button>
       </div>
@@ -493,7 +497,7 @@ export function TourApp() {
       <p className="ct-foot">
         제작: 가톨릭대학교 장애학생지원센터 · 실제 배치와 다를 수 있어요.{" "}
         <span className="ct-attrib">
-          지도 데이터{" "}
+          <span className="ct-attrib-lead">지도 데이터 </span>
           <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
             © OpenStreetMap contributors
           </a>
@@ -579,38 +583,6 @@ export function TourApp() {
         {toast}
       </div>
     </div>
-  );
-}
-
-function ToolIcon({ kind }: { kind: "character" | "jacket" | "varsity" | "eye" }) {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {kind === "character" && (
-        <>
-          <circle cx="12" cy="7.5" r="3.8" />
-          <path d="M4.8 20.2c.6-4.2 3.4-6.4 7.2-6.4s6.6 2.2 7.2 6.4" />
-        </>
-      )}
-      {kind === "jacket" && (
-        <>
-          <path d="M8.6 3.8 4 6.4 2.8 17h3.4V11M15.4 3.8 20 6.4 21.2 17h-3.4V11" />
-          <path d="M8.6 3.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M6.2 11v9.2h11.6V11M12 6v14.2M6.2 17.6h11.6" />
-        </>
-      )}
-      {kind === "varsity" && (
-        <>
-          <path d="M8.6 3.8 4 6.4 2.8 17h3.4V11M15.4 3.8 20 6.4 21.2 17h-3.4V11" />
-          <path d="M8.6 3.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M6.2 11v9.2h11.6V11M6.2 17.6h11.6" />
-          <path d="M14 10.4a2.3 2.3 0 1 0 0 3" />
-        </>
-      )}
-      {kind === "eye" && (
-        <>
-          <path d="M2.4 12S6 5.8 12 5.8 21.6 12 21.6 12 18 18.2 12 18.2 2.4 12 2.4 12Z" />
-          <circle cx="12" cy="12" r="2.9" />
-        </>
-      )}
-    </svg>
   );
 }
 
@@ -700,7 +672,7 @@ function CharacterDialog({
       <div className="ct-browse-head">
         <h2 id="ct-character-title">캐릭터 고르기</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="캐릭터 고르기 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       <ul className="ct-character-list">
@@ -766,7 +738,7 @@ function VarsityDialog({
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--start ct-dialog--varsity" aria-labelledby="ct-varsity-title">
       <button type="button" className="ct-x" onClick={onClose} aria-label="과잠 입기 닫기">
-        ✕
+        <Icon kind="close" size={18} />
       </button>
       {asking ? (
         <>
@@ -832,11 +804,11 @@ function AedInfo({ id }: { id: string }) {
       {!own && <p>학교 목록에 이곳의 AED는 없어요. 지도에서 가까운 건물의 위치예요.</p>}
       <ul>
         {own
-          ? own.map((t) => <li key={t}>{t}</li>)
+          ? own.map((t) => <li key={t}>{glue(t)}</li>)
           : near.flatMap((n) => {
               const name = BUILDINGS.find((x) => x.id === n)?.shortName;
               // 기숙사 10층처럼 멀리 올라가야 하는 곳은 빼고 앞의 두 곳만
-              return AED_AT[n].slice(0, 2).map((t) => <li key={n + t}>{`${name} ${t}`}</li>);
+              return AED_AT[n].slice(0, 2).map((t) => <li key={n + t}>{glue(`${name} ${t}`)}</li>);
             })}
       </ul>
       <p className="ct-source">
@@ -872,14 +844,14 @@ function BuildingCard({
           {b.name}
         </h2>
         <button type="button" className="ct-card-close" onClick={onClose} aria-label={`${b.name} 안내 닫기`}>
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
-      <p className="ct-card-intro">{b.intro}</p>
-      {floorText(b) && <p className="ct-card-floors">{floorText(b)}</p>}
+      <p className="ct-card-intro">{glue(b.intro)}</p>
+      {floorText(b) && <p className="ct-card-floors">{glue(floorText(b) ?? "")}</p>}
       <ul className="ct-card-details">
         {b.details.map((d) => (
-          <li key={d}>{d}</li>
+          <li key={d}>{glue(d)}</li>
         ))}
       </ul>
       {onEnter && (
@@ -889,20 +861,20 @@ function BuildingCard({
       )}
       {b.homepage && (
         <a className="ct-card-link" href={b.homepage.href} target="_blank" rel="noreferrer">
-          {b.homepage.label} <span aria-hidden="true">↗</span>
+          {b.homepage.label} <Icon kind="outside" size={18} />
           <span className="ct-sr">(새 창)</span>
         </a>
       )}
       <section className="ct-access" aria-label="편의시설과 접근성 안내">
         <h3>
-          <span aria-hidden="true">♿</span> 편의시설 · 접근성
+          <Icon kind="wheelchair" size={20} /> 편의시설 · 접근성
         </h3>
         <ul>
           {b.access.map((a) => (
-            <li key={a}>{a}</li>
+            <li key={a}>{glue(a)}</li>
           ))}
         </ul>
-        <p className="ct-source">{ACCESS_SOURCE}</p>
+        <p className="ct-source">{glue(ACCESS_SOURCE)}</p>
       </section>
       <AedInfo id={b.id} />
       {SURVEY_2026[b.id] && (
@@ -910,7 +882,7 @@ function BuildingCard({
           <h3>2026 시설조사 메모</h3>
           <ul>
             {SURVEY_2026[b.id].map((t) => (
-              <li key={t}>{t}</li>
+              <li key={t}>{glue(t)}</li>
             ))}
           </ul>
         </section>
@@ -972,10 +944,10 @@ function ElevatorDialog({
   const down = lift?.dir === "down";
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-lift-title" aria-describedby="ct-lift-desc">
-      <p className="ct-lift-icon" aria-hidden="true">🛗</p>
+      <p className="ct-lift-icon"><Icon kind="lift" size={44} /></p>
       <h2 id="ct-lift-title">{down ? cfg.down : cfg.up}</h2>
       <p id="ct-lift-desc" className="ct-lift-desc">
-        {down ? cfg.downDesc : cfg.upDesc}
+        {glue(down ? cfg.downDesc : cfg.upDesc)}
       </p>
       <div className="ct-form-actions">
         <button type="button" className="ct-cancel" onClick={onNo}>
@@ -1025,7 +997,7 @@ function MapDialog({
       <div className="ct-browse-head">
         <h2 id="ct-map-title">전체 캠퍼스 지도</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="전체 지도 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       <div className="ct-map-wrap">
@@ -1061,7 +1033,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>둘러보기</dt>
-          <dd>화면을 드래그(스와이프)하면 시점이 돌아가요.</dd>
+          <dd>화면을 손가락이나 마우스로 끌면 시점이 돌아가요.</dd>
         </div>
         <div>
           <dt>확대 · 축소</dt>
@@ -1093,7 +1065,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>엘리베이터</dt>
-          <dd>캠퍼스는 높이가 세 단이에요. 정문에서 완만한 오르막 광장을 지나 김수환관 1층 엘리베이터를 타면 4층 높이(성당·안드레아관·니콜스관·마리아관 쪽)로 올라가요. 마리아관 1층 엘리베이터로 4층에 오르면 니콜스관 4층과 이어지고, 나가면 다솔관과 학생미래인재관 사이 오르막길이 나와요. 비르투스관과 다솔관 사이 노란 오르막길로도 걸어 올라갈 수 있어요. 도서관은 뒤쪽 1층 출입구와 앞쪽 2층 정문이 엘리베이터로 이어져요. 엘리베이터 앞에 서면 탈지 물어보고, 건물을 누르면 필요한 엘리베이터를 거쳐 알아서 걸어가요.</dd>
+          <dd>캠퍼스는 높이가 세 단이에요. 정문에서 완만한 오르막 광장을 지나 김수환관 1층 엘리베이터를 타면 성당·안드레아관·니콜스관·마리아관이 있는 4층 높이로 올라가요. 마리아관 1층 엘리베이터로 4층에 오르면 니콜스관 4층과 이어지고, 나가면 다솔관과 학생미래인재관 사이 오르막길이 나와요. 비르투스관과 다솔관 사이 노란 오르막길로도 걸어 올라갈 수 있어요. 도서관은 뒤쪽 1층 출입구와 앞쪽 2층 정문이 엘리베이터로 이어져요. 엘리베이터 앞에 서면 탈지 물어보고, 건물을 누르면 필요한 엘리베이터를 거쳐 알아서 걸어가요.</dd>
         </div>
         <div>
           <dt>전체 지도</dt>
@@ -1115,7 +1087,7 @@ function ContactDialog({ open, onClose }: { open: boolean; onClose: () => void }
       <div className="ct-browse-head">
         <h2 id="ct-contact-title">수정 제안</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="수정 제안 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       <p>실제와 다른 곳이나 고칠 점이 있으면 만든 사람에게 알려 주세요. 어느 건물이나 길인지 적어 주시면 찾기 쉬워요.</p>
@@ -1134,7 +1106,7 @@ function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }
       <div className="ct-browse-head">
         <h2 id="ct-credits-title">출처 · 라이선스</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="출처 · 라이선스 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       <dl className="ct-credits">
@@ -1144,10 +1116,10 @@ function CreditsDialog({ open, onClose }: { open: boolean; onClose: () => void }
             <dd>
               {c.href ? (
                 <a href={c.href} target="_blank" rel="noopener noreferrer">
-                  {c.source}
+                  {glue(c.source)}
                 </a>
               ) : (
-                c.source
+                glue(c.source)
               )}
               {c.license && <span className="ct-credits-license">{c.license}</span>}
             </dd>
@@ -1278,7 +1250,7 @@ function BrowseDialog({
       <div className="ct-browse-head">
         <h2 id="ct-browse-title">광장의 응원 메모 ({memos.length})</h2>
         <button type="button" className="ct-x" onClick={onClose} aria-label="메모 목록 닫기">
-          ✕
+          <Icon kind="close" size={18} />
         </button>
       </div>
       {loading ? (

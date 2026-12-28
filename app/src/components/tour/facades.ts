@@ -369,7 +369,7 @@ export function buildFacades(ctx: FacadeContext) {
   const sign = (f: Frame, text: string, u: number, y: number, o: number, h: number, color: string) => {
     const c = document.createElement("canvas");
     const px = 96;
-    const font = `800 ${px * 0.8}px 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
+    const font = `800 ${px * 0.8}px 'KoddiUD OnGothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif`;
     const probe = c.getContext("2d")!;
     probe.font = font;
     c.width = Math.ceil(probe.measureText(text).width) + 24;
