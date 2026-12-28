@@ -29,11 +29,17 @@ export class LabelFit {
   // 화면 안으로 옆걸음할 거리(px)
   shift(x: number, half: number) {
     const w = this.container.clientWidth;
-    return Math.round(Math.max(half + EDGE, Math.min(w - half - EDGE, x)) - x);
+    const at = Math.max(0, Math.min(w, x)); // 화면 밖으로 나간 것은 끝에 붙잡아 두지 않아요
+    return Math.round(Math.max(half + EDGE, Math.min(w - half - EDGE, at)) - at);
   }
 
-  // 가운데가 화면 밖이거나, 위아래가 잘리거나, 버튼·안내에 가리면 숨겨요
-  place(el: HTMLElement, x: number, y: number, [hw, hh]: [number, number], dx: number) {
+  slide(el: HTMLElement, dx: number) {
+    const left = dx ? `${dx}px` : "";
+    if (el.style.left !== left) el.style.left = left;
+  }
+
+  // 가운데가 화면 밖이거나, 위아래가 잘리거나, 버튼·안내나 다른 이름표에 가리면 숨겨요. 보이면 true
+  place(el: HTMLElement, x: number, y: number, [hw, hh]: [number, number], dx: number, crowded = false) {
     const { clientWidth: w, clientHeight: h } = this.container;
     if (performance.now() - this.checked > 250) {
       this.checked = performance.now();
@@ -41,9 +47,9 @@ export class LabelFit {
       this.panels = root ? [...root.querySelectorAll(this.panelSelector)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0) : [];
     }
     const at = x + dx;
-    const cut = x < 0 || x > w || y - hh < 0 || y + hh > h || this.panels.some((r) => at + hw > r.left && at - hw < r.right && y + hh > r.top && y - hh < r.bottom);
-    const left = dx ? `${dx}px` : "";
-    if (el.style.left !== left) el.style.left = left;
+    const cut = crowded || x < 0 || x > w || y - hh < 0 || y + hh > h || this.panels.some((r) => at + hw > r.left && at - hw < r.right && y + hh > r.top && y - hh < r.bottom);
+    this.slide(el, dx);
     if (el.classList.contains("is-cut") !== cut) el.classList.toggle("is-cut", cut);
+    return !cut;
   }
 }

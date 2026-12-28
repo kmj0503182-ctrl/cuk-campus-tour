@@ -1,6 +1,5 @@
 // 실제 지리 기반 로우폴리 성심교정 3D 장면. 브라우저 전용 모듈이라 useEffect 안에서 동적으로 불러옵니다.
 import * as THREE from "three";
-import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRenderer.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
@@ -9,6 +8,7 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
@@ -251,7 +251,7 @@ export class CampusScene {
   private labels: CSS2DRenderer;
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
-  private controls: OrbitControls;
+  private controls: CameraRig;
   private clock = new THREE.Clock();
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
@@ -364,15 +364,7 @@ export class CampusScene {
     this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enablePan = false;
-    this.controls.enableDamping = !this.reduced;
-    this.controls.dampingFactor = 0.08;
-    this.controls.minDistance = 6;
-    this.controls.maxDistance = 140;
-    this.controls.minPolarAngle = 0.3;
-    this.controls.maxPolarAngle = 1.25;
-    this.controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 3);
 
     this.hemi = new THREE.HemisphereLight("#ffffff", "#A8D5A2", 1.6);
     this.scene.add(this.hemi);
@@ -457,7 +449,7 @@ export class CampusScene {
       start.y + 16 * far,
       start.z + gateOut[1] * 22 * far,
     );
-    this.controls.update();
+    this.controls.sync();
 
     this.setMood("day");
 
@@ -2136,7 +2128,7 @@ export class CampusScene {
     this.avatar.rotation.y = this.lookYaw;
     this.controls.target.set(p.x, p.y + 1, p.z);
     this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14, p.y + 10, p.z - Math.cos(this.lookYaw) * 14);
-    this.controls.update();
+    this.controls.sync();
   }
 
   // 휴대폰 이동 막대: x 오른쪽 +, y 앞 + (-1~1)
@@ -2629,7 +2621,7 @@ export class CampusScene {
     const far = this.camera.aspect < 0.8 ? 1.4 : 1;
     this.controls.target.set(x, y + 1, z);
     this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
-    this.controls.update();
+    this.controls.sync();
     return true;
   }
 
@@ -2654,7 +2646,7 @@ export class CampusScene {
     this.lookYaw = Math.atan2(ox, oz);
     this.controls.target.copy(to).add(new THREE.Vector3(0, 1, 0));
     this.camera.position.set(to.x + (ox / ol) * 11, to.y + 30, to.z + (oz / ol) * 11);
-    this.controls.update();
+    this.controls.sync();
     if (this.pending) {
       const p = this.pending;
       this.pending = null;
@@ -2970,8 +2962,9 @@ export class CampusScene {
     for (const l of this.placeLabels) l.visible = shown.some((o) => o.l === l);
   }
 
-  // 이름표가 캐릭터를 가리면 "나" 표시 위로 비켜 올려요. 벗어나면 제자리로 돌아와요
-  private liftLabels() {
+  // 이름표가 캐릭터나 하늘색 이름표를 가리면 위로 비켜 올리고, 건물 이름끼리 겹치면 가까운 건물만 남겨요.
+  // hold: 시점을 돌리는 중이라 지금 보이는 이름표를 그대로 둬요
+  private arrangeLabels(hold: boolean) {
     const { clientWidth: w, clientHeight: h } = this.container;
     const p = this.avatar.position;
     const v = new THREE.Vector3();
@@ -2980,15 +2973,28 @@ export class CampusScene {
       return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, ahead: v.z < 1 };
     };
     this.camera.updateMatrixWorld();
+    if (hold) {
+      for (const l of [...this.labelList, ...this.placeLabels]) {
+        const size = l.visible ? this.fit.size(l.element) : undefined;
+        if (size) this.fit.slide(l.element, this.fit.shift(at(l.position.x, l.position.y, l.position.z).x, size[0]));
+      }
+      return;
+    }
     const feet = at(p.x, p.y, p.z);
     const tag = at(p.x, p.y + 3.3 * CHAR_SCALE, p.z);
     const half = Math.max(14, Math.abs(tag.y - feet.y) * 0.3);
-    const taken = this.fp ? [] : [{ x0: feet.x - half, x1: feet.x + half, y0: tag.y - 13, y1: feet.y }];
+    const taken: { x0: number; x1: number; y0: number; y1: number; name?: boolean }[] = this.fp ? [] : [{ x0: feet.x - half, x1: feet.x + half, y0: tag.y - 13, y1: feet.y }];
+    // 하늘색 이름표 먼저, 그다음 캐릭터에게 가까운 건물부터. 이미 보이던 이름은 조금 우대해 번갈아 깜빡이지 않게 해요
     const boxes = [...this.labelList, ...this.placeLabels]
       .filter((l) => l.visible || l.element.style.translate)
-      .map((l) => ({ l, ...at(l.position.x, l.position.y, l.position.z) }))
-      .sort((a, b) => b.y - a.y);
-    for (const { l, x: x0, y, ahead } of boxes) {
+      .map((l) => {
+        const place = this.placeLabels.includes(l);
+        const shown = !l.element.classList.contains("is-cut");
+        const d = Math.hypot(l.position.x - p.x, l.position.z - p.z);
+        return { l, place, shown, rank: place ? d - 1e6 : shown ? d * 0.85 : d, ...at(l.position.x, l.position.y, l.position.z) };
+      })
+      .sort((a, b) => a.rank - b.rank);
+    for (const { l, place, shown, x: x0, y, ahead } of boxes) {
       const el = l.element;
       const was = el.style.translate;
       let up = 0;
@@ -2998,15 +3004,20 @@ export class CampusScene {
           const dx = this.fit.shift(x0, size[0]);
           const x = x0 + dx;
           const gap = was ? 8 : 4; // 경계에서 오르락내리락하지 않게
+          let crowded = false;
           for (let i = 0; i < taken.length; i++) {
             const o = taken[i];
-            if (x + size[0] + gap > o.x0 && x - size[0] - gap < o.x1 && y - up + size[1] + gap > o.y0 && y - up - size[1] - gap < o.y1) {
+            const g = o.name ? (shown ? 0 : 6) : gap;
+            if (x + size[0] + g > o.x0 && x - size[0] - g < o.x1 && y - up + size[1] + g > o.y0 && y - up - size[1] - g < o.y1) {
+              if (o.name) {
+                crowded = true;
+                break;
+              }
               up = y + size[1] + 9 - o.y0;
               i = -1; // 올라간 자리에서 다른 이름표와 겹치는지 처음부터 다시 봐요
             }
           }
-          this.fit.place(el, x0, y - up, size, dx);
-          if (up || dx) taken.push({ x0: x - size[0], x1: x + size[0], y0: y - up - size[1], y1: y - up + size[1] });
+          if (this.fit.place(el, x0, y - up, size, dx, crowded)) taken.push({ x0: x - size[0], x1: x + size[0], y0: y - up - size[1], y1: y - up + size[1], name: !place });
         }
       }
       const now = up ? `0 ${-Math.round(up)}px` : "";
@@ -3122,6 +3133,11 @@ export class CampusScene {
     if (!this.pickables.includes(this.memoGroup)) this.pickables.push(this.memoGroup);
   }
 
+  // 손을 떼면 높낮이와 줌이 가까운 단계에 멈출지
+  setViewSnap(on: boolean) {
+    this.controls.snapping = on;
+  }
+
   remeasureLabels() {
     this.fit.reset();
   }
@@ -3206,6 +3222,7 @@ export class CampusScene {
 
   private onUp = (e: PointerEvent) => {
     this.lookDrag = null;
+    if (!this.fp && this.controls.pinched) return;
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
     if (moved > 8 || performance.now() - this.down.t > 600) return;
     const rect = this.renderer.domElement.getBoundingClientRect();
@@ -3494,14 +3511,8 @@ export class CampusScene {
     const k = this.reduced ? 1 : 1 - Math.pow(0.0008, dt);
     const delta = desired.sub(this.controls.target).multiplyScalar(k);
     this.controls.target.add(delta);
-    this.camera.position.add(delta);
     if (this.fp) this.eyeView(dt, walking ? Math.atan2(move.x, move.z) : null);
-    else {
-      this.controls.update();
-      // 오르막에서 카메라가 땅속으로 들어가지 않게
-      const floorY = terrainY(this.camera.position.x, this.camera.position.z) + 3;
-      if (this.camera.position.y < floorY) this.camera.position.y = floorY;
-    }
+    else this.controls.update(dt);
     this.sun.target.position.copy(this.controls.target);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
 
@@ -3516,9 +3527,11 @@ export class CampusScene {
       (this.marker.material as THREE.MeshBasicMaterial).opacity = this.markerLife * 0.8;
     }
 
-    this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced);
-    this.updatePlaceLabels(dt);
-    this.liftLabels();
+    // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
+    const turning = !this.fp && this.controls.moving;
+    this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced, turning);
+    if (!turning) this.updatePlaceLabels(dt);
+    this.arrangeLabels(turning);
     this.seeThrough.render(this.renderer, this.scene, this.camera);
     this.labels.render(this.scene, this.camera);
   };

@@ -183,7 +183,7 @@ export class SeeThrough {
     for (const g of this.groups) g.tris.build();
   }
 
-  update(dt: number, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, renderer: THREE.WebGLRenderer, on: boolean, instant: boolean) {
+  update(dt: number, camera: THREE.PerspectiveCamera, feet: THREE.Vector3, renderer: THREE.WebGLRenderer, on: boolean, instant: boolean, hold = false) {
     camera.updateMatrixWorld();
     const { uCutEye, uCutAt, uCutFoot, uCutInv, uCutSize } = this.shared;
     const eye = uCutEye.value.copy(camera.position);
@@ -195,7 +195,7 @@ export class SeeThrough {
     renderer.getDrawingBufferSize(uCutSize.value);
 
     this.timer -= dt;
-    if (this.timer <= 0) {
+    if (this.timer <= 0 && !hold) {
       this.timer = 0.1;
       for (const g of this.groups) g.hidden = on && this.covered(g.tris, eye, feet);
     }

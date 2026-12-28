@@ -925,6 +925,7 @@
 .ct-text-sizes label:has(input:checked) { border-color: var(--ct-navy); background: #eef2fb; box-shadow: 0 3px 0 var(--ct-navy); font-weight: 600; }
 .ct-text-sizes label:has(input:focus-visible) { outline: 3px solid #ffbf3c; outline-offset: 2px; }
 .ct-switch { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 2px solid var(--ct-line); border-radius: 14px; background: #fff; color: var(--ct-ink); text-align: left; cursor: pointer; }
+.ct-switch + .ct-switch { margin-top: 10px; }
 .ct-switch strong, .ct-switch small { display: block; }
 .ct-switch small { margin-top: 2px; font-size: 0.84rem; color: var(--ct-ink-soft); }
 .ct-switch i { flex: none; box-sizing: border-box; width: 52px; height: 30px; padding: 3px; border-radius: 999px; background: #767b88; }

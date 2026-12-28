@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "./icons";
 
-// 글씨 크기와 고대비. 이 기기에서 기억해요
-export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean };
+// 글씨 크기, 고대비, 시점 고정. 이 기기에서 기억해요
+export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean; snap: boolean };
 
 const VIEW_KEY = "cuk-tour-view";
 const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = [
@@ -13,7 +13,7 @@ const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = 
 ];
 
 export function useViewSettings() {
-  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false });
+  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false, snap: true });
 
   useEffect(() => {
     let saved: Partial<ViewSettings> | null = null;
@@ -25,6 +25,7 @@ export function useViewSettings() {
     setView({
       text: TEXT_SIZES.find((t) => t.id === saved?.text)?.id ?? "base",
       contrast: typeof saved?.contrast === "boolean" ? saved.contrast : window.matchMedia("(prefers-contrast: more)").matches,
+      snap: typeof saved?.snap === "boolean" ? saved.snap : true,
     });
   }, []);
 
@@ -86,6 +87,13 @@ export function ViewDialog({ open, view, onChange, onClose }: { open: boolean; v
         <span>
           <strong>고대비</strong>
           <small>글과 버튼의 색을 더 또렷하게 해요</small>
+        </span>
+        <i aria-hidden="true" />
+      </button>
+      <button type="button" className="ct-switch" role="switch" aria-checked={view.snap} onClick={() => onChange({ snap: !view.snap })}>
+        <span>
+          <strong>시점 단계별로 멈추기</strong>
+          <small>손을 떼면 높낮이와 확대가 가까운 단계에 맞춰져요</small>
         </span>
         <i aria-hidden="true" />
       </button>

@@ -231,6 +231,10 @@ export function TourApp() {
     sceneRef.current?.setFirstPerson(firstPerson);
   }, [firstPerson, status]);
 
+  useEffect(() => {
+    sceneRef.current?.setViewSnap(view.snap);
+  }, [view.snap, status]);
+
   // 나간 자리를 기억해요. 고르는 중이거나 아직 움직이지 않았으면 지난번 자리를 덮어쓰지 않아요
   useEffect(() => {
     const scene = sceneRef.current;
@@ -1074,11 +1078,11 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>둘러보기</dt>
-          <dd>화면을 손가락이나 마우스로 끌면 시점이 돌아가요.</dd>
+          <dd>화면을 손가락이나 마우스로 끌어요. 좌우로 끌면 시점이 돌아가고, 위아래로 끌면 보는 높이가 바뀌어요.</dd>
         </div>
         <div>
           <dt>확대 · 축소</dt>
-          <dd>마우스 휠을 굴리거나 두 손가락으로 벌리고 오므려요.</dd>
+          <dd>마우스 휠을 굴리거나 두 손가락으로 벌리고 오므려요. 두 손가락으로 하면 가까이·보통·전체 가운데 가까운 단계에 멈춰요. 화면 설정에서 끌 수 있어요.</dd>
         </div>
         <div>
           <dt>캐릭터</dt>
