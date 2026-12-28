@@ -817,3 +817,24 @@
   .ct-varsity-pics { margin: 8px 0; }
   .ct-varsity-pics figure > div { aspect-ratio: auto; height: 116px; }
 }
+
+/* 건물 실내 */
+.ct-card-enter { margin: 0 0 10px; }
+.ct-indoor { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: hidden; background: #e9eef3; color: var(--ct-ink); font-family: var(--ct-body); }
+.ct-indoor-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ct-indoor-head { position: absolute; z-index: 6; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; pointer-events: none; }
+.ct-indoor-head h2 { margin: 0; padding: 11px 16px; border-radius: 16px; background: var(--ct-paper); color: var(--ct-navy); font-family: var(--ct-display); font-size: 1.1rem; font-weight: 400; }
+.ct-indoor-head button { pointer-events: auto; border: 0; border-radius: 16px; min-height: 46px; padding: 0 18px; background: var(--ct-navy); color: #fff; font-weight: 600; cursor: pointer; }
+.ct-indoor-info { position: absolute; z-index: 6; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); translate: -50% 0; box-sizing: border-box; width: min(640px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 20px; background: var(--ct-paper); box-shadow: 0 10px 30px rgb(7 28 77 / 0.2); }
+.ct-indoor-info strong { color: var(--ct-navy); font-size: 1.05rem; }
+.ct-indoor-info p { margin: 2px 0 0; font-size: 0.9rem; line-height: 1.5; }
+.ct-indoor-go { display: flex; gap: 8px; margin: 10px -4px 0; padding: 4px; overflow-x: auto; }
+.ct-indoor-go button { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid #9fb3d6; border-radius: 12px; background: #fff; color: var(--ct-navy); cursor: pointer; }
+.ct-indoor-go button[aria-pressed="true"] { background: var(--ct-navy); border-color: var(--ct-navy); color: #fff; }
+.ct-indoor-info .ct-indoor-note { margin-top: 8px; font-size: 0.78rem; color: var(--ct-ink-soft); }
+.ct-indoor-note a { color: inherit; text-decoration: underline; }
+.ct-indoor :where(button, a, [tabindex]):focus-visible { outline: 3px solid #ffbf3c; outline-offset: -3px; }
+.ct-label--room { font-size: 14px; }
+.ct-label--closed { background: #6b6f7a; box-shadow: none; }
+.ct-label--spot { font-size: 12px; padding: 5px 9px 4px; box-shadow: none; }
+.ct-label--door { background: #24508a; }

@@ -21,8 +21,10 @@ import {
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
+import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
+import { IndoorDialog } from "./indoor-dialog";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | "varsity" | null;
 
@@ -101,6 +103,7 @@ export function TourApp() {
   const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
   const [firstPerson, setFirstPerson] = useState(false);
   const [caution, setCaution] = useState(false);
+  const [indoor, setIndoor] = useState<string | null>(null); // 들어가 있는 건물
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -248,8 +251,18 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null);
-  }, [dialog, liftFor, resume, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null && indoor === null);
+  }, [dialog, liftFor, resume, indoor, status]);
+
+  // 실내에 있는 동안 바깥 장면은 그리지 않아요
+  useEffect(() => {
+    sceneRef.current?.setPaused(indoor !== null);
+  }, [indoor, status]);
+
+  const leaveIndoor = useCallback(() => {
+    setIndoor(null);
+    stageRef.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (activeId) cardHeadingRef.current?.focus();
@@ -365,8 +378,18 @@ export function TourApp() {
           headingRef={cardHeadingRef}
           onClose={closeCard}
           onWrite={() => setDialog("write")}
+          onEnter={
+            INDOOR_PLANS[active.id] && status === "ready"
+              ? () => {
+                  sceneRef.current?.focusBuilding(active.id); // 나오면 그 건물 출입구 앞이에요
+                  setActiveId(null);
+                  setIndoor(active.id);
+                }
+              : undefined
+          }
         />
       )}
+      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} onExit={leaveIndoor} />}
 
       <div className="ct-tools" role="group" aria-label="내 캐릭터와 시점">
         <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
@@ -802,11 +825,13 @@ function BuildingCard({
   headingRef,
   onClose,
   onWrite,
+  onEnter,
 }: {
   buildingId: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
   onWrite: () => void;
+  onEnter?: () => void;
 }) {
   const b = BUILDINGS.find((x) => x.id === buildingId)!;
   const hid = useId();
@@ -827,6 +852,11 @@ function BuildingCard({
           <li key={d}>{d}</li>
         ))}
       </ul>
+      {onEnter && (
+        <button type="button" className="ct-card-cta ct-card-enter" onClick={onEnter}>
+          실내 둘러보기 · {INDOOR_PLANS[b.id].floorName}
+        </button>
+      )}
       {b.homepage && (
         <a className="ct-card-link" href={b.homepage.href} target="_blank" rel="noreferrer">
           {b.homepage.label} <span aria-hidden="true">↗</span>
