@@ -69,12 +69,14 @@ export function buildAccessDetails(kit: FacadeKit) {
     a.scale(1, 0.85, 1);
     a.translate(x, y + 1.55 * s, z);
     put(hex, a);
+    ctx.post(x, z, ctx.tree(0.1 * s, 1.55 * s, 0.75 * s, 0.64 * s));
   };
   const bush = (x: number, z: number, r: number, hex = "#5F8A4C") => {
     const g = new THREE.IcosahedronGeometry(r, 0);
     g.scale(1.2, 0.8, 1);
     g.translate(x, ground(x, z) + r * 0.45, z);
     put(hex, g);
+    ctx.post(x, z, r + 0.15);
   };
   const board = (hex: string, text: string, x: number, z: number, yaw: number, h: number, w: number, color: string, y = 0.3) => {
     const out: Pt = [Math.sin(yaw), Math.cos(yaw)];
@@ -349,7 +351,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       cube("#B4BABD", x + 0.05, g + 0.4, 8.15, 0.04, 0.48, 0.04);
       bush(x + 0.4, 7.4, 0.45, rand(x) > 0.6 ? "#F0EFE8" : "#5F8A4C");
     }
-    block(-59, -45.2, 8, 8.3);
+    block(-59, -44.6, 8, 8.3);
     // 나무 탁자와 고리 등
     for (const x of [-56.4, -53.6, -50.8]) ctx.table(x, 18.2, 0, L, "#5B4A3E");
     for (const x of [-57.8, -52.2, -48.4]) {
@@ -432,6 +434,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     for (const x of [-30.5, -27.2, -25.4, -23.6]) stopper(x, 13, "#EFC12D", 0.27);
     cube("#C23B32", -31.9, ground(-31.9, 13.7), 13.7, 0.42, 1.05, 0.05);
     cube("#EDEBE4", -31.4, ground(-31.4, 13.75), 13.75, 0.42, 1.05, 0.05);
+    block(-32.11, -31.19, 13.66, 13.79);
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
     drape("#86A36B", -35, -17.2, 9.65, 10.75);
@@ -494,6 +497,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       put("#F2F1EA", ball);
       cube("#24272A", x + 0.15, g, z + 1.2, 0.12, 0.6, 0.12);
       block(x - 0.08, x + 0.08, z - 0.08, z + 0.08);
+      ctx.post(x + 0.15, z + 1.2, 0.3);
     }
     flush(null);
   }
@@ -534,6 +538,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     cube("#F5F5F3", bx, by + 0.66, bz - 1.45, 0.05, 0.08, 2.6);
     cube("#C33A44", bx, by + 0.69, bz - 1.45, 0.056, 0.02, 2.5);
     block(bx - 0.15, bx + 0.15, bz - 0.15, bz + 0.15);
+    block(bx - 0.03, bx + 0.03, bz - 2.75, bz - 0.15); // 내려온 차단봉
     for (const [px, pz] of [[-38.3, -10.6], [-38.9, -13.7]] as Pt[]) {
       const q = ground(px, pz);
       for (let k = 0; k < 6; k++) cube(k % 2 ? "#E9B32C" : "#26292C", px, q + k * 0.13, pz, 0.1, 0.13, 0.1);

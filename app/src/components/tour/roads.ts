@@ -27,6 +27,8 @@ export const UPPER_LOT = { x: [56.3, 61.7] as Pt, z: [-72, -57.8] as Pt };
 export type RoadContext = {
   scene: THREE.Scene;
   props: Pt[][];
+  post: (x: number, z: number, r: number) => void; // 둥근 시설물: 캐릭터 가운데가 r 안으로 못 들어와요
+  tree: (trunk: number, crownY: number, rx: number, ry: number) => number; // 나무에 다가갈 수 있는 거리
   ground: (x: number, z: number) => number;
   free: (x: number, z: number, gap: number) => boolean; // 건물·시설에서 gap만큼 떨어졌는지
   light: boolean; // 성능이 낮은 기기에서는 나무를 줄여요
@@ -149,7 +151,7 @@ export function buildRoads(ctx: RoadContext) {
     box("#6E7A5C", i, -2.6, y + h - 0.02, 0.66, 0.07, 0.56);
     if (h > 0.5) for (const k of [0.2, 0.55]) box("#A3A498", i, -2.34, y + k, 0.24, 0.2, 0.05, ((i * 7) % 5) * 0.06 - 0.12);
   }
-  chain(Array.from({ length: Math.floor((w1 - w0) / 4) + 1 }, (_, k) => at(w0 + k * 4, -2.6)));
+  chain(Array.from({ length: Math.ceil((w1 - w0) / 4) + 1 }, (_, k) => at(Math.min(w1, w0 + k * 4), -2.6)));
   const rail = (a: number, b: number, off: number, kind: "guard" | "fence") => {
     for (let i = a; i < b; i++) {
       const y = yAt(i, off);
@@ -161,7 +163,7 @@ export function buildRoads(ctx: RoadContext) {
         for (const s of [-0.2, 0, 0.2]) box("#26292C", i, off, y, 0.03, 0.56, 0.03, s);
       }
     }
-    chain(Array.from({ length: Math.floor((b - a) / 4) + 1 }, (_, k) => at(a + k * 4, off)));
+    chain(Array.from({ length: Math.ceil((b - a) / 4) + 1 }, (_, k) => at(Math.min(b, a + k * 4), off)));
   };
   rail(near(-11, 48.8), near(3.2, 30), 3.35, "guard");
   rail(iFork + 8, near(27.5, 22.4), 3.35, "fence");
@@ -197,6 +199,8 @@ export function buildRoads(ctx: RoadContext) {
     const rect = (u0: number, u1: number, a: number, b: number): Pt[] =>
       ([[u0, a], [u1, a], [u1, b], [u0, b]] as Pt[]).map(([u, o]) => [line[i].x + line[i].tx * u + line[i].rx * o, line[i].z + line[i].tz * u + line[i].rz * o]);
     ctx.props.push(rect(-2.4, 2.4, off - 0.42, off + 0.42));
+    // 내려온 차단봉
+    ctx.props.push(rect(-1.44, -1.36, off - 1.95, off), rect(1.86, 1.94, off, off + 1.95));
   }
 
   // ---------- 지하주차장 입구 (거리뷰, 정문 광장 오른쪽 안) ----------
@@ -284,6 +288,7 @@ export function buildRoads(ctx: RoadContext) {
     cube("#9AA1A6", x, y, z, 0.07, 1.5, 0.07);
     cube("#2F62C9", x, y + 1.4, z, 0.6, 0.85, 0.06, 0.9);
     cube("#FFFFFF", x - 0.03, y + 1.75, z + 0.03, 0.2, 0.36, 0.07, 0.9);
+    ctx.post(x, z, 0.27);
   }
 
   // 도서관·콘서트홀 갈림길의 표지: 초록 안내판, 좌회전 금지, 파란 주차 표지
@@ -297,6 +302,7 @@ export function buildRoads(ctx: RoadContext) {
     const [sx, sz] = at(near(46.4, -26.8), -2.5);
     const sy = ground(sx, sz);
     cube("#9AA1A6", sx, sy, sz, 0.06, 1.5, 0.06);
+    ctx.post(sx, sz, 0.27);
     for (const [hex, r, o] of [["#D0342C", 0.27, 0], ["#FAFAF7", 0.2, 0.03]] as [string, number, number][]) {
       const g = new THREE.CylinderGeometry(r, r, 0.05, 18);
       g.rotateX(Math.PI / 2);
@@ -311,11 +317,13 @@ export function buildRoads(ctx: RoadContext) {
       const g = k % 2 ? new THREE.IcosahedronGeometry(0.42, 0) : new THREE.DodecahedronGeometry(0.34, 0);
       g.scale(1.2, 0.8, 1);
       g.translate(rx, ground(rx, rz) + 0.16, rz);
+      ctx.post(rx, rz, 0.58);
       put(k % 2 ? (k % 4 === 1 ? "#F1F1EA" : "#5F8A4C") : "#A9A79E", g);
     }
     const [px, pz] = at(near(33, -16), 2.6);
     const py = ground(px, pz);
     cube("#9AA1A6", px, py, pz, 0.06, 1.2, 0.06);
+    ctx.post(px, pz, 0.27);
     cube("#2F62C9", px, py + 1.1, pz, 0.5, 0.62, 0.05, -0.7);
     cube("#FFFFFF", px, py + 1.35, pz, 0.18, 0.28, 0.07, -0.7);
   }
@@ -389,6 +397,7 @@ export function buildRoads(ctx: RoadContext) {
     const h = (t.pine ? 2.3 : 1.4) * t.s;
     m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + h / 2 - 0.1, t.z), q, new THREE.Vector3(1, h, 1));
     trunk.setMatrixAt(i, m);
+    ctx.post(t.x, t.z, t.pine ? 0.75 * t.s : ctx.tree(0.17, 1.9 * t.s, 1.05 * t.s, 1.1 * t.s));
   });
   const leaf = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 });
   const layers = pines.length ? new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), leaf, pines.length * 2) : null;

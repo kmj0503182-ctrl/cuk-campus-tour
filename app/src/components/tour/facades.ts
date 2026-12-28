@@ -223,6 +223,8 @@ export type FacadeContext = {
   scene: THREE.Scene;
   pickables: THREE.Object3D[];
   props: Pt[][];
+  post: (x: number, z: number, r: number) => void; // 둥근 시설물: 캐릭터 가운데가 r 안으로 못 들어와요
+  tree: (trunk: number, crownY: number, rx: number, ry: number) => number; // 나무에 다가갈 수 있는 거리
   polys: Record<string, Pt[]>;
   tops: Record<string, number>; // 건물 지붕 높이
   ground: (x: number, z: number) => number;
@@ -468,6 +470,7 @@ export function buildFacades(ctx: FacadeContext) {
     door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
     box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, 2.3, 0.4);
     box(f, "#CFC9BC", u + 1.95, y, 0.3, 0.42, 2.3, 0.4);
+    for (const s of [-1.95, 1.95]) solid(f, u + s - 0.21, u + s + 0.21, 0.1, 0.5);
     const hood: Pt[] = [];
     for (let k = 0; k <= 10; k++) {
       const a = (k / 10) * Math.PI;
@@ -593,6 +596,7 @@ export function buildFacades(ctx: FacadeContext) {
     sign(f, "9 다솔관", u, b0 + 0.56, 1.05, 0.46, "#F1ECE0");
     for (let j = -2; j <= 2; j++) box(f, "#5B6B74", u + j * 0.36, top - 0.95, 1.01, 0.12, 0.62, 0.03);
     box(f, "#8A4B38", u, y - 0.3, -0.75, 3.7, 2.85, 1.6);
+    solid(f, u - 1.85, u + 1.85, -1.55, 0.05);
     door(f, u, y + 0.02, 0.08, 2.2, 4, "#6E7579");
     for (const s of [-1, 1]) {
       post(f, "#D5D3CD", u + s * 1.85, y - 0.1, 0.75, 0.2, 2.62, 14);
@@ -701,6 +705,7 @@ export function buildFacades(ctx: FacadeContext) {
     const dy = ground(-4, -28.3) + 0.3;
     door(f, du, dy, 0.05, 1.5, 2, "#33373D");
     box(f, "#C9C7C0", du, dy - 0.8, 0.32, 1.9, 0.8, 0.56);
+    solid(f, du - 0.95, du + 0.95, 0, 0.6);
     box(f, "#23272C", du, dy + DOOR_H + 0.12, 0.45, 2.3, 0.1, 1);
     for (const c of [f.u(-6.6, -27.4), f.u(-0.9, -27.2), f.u(1.2, -27.2)]) {
       const by = Math.max(g0(f, c), dy) + 0.55;
@@ -877,6 +882,7 @@ export function buildFacades(ctx: FacadeContext) {
     solid(f, du - 1.45, du + 1.45, 0, 1.25);
     // 계단 옆 전 층 유리 계단실
     box(f, "#3F5C66", L - 1.15, P - 0.2, 0.2, 2.1, top - 0.7 - P, 0.36);
+    solid(f, L - 2.2, L - 0.1, 0, 0.43);
     curtain(f, L - 2.2, L - 0.1, P, top - 0.5, 0.4, 4, 18, ["#4F7583", "#5E8896", "#446672", "#73A0AD"], "#2E4650");
     // 동쪽 옆면의 어두운 유리
     const e = frame([-45.4, 36.9], S1, [1, 0]);
@@ -896,6 +902,7 @@ export function buildFacades(ctx: FacadeContext) {
     const b0 = P + 2.6;
     const b1 = P + 6.3;
     plate("#D9D8D3", [w.world(0, 0), w.world(w.len, 0), [-47.3, 44.1], [-59, 43.8]], b0, b1);
+    solid(w, 0, 3.1, -2.7, 0.6); // 서쪽 끝은 비탈이 높아 몸에 닿아요
     const n = 4;
     for (let k = 0; k < n; k++) {
       const u0 = (w.len * k) / n;

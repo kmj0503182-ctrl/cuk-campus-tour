@@ -129,6 +129,14 @@ function inside(poly: Pt[], x: number, z: number) {
   return hit;
 }
 
+type Post = { x: number; z: number; r: number };
+
+// 나무에 다가갈 수 있는 거리: 줄기, 또는 머리 높이(1칸)까지 내려온 잎 중 넓은 쪽 + 몸 너비
+function treeReach(trunk: number, crownY: number, rx: number, ry: number) {
+  const k = Math.max(0, crownY - 1) / ry;
+  return Math.max(trunk + 0.2, k < 1 ? rx * 0.85 * Math.sqrt(1 - k * k) + 0.1 : 0);
+}
+
 function edgeDist(poly: Pt[], x: number, z: number) {
   let best = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -388,6 +396,8 @@ export class CampusScene {
     this.buildUnderpass();
     buildFacades({
       scene: this.scene,
+      post: (x, z, r) => this.addPost(x, z, r),
+      tree: treeReach,
       pickables: this.pickables,
       props: this.props,
       polys: GEO.buildings,
@@ -405,6 +415,8 @@ export class CampusScene {
     this.buildPlaygroundStructures();
     buildRoads({
       scene: this.scene,
+      post: (x, z, r) => this.addPost(x, z, r),
+      tree: treeReach,
       props: this.props,
       ground: terrainY,
       light: this.lowEnd,
@@ -876,6 +888,7 @@ export class CampusScene {
         low.position.set(sx, terrainY(sx, sz) - 0.15, sz);
         low.rotation.y = yaw;
         gateGroup.add(low);
+        this.addPost(sx + right[0] * 2.4 + fwd[0] * 0.9, sz + right[1] * 2.4 + fwd[1] * 0.9, 1);
         const q = (u: number, v: number): Pt => [sx + right[0] * u + fwd[0] * v, sz + right[1] * u + fwd[1] * v];
         this.solids.push([q(-0.85, -0.4), q(3.8, -0.4), q(3.8, 0.4), q(-0.85, 0.4)]);
       }
@@ -1173,6 +1186,7 @@ export class CampusScene {
     box("#A7AEB4", 0.22, 0.62, 0.22, mx + 0.3, my, mz + 1.4);
     box("#3A3F45", 0.24, 0.05, 0.24, mx + 0.3, my + 0.62, mz + 1.4);
     this.props.push([[mx - 0.55, mz - 1.16], [mx + 0.5, mz - 1.16], [mx + 0.5, mz - 1.08], [mx - 0.45, mz - 1.08], [mx - 0.45, mz + 1.08], [mx + 0.5, mz + 1.08], [mx + 0.5, mz + 1.16], [mx - 0.55, mz + 1.16]]);
+    this.addPost(mx + 0.3, mz + 1.4, 0.32);
     this.addLabel(SMOKING_AREA.label, new THREE.Vector3(mx, my + 2.7, mz), "lift");
     // 계단 양옆 화단(실제로 지나갈 수 없는 곳이라 막아요)
     this.props.push(
@@ -1326,6 +1340,8 @@ export class CampusScene {
       place(x + 1.2, ground(x + 1.2, z + 1.1), z + 1.1, 0.1);
       box("#F0B92B", 1, 0.09, 0.09, 0, 0.32, 0);
       box("#F0B92B", 0.09, 0.32, 0.09, 0.32, 0, 0);
+      this.addPost(x - 1, z + 0.7, 0.33);
+      this.props.push([[x + 0.7, z + 1.1], [x + 1.7, z + 1], [x + 1.7, z + 1.1], [x + 0.7, z + 1.2]]);
     }
 
     // ③ 국기게양대 (사진 3993): 위로 가늘어지는 깃대, 둥근 꼭지, 늘어진 깃발
@@ -1337,6 +1353,7 @@ export class CampusScene {
       rod("#C4C2BA", [0, -0.1, 0], [0, 0.12, 0], 0.17, 0.15, 8);
       rod("#D3D7DB", [0, 0.1, 0], [0, h, 0], 0.05, 0.028, 8);
       ball("#B99A4B", 0.065, 0, h + 0.05, 0);
+      this.addPost(x, z, 0.35);
       const cloth = new THREE.BufferGeometry();
       const t = h - 0.12;
       const v = [[0.03, t, 0], [0.22, t - 0.28, 0.07], [0.03, t - 0.62, 0], [0.34, t - 0.92, -0.04], [0.12, t - 1.12, 0.05]];
@@ -1354,6 +1371,7 @@ export class CampusScene {
       place(x, ground(x, z), z, yaw);
       const iron = "#5A4236";
       rod(iron, [0, 0, 0], [0, 0.35, 0], 0.13, 0.08, 8);
+      this.addPost(x, z, 0.33);
       rod(iron, [0, 0.35, 0], [0, 1.75, 0], 0.055, 0.045, 8);
       rod(iron, [0, 1.72, 0], [0, 1.86, 0], 0.1, 0.05, 8);
       rod(iron, [0, 1.86, 0], [0, 2.25, 0], 0.035, 0.02, 6);
@@ -1377,6 +1395,7 @@ export class CampusScene {
       const z = -29.4;
       place(x, ground(x, z), z);
       box("#CBC8BF", 0.3, 0.27, 0.3, 0, 0, 0);
+      this.addPost(x, z, 0.35);
     }
 
     // ⑤ 성모동산 단상 (캠퍼스맵 회색 자리, 사진 4015·4016): 앞이 언덕 쪽(+z)인 나무 무대, 뒤쪽 X자 난간, 흰 글자
@@ -1462,6 +1481,8 @@ export class CampusScene {
       const field = this.farStand;
       place(field.x, field.y, field.z, field.yaw);
       letters(1.55, 0.02, 0);
+      const row = (u: number, v: number): Pt => [field.x + u * Math.cos(field.yaw) + v * Math.sin(field.yaw), field.z - u * Math.sin(field.yaw) + v * Math.cos(field.yaw)];
+      this.props.push([row(-4, -0.11), row(4, -0.11), row(4, 0.11), row(-4, 0.11)]);
       this.addLabel("가톨릭대학교 조형물", new THREE.Vector3(field.x, field.y + 2.7, field.z), "lift");
       this.addLabel("성모동산(스동) 단상", new THREE.Vector3(cx, top + 2, cz), "lift");
     }
@@ -1692,6 +1713,7 @@ export class CampusScene {
       box("#A34B36", 0.72, 0.42, 0.14, mx, terrainY(mx, u0) - 0.05, u0 + 0.02);
     }
     box("#A34B36", 0.08, 0.26, u1 - u0, t1, terrainY(t1, u0) - 0.06, (u0 + u1) / 2);
+    this.props.push([[t0, u0 - 0.05], [t1, u0 - 0.05], [t1, u0 + 0.09], [t0, u0 + 0.09]]); // 단 안쪽 낮은 벽
     // 길가 벽돌 화단과 노란 제설함
     const [fx, fz] = [-1.7, 12.1];
     const fy = terrainY(fx, fz);
@@ -1704,6 +1726,7 @@ export class CampusScene {
     }
     this.props.push([[fx - 1.1, fz - 0.75], [fx + 1.1, fz - 0.75], [fx + 1.1, fz + 0.75], [fx - 1.1, fz + 0.75]]);
     box("#EDB92E", 0.6, 0.32, 0.4, fx - 1.7, terrainY(fx - 1.7, fz + 0.9), fz + 0.9);
+    this.props.push([[fx - 2.03, fz + 0.67], [fx - 1.37, fz + 0.67], [fx - 1.37, fz + 1.13], [fx - 2.03, fz + 1.13]]);
     box("#D9A51F", 0.66, 0.08, 0.46, fx - 1.7, terrainY(fx - 1.7, fz + 0.9) + 0.32, fz + 0.9);
 
     // 통행 막음: 고깔과 막대, 파란 안내판, 주차 차단기. 사이로는 지나갈 수 없고 옆 벽돌 단으로 다녀요 (2026-12-28 사용자 확인)
@@ -1733,6 +1756,7 @@ export class CampusScene {
     const ky = terrainY(x1 + 0.7, 15.3);
     box("#F1F2F2", 0.3, 0.72, 0.3, x1 + 0.7, ky, 15.3);
     box("#2A2D31", 0.32, 0.1, 0.32, x1 + 0.7, ky + 0.72, 15.3);
+    this.addPost(x1 + 0.7, 15.3, 0.4);
 
     for (const [hex, list] of parts) {
       for (const g of list) g.deleteAttribute("uv");
@@ -2329,6 +2353,8 @@ export class CampusScene {
   }
 
   private props: Pt[][] = []; // 벤치·동상처럼 작은 시설물의 바닥 자리
+  private posts = new Map<number, Post[]>(); // 나무·가로등·표지판 기둥처럼 둥근 시설물. 2칸 구역별로 나눠 빨리 찾아요
+  private memoPosts: Post[] = []; // 광장의 메모 등불(메모를 새로 읽으면 바뀌어요)
   private avoid: Pt[][] = []; // 이번 길찾기에서 피할 구역
   private avoided(x: number, z: number) {
     return this.avoid.some((p) => inside(p, x, z)) || (this.onWheels && this.stepAt(x, z));
@@ -2450,6 +2476,7 @@ export class CampusScene {
   // 다른 높이로 가야 하면 그 방향의 가장 가까운 엘리베이터까지 걸어가고, 도착하면 알림 (타고 나면 다음 엘리베이터로 이어서)
   private routeTo(dest: THREE.Vector3) {
     this.standUp(); // 앉은 채로 길을 찾으면 탁자에 막혀요
+    dest = this.freeSpot(dest);
     const ap = this.avatar.position;
     const here = this.level(ap);
     const want = this.level(dest);
@@ -2484,6 +2511,19 @@ export class CampusScene {
     }
     this.pending = dest.clone();
     this.walkPath(this.findPath(ap, (up ? pick.low : pick.high).clone()));
+  }
+
+  // 나무나 시설물 위를 눌렀으면 그 옆의 설 수 있는 자리로 바꿔요
+  private freeSpot(p: THREE.Vector3) {
+    if (!this.blocked(p.x, p.z)) return p;
+    for (let r = 0.2; r < 3; r += 0.2) {
+      for (let k = 0; k < 16; k++) {
+        const x = p.x + Math.cos((k / 16) * Math.PI * 2) * r;
+        const z = p.z + Math.sin((k / 16) * Math.PI * 2) * r;
+        if (levelAt(x, z) === levelAt(p.x, p.z) && !this.blocked(x, z)) return new THREE.Vector3(x, terrainY(x, z), z);
+      }
+    }
+    return p;
   }
 
   cancelPending() {
@@ -2584,6 +2624,7 @@ export class CampusScene {
     const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), this.lampMat);
     bulb.position.set(x, y + 1.9, z);
     this.scene.add(post, bulb);
+    this.addPost(x, z, 0.32);
   }
 
   // 대운동장 구조물: 구령대, ㄷ자 계단식 스탠드, 남서쪽 주차장
@@ -2729,6 +2770,7 @@ export class CampusScene {
     }
     // 구령대 충돌 영역 등록
     this.solids.push([pgPt(ps0, pt0), pgPt(ps1, pt0), pgPt(ps1, pt1), pgPt(ps0, pt1)]);
+    this.props.push([pgPt(pCs - 0.9, pt1), pgPt(pCs + 0.9, pt1), pgPt(pCs + 0.9, pt1 + 0.74), pgPt(pCs - 0.9, pt1 + 0.74)]);
 
     // 3. 대운동장 주차장 (파란 네모: 아스팔트 + 구획선 + 파란 표지판 + 주차 차량)
     const pkS0 = -9.6;
@@ -2755,6 +2797,8 @@ export class CampusScene {
     pushColored(lotGeos, makeBox(0.08, 1.1, 0.08, pkS0 + 0.35, pkY + 0.55, pkT1 - 0.35), "#9CA3AF");
     pushColored(lotGeos, makeBox(0.45, 0.45, 0.08, pkS0 + 0.35, pkY + 1.15, pkT1 - 0.35), "#2563EB");
 
+    const [signX, signZ] = pgPt(pkS0 + 0.35, pkT1 - 0.35);
+    this.addPost(signX, signZ, 0.4);
     // 주차된 로우폴리 자동차 5대
     const cars: [number, number, string][] = [
       [pkS0 + 1.2, pkT0 + 1.65, "#C83E3B"], // 붉은 차
@@ -2767,6 +2811,7 @@ export class CampusScene {
       const cy = pkY + 0.1;
       pushColored(lotGeos, makeBox(1.35, 0.34, 0.68, cs, cy + 0.19, ct), color);
       pushColored(lotGeos, makeBox(0.75, 0.24, 0.58, cs - 0.05, cy + 0.46, ct), "#DCE4EE");
+      this.props.push([pgPt(cs - 0.68, ct - 0.34), pgPt(cs + 0.68, ct - 0.34), pgPt(cs + 0.68, ct + 0.34), pgPt(cs - 0.68, ct + 0.34)]);
     }
 
     const mergedLot = mergeGeometries(lotGeos, false);
@@ -2791,7 +2836,7 @@ export class CampusScene {
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)));
+    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -2806,6 +2851,7 @@ export class CampusScene {
       m.compose(new THREE.Vector3(x, terrainY(x, z) + 1.4 * sc, z), q, new THREE.Vector3(sc, sc * 1.25, sc));
       crown.setMatrixAt(i, m);
       crown.setColorAt(i, new THREE.Color(greens[i % greens.length]));
+      this.addPost(x, z, this.besideSeat(x, z, treeReach(0, 1.4 * sc, 1.25 * sc, 1.56 * sc)));
     });
     crown.receiveShadow = true;
     this.scene.add(crown);
@@ -2833,6 +2879,7 @@ export class CampusScene {
       m.compose(new THREE.Vector3(x, y + 1.8 * s, z), q, new THREE.Vector3(s, s * 1.15, s));
       crown.setMatrixAt(i, m);
       crown.setColorAt(i, new THREE.Color(greens[i % 11 === 0 ? 4 : i % 4]));
+      this.addPost(x, z, this.besideSeat(x, z, treeReach(0.24 * s, 1.8 * s, 1.1 * s, 1.26 * s)));
     });
     trunk.castShadow = crown.castShadow = true;
     this.scene.add(trunk, crown);
@@ -3020,6 +3067,10 @@ export class CampusScene {
       });
       this.memoGroup.add(g);
     });
+    // 등불도 통과하지 않아요. 자리가 바뀌었으니 길찾기 격자를 새로 만들어요
+    this.memoPosts = this.memoGroup.children.map((g) => ({ x: g.position.x, z: g.position.z, r: this.besideSeat(g.position.x, g.position.z, 0.25) }));
+    this.walkGrid = null;
+    this.midGrid.clear();
     if (!this.pickables.includes(this.memoGroup)) this.pickables.push(this.memoGroup);
   }
 
@@ -3191,13 +3242,38 @@ export class CampusScene {
     let d = Infinity;
     for (const p of this.solids) d = Math.min(d, inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z));
     for (const p of this.props) d = Math.min(d, (inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z)) + 0.15);
+    for (const p of this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2)) ?? []) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r + 0.45);
+    for (const p of this.memoPosts) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r + 0.45);
     return d;
+  }
+
+  // 캐릭터 가운데가 r 안으로 들어올 수 없는 둥근 시설물
+  private addPost(x: number, z: number, r: number) {
+    const post = { x, z, r };
+    for (let i = Math.floor((x - r) / 2); i <= Math.floor((x + r) / 2); i++) {
+      for (let j = Math.floor((z - r) / 2); j <= Math.floor((z + r) / 2); j++) {
+        const k = i * 4096 + j;
+        const list = this.posts.get(k);
+        if (list) list.push(post);
+        else this.posts.set(k, [post]);
+      }
+    }
+  }
+
+  // 의자 옆 나무·등불은 앉으러 가는 자리를 비워 두게 줄여요
+  private besideSeat(x: number, z: number, r: number) {
+    return Math.min(r, ...this.benches.map((b) => Math.hypot(b.stand[0] - x, b.stand[1] - z) - 0.05));
+  }
+
+  private atPost(x: number, z: number) {
+    const hit = (p: Post) => Math.hypot(p.x - x, p.z - z) < p.r;
+    return (this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2))?.some(hit) ?? false) || this.memoPosts.some(hit);
   }
 
   private blocked(x: number, z: number) {
     const { min, max } = GEO.ground;
     if (x < min[0] + 1 || x > max[0] - 1 || z < min[1] + 1 || z > max[1] - 1) return true;
-    if (this.railed(x, z)) return true;
+    if (this.atPost(x, z) || this.railed(x, z)) return true;
     return this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.45) || this.props.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 0.3);
   }
 
