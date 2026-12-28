@@ -304,6 +304,59 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [1.0, 1.1],
     ],
   ],
+  K: [
+    [
+      [0.24, 0.1],
+      [0.24, 1.1],
+    ],
+    [
+      [0.8, 0.1],
+      [0.3, 0.66],
+    ],
+    [
+      [0.46, 0.5],
+      [0.84, 1.1],
+    ],
+    [
+      [0.04, 0.1],
+      [0.44, 0.1],
+    ],
+    [
+      [0.04, 1.1],
+      [0.44, 1.1],
+    ],
+    [
+      [0.62, 0.1],
+      [0.98, 0.1],
+    ],
+    [
+      [0.66, 1.1],
+      [1.02, 1.1],
+    ],
+  ],
+  Y: [
+    [
+      [0.14, 0.1],
+      [0.5, 0.64],
+      [0.86, 0.1],
+    ],
+    [
+      [0.5, 0.6],
+      [0.5, 1.1],
+    ],
+    [
+      [-0.02, 0.1],
+      [0.32, 0.1],
+    ],
+    [
+      [0.68, 0.1],
+      [1.02, 0.1],
+    ],
+    [
+      [0.28, 1.1],
+      [0.72, 1.1],
+    ],
+  ],
   Ç: [
     [
       [0.88, 0.4],
@@ -356,8 +409,8 @@ export function glyph(
   ctx.restore();
 }
 
-/** 자수 글자의 색. line은 테두리 */
-export type Thread = { fill: string; line?: string };
+/** 자수 글자의 색. line은 테두리, edge는 테두리 굵기 */
+export type Thread = { fill: string; line?: string; edge?: number };
 const WHITE = "#FFFFFF";
 
 /** 테두리를 두른 자수 글자. 글자 가운데 아래가 원점 */
@@ -365,9 +418,8 @@ export function patch(
   ctx: Ctx,
   ch: string,
   size: number,
-  { fill, line }: Thread,
+  { fill, line, edge = 0.045 }: Thread,
   weight = line ? 0.25 : 0.29,
-  edge = 0.045,
 ) {
   ctx.miterLimit = 1.9; // N, V, A의 뾰족한 모서리가 길게 튀어나오지 않게
   // 테두리: 같은 글자를 여덟 방향으로 조금씩 밀어 깔아서 획 끝까지 고르게 둘러요
@@ -380,7 +432,7 @@ export function patch(
   glyph(ctx, ch, size, weight, fill);
 }
 
-const wide = (ch: string) => (ch === "I" ? 0.82 : ch === "." ? 0.5 : 1.18);
+const wide = (ch: string) => (ch === "I" ? 0.82 : ch === "." || ch === " " ? 0.5 : 1.18);
 const spans = (word: string, size: number) => {
   const all = [...word].reduce((a, ch) => a + wide(ch) * size, 0);
   let at = -all / 2;

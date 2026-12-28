@@ -27,7 +27,7 @@ export type Varsity = {
   button: { fill: string; line: string };
   pocket: { kind: "welt" | "bar" | "line"; tilt: number; color: string };
   chest: (ctx: Ctx) => void; // (0, 0)이 글자 가운데 아래
-  cord?: boolean; // 골덴 천
+  cord?: string; // 골덴 천의 골 색
   back: (ctx: Ctx) => void;
 };
 
@@ -37,7 +37,8 @@ const GOLD = "#D9AE4A";
 const CREAM = "#FFF6DC";
 const PINK_LINE = "#E5A3BD";
 
-const bigC = (thread: Thread) => (ctx: Ctx) => patch(ctx, "C", 128, thread, 0.28, 0.04);
+const bigC = (thread: Thread) => (ctx: Ctx) =>
+  patch(ctx, "C", 128, { edge: 0.04, ...thread }, 0.28);
 const catholic = (ctx: Ctx, thread: Thread) => arcWord(ctx, "CATHOLIC", 70, 300, 63, thread);
 const univ = (ctx: Ctx, thread: Thread) => word(ctx, "UNIV.", 0, 190, 58, thread);
 const hexagon = (r: number) =>
@@ -57,6 +58,8 @@ const plain = {
 } satisfies Partial<Varsity>;
 
 const SILVER = "#DCD6CC";
+const TAN = "#CDB088";
+const NAVY = "#0B0B3B";
 const PINK = "#F6CFDB";
 const BIO = "DEPARTMENT OF MEDICAL AND BIOLOGICAL SCIENCES";
 
@@ -88,7 +91,7 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     button: { fill: "#242223", line: "#77747A" },
     pocket: { kind: "line", tilt: 0.42, color: "#77747A" },
     chest: (ctx) => {
-      patch(ctx, "C", 124, { fill: "#242223", line: SILVER }, 0.27, 0.04);
+      patch(ctx, "C", 124, { fill: "#242223", line: SILVER, edge: 0.04 }, 0.27);
     },
     back: (ctx) => {
       at(ctx, 0, 150, () => {
@@ -253,7 +256,7 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     button: { fill: "#F6EFE4", line: "#C9B9A8" },
     pocket: { kind: "bar", tilt: 0.3, color: "#F6EFE4" },
     chest: bigC({ fill: "#FBF6EE", line: "#E6D6C8" }),
-    cord: true,
+    cord: "rgba(60, 10, 14, 0.16)",
     back: (ctx) => {
       line(ctx, "hanja", "青年中文", 0, 122, 440, "#FBEFE6", 2, 12);
       line(ctx, "hanja", "加图立大", 0, 202, 230, "#FBEFE6", 2, 6);
@@ -347,7 +350,7 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     pocket: { kind: "line", tilt: 0.42, color: "#8A8A92" },
     chest: (ctx) => {
       at(ctx, 0, -14, () => {
-        patch(ctx, "C", 112, { fill: BLACK, line: WHITE }, 0.27, 0.03);
+        patch(ctx, "C", 112, { fill: BLACK, line: WHITE, edge: 0.03 }, 0.27);
       });
       line(ctx, "script", "episteme", 0, 26, 104);
     },
@@ -702,6 +705,396 @@ export const VARSITY: Record<VarsityId, Varsity> = {
       line(ctx, "brush", "THE CATHOLIC UNIVERSITY OF KOREA", 0, 430, 270, WHITE, 1, 2);
     },
   },
+
+  // 일어일본문화학과: 후지산과 초승달, 벚꽃 가지
+  japanese: {
+    ...plain,
+    base: "#0D1533",
+    rib: { bg: "#22262B", line: WHITE, count: 2, gap: "#0D1533" },
+    inside: "#5A5450",
+    seam: "#232D55",
+    pocket: { kind: "bar", tilt: 0.12, color: WHITE },
+    chest: bigC({ fill: WHITE, line: TAN, edge: 0.07 }),
+    back: (ctx) => {
+      word(ctx, "CATHOLIC", 0, 66, 53, { fill: "#FFFDF6", line: TAN, edge: 0.1 });
+      word(ctx, "UNIV.", 0, 152, 51, { fill: "#FFFDF6", line: TAN, edge: 0.1 });
+      at(ctx, 6, 274, () => {
+        shape(ctx, "blossomEdge", 1.62, TAN);
+        shape(ctx, "blossomMid", 1.62, "#EBDABD");
+        shape(ctx, "blossom", 1.62, "#FFFDF6");
+        // 활짝 핀 꽃 네 송이는 꽃잎과 꽃술까지
+        for (const [x, y, size, turn] of [
+          [100, -36, 31, 0.3],
+          [6, 59, 32, 0.1],
+          [128, -9, 33, 0.7],
+          [41, 63, 35, 0.5],
+        ])
+          at(ctx, x, y, () => {
+            ctx.rotate(turn);
+            for (let i = 0; i < 5; i++) {
+              ctx.rotate((Math.PI * 2) / 5);
+              const petal = `M0,0C${-size * 0.75},${-size * 0.45} ${-size * 0.55},${-size * 1.1} ${-size * 0.12},${-size}L0,${-size * 0.88}L${size * 0.12},${-size}C${size * 0.55},${-size * 1.1} ${size * 0.75},${-size * 0.45} 0,0Z`;
+              fill(ctx, petal, "#FFFDF6");
+              stroke(ctx, petal, 2.6, TAN);
+            }
+            circle(ctx, size * 0.34, 0, "#E6D2B0");
+            for (let i = 0; i < 10; i++) {
+              ctx.rotate(Math.PI / 5);
+              stroke(ctx, `M0,${-size * 0.12}V${-size * (i % 2 ? 0.5 : 0.4)}`, 1.4, "#B8976A");
+            }
+          });
+      });
+      line(ctx, "hanjaKr", "日本語日本文化学科", 0, 422, 330, TAN, 2, 14);
+    },
+  },
+
+  // 자유전공학부: 나침반과 월계수
+  liberal: {
+    ...plain,
+    base: "#F7F7F8",
+    sleeve: NAVY,
+    rib: { bg: "#FCFCFD", line: NAVY, count: 2 },
+    inside: BLACK,
+    seam: "#C6C8CE",
+    pocket: { kind: "welt", tilt: 0.1, color: NAVY },
+    chest: (ctx) => {
+      patch(ctx, "C", 128, { fill: WHITE, line: GOLD, edge: 0.09 }, 0.28);
+      patch(ctx, "C", 128, { fill: BLACK, line: WHITE, edge: 0.05 }, 0.27);
+    },
+    back: (ctx) => {
+      catholic(ctx, { fill: BLACK, line: GOLD, edge: 0.03 });
+      at(ctx, 0, 112, () => {
+        ctx.scale(0.78, 0.78);
+        fill(
+          ctx,
+          "M-32,-22Q0,-31 32,-22Q36,-20 36,-15V15Q36,20 32,22Q0,31 -32,22Q-36,20 -36,15V-15Q-36,-20 -32,-22Z",
+          NAVY,
+        );
+        shape(ctx, "crest", 0.32);
+      });
+      at(ctx, 0, 268, () => {
+        ctx.scale(0.9, 0.9);
+        // 갈매기 모양 잎이 이어진 테두리
+        for (const s of [1, -1])
+          for (let i = 0; i < 21; i++) {
+            ctx.save();
+            ctx.scale(s, 1);
+            ctx.rotate(((26 + i * 7.2) * Math.PI) / 180);
+            if (i) ctx.rotate(-Math.PI / 2);
+            if (i) ctx.translate(148, 0);
+            else ctx.translate(0, -148);
+            if (i === 0) fill(ctx, "M-16,0Q0,-12 18,0Q0,12 -16,0Z", NAVY);
+            else fill(ctx, "M-1.5,8L-12,-1V-10L-1.5,-1ZM1.5,8L12,-1V-10L1.5,-1Z", NAVY);
+            ctx.restore();
+          }
+        fill(ctx, "M0,136L7,148L0,160L-7,148Z", NAVY);
+        ring(ctx, "serif", "THE CATHOLIC UNIVERSITY OF KOREA", 111, 18, 0, GOLD, false, 0);
+        ring(ctx, "serif", "DEPARTMENT OF LIBERAL STUDIES", 111, 18, 180, GOLD, true, 0);
+        dots(
+          ctx,
+          [
+            [-117, 2],
+            [117, 2],
+          ],
+          2.5,
+          GOLD,
+        );
+        for (const [r, w] of [
+          [76, 2.4],
+          [68, 1.6],
+          [54, 1.8],
+        ])
+          circle(ctx, r, w, NAVY);
+        for (let i = 0; i < 16; i++) {
+          ctx.save();
+          ctx.rotate((i * Math.PI) / 8);
+          if (i % 4 === 2) circle(ctx, 2.4, 0, NAVY, 0, -61);
+          else if (i % 4) stroke(ctx, "M0,-55V-67", 1.6, NAVY);
+          if (i % 4)
+            stroke(ctx, i % 4 === 2 ? "M0,-14V-44" : "M0,-34V-42", i % 4 === 2 ? 1.8 : 3.4, NAVY);
+          ctx.restore();
+        }
+        for (let i = 0; i < 4; i++) {
+          ctx.save();
+          ctx.rotate((i * Math.PI) / 2);
+          fill(ctx, "M0,-82L8,-8L0,0L-8,-8Z", "#F7F7F8");
+          stroke(ctx, "M0,-82L8,-8L0,0Z", 1.6, NAVY);
+          fill(ctx, "M0,-82V0L-8,-8Z", NAVY);
+          ctx.restore();
+        }
+        circle(ctx, 9, 0, NAVY);
+        circle(ctx, 5, 2, WHITE);
+        for (const [t, x, y] of [
+          ["N", 0, -85],
+          ["S", 0, 99],
+          ["W", -93, 7],
+          ["E", 91, 7],
+        ] as const)
+          line(ctx, "sans", t, x, y, t === "W" ? 17 : 11.5, NAVY, 3);
+      });
+      line(ctx, "script", "Department of Liberal Studies", 0, 446, 380, NAVY);
+    },
+  },
+
+  // 영어영문학부: 책이 된 E, 깃펜이 꽂힌 L
+  english: {
+    ...plain,
+    sleeve: BLACK,
+    seam: "#77777F",
+    pocket: { kind: "line", tilt: 0.12, color: "#E8E8EC" },
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      at(ctx, 0, 226, () => {
+        shape(ctx, "quillEL", 1.2);
+        // 책장의 글줄과 깃대
+        stroke(ctx, "M-78,-62V58", 2, BLACK);
+        for (let i = 0; i < 12; i++)
+          stroke(ctx, `M-66,${-58 + i * 10}H${-44 - (i % 3) * 5}`, 2.2, BLACK);
+        stroke(ctx, "M22,-32Q44,-66 72,-96", 2, BLACK);
+      });
+      line(ctx, "soft", "English", 0, 382, 112, WHITE, 1.5);
+      line(ctx, "soft", "Language & Literature", 0, 432, 320, WHITE, 1.5);
+    },
+  },
+
+  // 심리학과: 불가능한 삼각형과 프사이(Ψ)
+  psychology: {
+    ...plain,
+    base: "#232125",
+    sleeve: "#232125",
+    rib: { bg: "#232125", line: WHITE, count: 2 },
+    inside: WHITE,
+    button: { fill: "#232125", line: "#5C595F" },
+    pocket: { kind: "line", tilt: 0.32, color: "#4E4B50" },
+    chest: (ctx) => {
+      patch(ctx, "C", 124, { fill: WHITE, line: WHITE, edge: 0.085 }, 0.28);
+      patch(ctx, "C", 124, { fill: WHITE, line: "#232125", edge: 0.055 }, 0.25);
+    },
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE, line: "#8D8A90", edge: 0.03 });
+      word(ctx, "UNIVERSITY OF KOREA", 0, 146, 14, { fill: WHITE });
+      at(ctx, 0, 272, () => {
+        ctx.scale(0.5, 0.5);
+        ctx.translate(-440, -630);
+        // 삼각형 틀
+        stroke(
+          ctx,
+          "M410,424H472L654,770L624,836H262L230,770ZM410,424L446,492M262,836L446,492M446,492L556,698H392M230,770L262,836M654,770H352L446,592L500,698",
+          7,
+        );
+        // 프사이: 바탕색으로 덮고 외곽선만
+        const psi =
+          "M282,466C310,458 334,462 346,488C362,524 350,590 378,632C392,652 408,656 422,656L428,490C428,474 412,470 384,466H470C500,470 502,532 456,538L462,656C492,652 516,634 532,598C548,560 532,500 556,474C570,460 588,460 600,464C598,476 588,478 582,486C566,512 584,570 566,612C546,654 506,672 462,674C454,700 436,694 440,714C446,742 462,752 466,782C478,792 492,794 500,798C480,808 412,810 388,798C404,790 424,790 440,782C436,744 420,720 426,674C376,670 332,650 316,606C300,564 318,504 296,480Z";
+        fill(ctx, psi, "#232125");
+        stroke(ctx, psi, 6);
+        stroke(ctx, "M442,472V656M456,486C482,488 480,520 456,522Z", 5);
+      });
+      line(ctx, "script", "Department of Psychology since 1978", 0, 420, 390);
+    },
+  },
+
+  // 회계학과: 장부를 쓰는 수도사 (골덴 천)
+  accounting: {
+    ...plain,
+    base: "#506C90",
+    sleeve: "#ECECEE",
+    rib: { bg: "#48607F", line: WHITE, count: 2 },
+    inside: BLACK,
+    seam: "#2C3C54",
+    pocket: { kind: "welt", tilt: 0.16, color: "#F4F4F5" },
+    chest: bigC({ fill: WHITE, line: "#D5DBE4", edge: 0.03 }),
+    cord: "rgba(18, 32, 58, 0.2)",
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      at(ctx, 0, 236, () => {
+        ctx.scale(0.46, 0.46);
+        ctx.translate(-445, -530);
+        const pen = (d: string, w = 5) => stroke(ctx, d, w, "#F3F6FA");
+        // 두건과 얼굴
+        pen(
+          "M446,398C408,404 396,350 402,300C406,250 430,218 464,218C504,218 524,250 528,300C532,370 548,392 580,412C612,432 630,452 638,472C540,506 400,506 312,474C330,430 372,400 414,386L446,400C420,388 398,350 402,300",
+        );
+        pen(
+          "M412,300C414,266 436,254 462,254C490,256 502,280 500,312C498,352 482,380 460,380C432,380 410,346 412,300ZM456,222L452,254M472,412C464,440 466,470 468,498",
+        );
+        pen(
+          "M422,292Q432,286 442,292M460,292Q470,280 480,288M456,296L450,324H458M442,346Q452,350 462,345",
+          4,
+        );
+        // 옷 주름
+        pen(
+          "M312,474C300,510 286,530 268,556M636,474C644,520 662,560 690,600C704,640 716,670 724,700M358,494C366,560 368,610 362,690M560,496C552,560 544,600 540,650",
+        );
+        pen(
+          "M378,500C392,550 404,600 410,644M396,500C416,550 428,600 434,644M534,500C520,550 508,600 500,644M514,502C500,550 488,600 478,644M494,502C480,540 466,560 456,590M376,644H536M380,660H530M384,644L372,690M536,644L520,690M420,660L416,690M450,660V690M480,660L486,690",
+          3.6,
+        );
+        // 왼쪽 소매와 깃펜 쥔 손
+        pen(
+          "M268,556C230,560 196,600 200,632C206,650 222,660 232,650C262,640 282,610 274,590M222,650C224,670 232,684 244,694M268,556C300,546 330,560 350,590C368,620 366,660 340,692M284,560L330,580M290,546L336,570M300,620Q292,650 300,680M318,616Q316,650 316,684M336,616Q338,650 330,680",
+          4.2,
+        );
+        pen("M302,478C280,520 262,560 240,596L176,722M314,480C296,530 270,580 246,612L176,722", 4);
+        // 오른쪽 소매와 손
+        pen(
+          "M690,600C650,560 610,560 586,590C566,620 550,650 526,684M692,632C650,590 610,600 580,630M694,650C660,620 620,620 592,644M556,692C580,660 620,644 650,660C672,680 668,706 640,722C612,720 584,712 556,700ZM612,672L640,700M630,664L656,690M596,684L622,712",
+          4.2,
+        );
+        // 책상 양쪽의 책
+        pen(
+          "M206,574C160,560 130,570 60,608C30,620 34,650 60,664C90,680 120,690 140,700M60,608L170,566M66,616L190,572M60,612C110,620 130,650 156,694M98,612C130,630 150,660 170,692M206,574L196,600",
+        );
+        pen(
+          "M690,574C730,560 760,570 828,606C860,620 856,646 830,662C790,690 750,680 766,724M828,606L716,566M822,616L696,574M828,612C780,620 760,660 736,700M790,616C760,636 746,670 726,696",
+        );
+        // 석판과 장부
+        pen(
+          "M108,698H364L356,740H82ZM82,740V754H356V740M364,698V712L356,754M138,708H340L332,732H116ZM150,724C190,706 260,706 300,722M170,730C220,716 270,718 310,728",
+        );
+        pen(
+          "M412,712L556,692M640,708L738,730L488,744L412,712V722L488,756L738,742V730M560,698L700,726",
+        );
+        pen("M218,756C270,800 360,824 450,824C560,822 640,800 690,756");
+        ctx.save();
+        ctx.translate(545, 806);
+        ctx.rotate(-0.12);
+        line(ctx, "copper", "Accounting", 0, 0, 262, "#F3F6FA", 3);
+        ctx.restore();
+      });
+      line(ctx, "copper", "The Department of Accounting", 0, 410, 400, WHITE, 1.6);
+      line(ctx, "copper", "Since 1980", 0, 448, 140, WHITE, 1.6);
+    },
+  },
+
+  // 데이터사이언스학과: 회로와 물결 위의 D와 S
+  data: {
+    ...plain,
+    inside: "#A9A9AE",
+    pocket: { kind: "bar", tilt: 0.45, color: WHITE },
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      at(ctx, 0, 170, () => {
+        ctx.scale(0.56, 0.56);
+        ctx.translate(-450, -322);
+        for (const [x, y, end] of [
+          [226, 158, 468],
+          [306, 74, 186],
+          [406, 54, 166],
+          [498, 100, 166],
+          [622, 206, 384],
+          [688, 166, 458],
+        ]) {
+          circle(ctx, 17, 9, WHITE, x, y);
+          stroke(ctx, `M${x},${y + 20}V${end}`, 11);
+        }
+        circle(ctx, 16, 9, WHITE, 281, 272);
+        dots(
+          ctx,
+          [
+            [568, 92],
+            [306, 218],
+            [194, 330],
+            [258, 366],
+            [622, 426],
+          ],
+          11,
+        );
+        ctx.lineCap = "butt";
+        fill(
+          ctx,
+          "M322,164H496C552,164 586,200 586,250V292H532V260C532,232 516,216 490,216H376V496H500C534,490 548,470 548,446C546,414 524,392 490,390C440,386 402,350 402,300V242H456V290C456,320 476,336 506,340C564,346 602,390 602,446C602,466 598,480 592,490C560,486 530,496 500,510C440,540 380,556 322,550Z",
+        );
+        fill(
+          ctx,
+          "M302,422C268,470 276,520 330,550C400,576 460,550 520,514C590,476 660,486 698,552C660,512 600,514 548,552C490,592 440,618 380,618C290,614 240,560 246,500C250,460 270,434 302,422Z",
+        );
+        fill(ctx, "M534,578C580,530 650,524 696,576C640,556 590,558 534,578Z");
+      });
+      line(ctx, "script", "Department of Data Science", 0, 376, 370);
+      line(ctx, "script", "The Catholic University of Korea", 0, 418, 440);
+    },
+  },
+
+  // 세무회계금융학과: 동전 더미와 떠오르는 해, 깃펜
+  tax: {
+    ...plain,
+    sleeve: BLACK,
+    rib: { bg: WHITE, line: BLACK, count: 2, gap: BLACK },
+    inside: "#B4B4B8",
+    seam: "#3E3E44",
+    button: { fill: BLACK, line: "#77777F" },
+    pocket: { kind: "line", tilt: 0.45, color: "#6A6A72" },
+    chest: (ctx) => patch(ctx, "C", 128, { fill: BLACK, line: GOLD, edge: 0.03 }, 0.27),
+    back: (ctx) => {
+      catholic(ctx, { fill: BLACK, line: GOLD, edge: 0.04 });
+      univ(ctx, { fill: BLACK, line: GOLD, edge: 0.04 });
+      at(ctx, 0, 322, () => {
+        ctx.scale(0.27, 0.27);
+        ctx.translate(-475, -535);
+        const oval = (rx: number, ry: number) =>
+          `M${475 - rx},535A${rx},${ry} 0 1 1 ${475 + rx},535A${rx},${ry} 0 1 1 ${475 - rx},535Z`;
+        fill(ctx, oval(412, 468), GOLD);
+        fill(ctx, oval(398, 454), BLACK);
+        ctx.save();
+        ctx.clip(new Path2D(oval(336, 388)));
+        // 해, 왼쪽의 빛, 오른쪽의 물결
+        circle(ctx, 210, 0, GOLD, 425, 350);
+        fill(
+          ctx,
+          "M100,250L330,470L470,560L460,610C360,620 310,690 320,780C330,850 370,900 420,940H100Z",
+          GOLD,
+        );
+        stroke(
+          ctx,
+          "M620,285C680,265 720,270 760,290M635,405C710,400 770,450 800,540M600,510C690,510 750,580 770,700M640,190C740,260 790,400 800,520",
+          11,
+          GOLD,
+        );
+        // 동전 더미
+        for (const [x, top, n] of [
+          [195, 610, 8],
+          [298, 470, 13],
+        ])
+          for (let i = 0; i < n; i++) {
+            const y = top + i * 28;
+            fill(
+              ctx,
+              `M${x - 56},${y}C${x - 30},${y - 14} ${x + 30},${y - 14} ${x + 56},${y}V${y + 15}C${x + 30},${y + 27} ${x - 30},${y + 27} ${x - 56},${y + 15}Z`,
+              BLACK,
+            );
+            if (i)
+              stroke(
+                ctx,
+                `M${x - 56},${y}C${x - 30},${y + 12} ${x + 30},${y + 12} ${x + 56},${y}`,
+                7,
+                GOLD,
+              );
+          }
+        // 큰 동전
+        fill(ctx, "M440,612C530,620 580,710 578,790C574,870 530,920 470,930L400,920Z", BLACK);
+        stroke(ctx, "M440,612C530,620 580,710 578,790C574,870 530,920 470,930", 11, GOLD);
+        ctx.beginPath();
+        ctx.ellipse(430, 765, 116, 152, -0.12, 0, Math.PI * 2);
+        ctx.fillStyle = BLACK;
+        ctx.fill();
+        stroke(ctx, "M480,595C560,610 640,680 690,740C690,790 670,840 630,880", 11, GOLD);
+        ctx.restore();
+        stroke(ctx, oval(336, 388), 9, GOLD);
+        ctx.save();
+        ctx.scale(1, 1.135);
+        ctx.translate(475, 535 / 1.135);
+        ring(ctx, "sans", "DEPT. TAX, ACCOUNTING AND FINANCE", 350, 44, 42, GOLD, false, 6, 3);
+        ring(ctx, "sans", "THE CATHOLIC UNIVERSITY OF KOREA", 350, 44, 212, GOLD, true, 6, 3);
+        ctx.restore();
+        // 깃펜
+        const quill =
+          "M116,122C100,180 120,260 180,340C230,410 290,470 360,470C380,474 400,470 412,474C400,490 396,500 400,520C420,536 450,530 476,536C470,560 466,570 480,590C560,600 650,660 724,800L720,990C708,960 712,900 724,800C690,690 640,600 580,520C480,390 340,250 116,122Z";
+        fill(ctx, quill, BLACK);
+        stroke(ctx, quill, 12, GOLD);
+      });
+    },
+  },
 };
 
 // 몸판을 한 바퀴 펼친 그림: 양 끝이 앞 중심, 가운데가 등. 위가 어깨, 아래가 밑단.
@@ -709,7 +1102,7 @@ export function drawVarsity(ctx: Ctx, v: Varsity, W: number, H: number) {
   ctx.fillStyle = v.base;
   ctx.fillRect(0, 0, W, H);
   if (v.cord) {
-    ctx.fillStyle = "rgba(60, 10, 14, 0.16)";
+    ctx.fillStyle = v.cord;
     for (let x = 0; x < W; x += 9) ctx.fillRect(x, 0, 3, H);
   }
   // 밑단 시보리. 앞 여밈 둘레는 줄 없이 단추만
