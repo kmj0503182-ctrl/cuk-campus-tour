@@ -491,7 +491,7 @@ export function TourApp() {
       </p>
 
       <p className="ct-foot">
-        가톨릭대학교 성심교정을 모티브로 학생이 만든 투어예요. 실제 배치와 다를 수 있어요.{" "}
+        제작: 가톨릭대학교 장애학생지원센터 · 실제 배치와 다를 수 있어요.{" "}
         <span className="ct-attrib">
           지도 데이터{" "}
           <a href={OSM_COPYRIGHT_URL} target="_blank" rel="noopener noreferrer">
