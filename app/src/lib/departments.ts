@@ -13,6 +13,11 @@ export type VarsityId =
   | "space"
   | "bmsw"
   | "ai"
+  | "computer"
+  | "clothing"
+  | "economics"
+  | "social"
+  | "korean"
   | "liberal"
   | "data"
   | "tax"
@@ -38,21 +43,21 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
   {
     name: "인문사회계열",
     departments: [
-      { name: "국어국문학과" },
+      { name: "국어국문학과", outfit: "korean" },
       { name: "철학과", outfit: "philosophy" },
       { name: "국사학과", outfit: "history" },
       { name: "영어영문학부", outfit: "english" },
       { name: "중국언어문화학과", outfit: "chinese" },
       { name: "일어일본문화학과", outfit: "japanese" },
       { name: "프랑스어문화학과", outfit: "french" },
-      { name: "사회복지학과" },
+      { name: "사회복지학과", outfit: "social" },
       { name: "심리학과", outfit: "psychology" },
       { name: "사회학과" },
       { name: "아동학과", outfit: "child" },
       { name: "특수교육과", outfit: "special-edu" },
       { name: "국제학부", outfit: "international" },
       { name: "법학과", outfit: "law" },
-      { name: "경제학과" },
+      { name: "경제학과", outfit: "economics" },
       { name: "행정학과", outfit: "public" },
       { name: "글로벌경영학과" },
       { name: "한국어문화학과" },
@@ -66,7 +71,7 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "물리학과", outfit: "physics" },
       { name: "에너지환경공학과", outfit: "energy" },
       { name: "공간디자인·소비자학과", outfit: "space" },
-      { name: "의류학과" },
+      { name: "의류학과", outfit: "clothing" },
       { name: "식품영양학과" },
     ],
   },
@@ -98,7 +103,7 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
   {
     name: "AI전자정보융합대학",
     departments: [
-      { name: "컴퓨터정보공학부" },
+      { name: "컴퓨터정보공학부", outfit: "computer" },
       { name: "미디어기술콘텐츠학과" },
       { name: "정보통신전자공학부", outfit: "ice" },
       { name: "인공지능학과", outfit: "ai" },
