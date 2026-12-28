@@ -1100,7 +1100,7 @@ export const VARSITY: Record<VarsityId, Varsity> = {
     pocket: { kind: "welt", tilt: 0.42, color: WHITE },
     chest: bigC({ fill: WHITE }),
     back: (ctx) => {
-      arcWord(ctx, "SOCIAL WELFARE", 58, 250, 29, { fill: WHITE });
+      arcWord(ctx, "SOCIAL WELFARE", 56, 262, 34, { fill: WHITE });
       at(ctx, 0, 222, () => {
         circle(ctx, 132, 4);
         circle(ctx, 119, 3.4);

@@ -334,21 +334,22 @@ const GLYPHS: Record<string, [number, number][][]> = {
       [1.02, 1.1],
     ],
   ],
+  // W는 획이 많아서 다른 글자보다 넓게
   W: [
     [
-      [0.1, 0.1],
-      [0.28, 1.08],
-      [0.5, 0.4],
-      [0.72, 1.08],
-      [0.9, 0.1],
+      [-0.16, 0.1],
+      [0.14, 1.04],
+      [0.5, 0.2],
+      [0.86, 1.04],
+      [1.16, 0.1],
     ],
     [
-      [-0.06, 0.1],
-      [0.24, 0.1],
+      [-0.36, 0.1],
+      [0.06, 0.1],
     ],
     [
-      [0.76, 0.1],
-      [1.06, 0.1],
+      [0.94, 0.1],
+      [1.36, 0.1],
     ],
   ],
   Y: [
@@ -413,7 +414,7 @@ export function glyph(
   ctx.save();
   ctx.translate(-size / 2, -size * 1.2);
   ctx.strokeStyle = color;
-  ctx.lineWidth = size * weight;
+  ctx.lineWidth = size * weight * (ch === "W" ? 0.78 : 1);
   ctx.lineJoin = "miter";
   ctx.lineCap = "butt";
   for (const line of GLYPHS[ch] ?? []) {
@@ -449,7 +450,8 @@ export function patch(
   glyph(ctx, ch, size, weight, fill);
 }
 
-const wide = (ch: string) => (ch === "I" ? 0.82 : ch === "." || ch === " " ? 0.5 : 1.18);
+const wide = (ch: string) =>
+  ch === "W" ? 1.8 : ch === "I" ? 0.82 : ch === "." || ch === " " ? 0.5 : 1.18;
 const spans = (word: string, size: number) => {
   const all = [...word].reduce((a, ch) => a + wide(ch) * size, 0);
   let at = -all / 2;
