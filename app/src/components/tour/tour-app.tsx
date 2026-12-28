@@ -17,10 +17,11 @@ import {
   type MemoColorId,
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
+import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
 
-type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | null;
+type DialogKind = "help" | "write" | "browse" | "map" | "credits" | "character" | "varsity" | null;
 
 // 고르기 창에 쓰는 이름. 모델은 characters.ts에 있고, 3D 코드와 함께 나중에 불러와요.
 const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
@@ -93,7 +94,8 @@ export function TourApp() {
   const [toast, setToast] = useState("");
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
   const [character, setCharacter] = useState<CharacterId>("short");
-  const [jacket, setJacket] = useState(false);
+  const [outfit, setOutfit] = useState<OutfitId | null>(null); // 입고 있는 학잠이나 과잠
+  const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
   const [firstPerson, setFirstPerson] = useState(false);
   const [caution, setCaution] = useState(false);
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
@@ -165,21 +167,33 @@ export function TourApp() {
     };
   }, [openBuilding]);
 
-  // 지난번에 고른 캐릭터와 학잠을 이 기기에서 기억해요
+  // 지난번에 고른 캐릭터와 옷을 이 기기에서 기억해요
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as { character?: string; jacket?: boolean } | null;
+      const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as {
+        character?: string;
+        jacket?: boolean;
+        varsity?: boolean;
+        dept?: string | null;
+      } | null;
       const found = CHARACTER_LIST.find((c) => c.id === saved?.character);
       if (found) setCharacter(found.id);
-      if (saved?.jacket) setJacket(true);
+      const last = findDepartment(saved?.dept);
+      if (last) setDept(last.name);
+      if (saved?.jacket) setOutfit("school");
+      else if (saved?.varsity && last) setOutfit(last.outfit);
     } catch {
       // 저장소를 쓸 수 없으면 기본 모습으로 시작해요
     }
   }, []);
 
-  const saveLook = (next: { character: CharacterId; jacket: boolean }) => {
+  const saveLook = (next: { character?: CharacterId; outfit?: OutfitId | null; dept?: string }) => {
+    const look = { character, outfit, dept, ...next };
     try {
-      window.localStorage.setItem(LOOK_KEY, JSON.stringify(next));
+      window.localStorage.setItem(
+        LOOK_KEY,
+        JSON.stringify({ character: look.character, jacket: look.outfit === "school", varsity: look.outfit !== null && look.outfit !== "school", dept: look.dept }),
+      );
     } catch {
       // 기억하지 못해도 이번 산책에는 그대로 적용돼요
     }
@@ -190,8 +204,8 @@ export function TourApp() {
   }, [character, status]);
 
   useEffect(() => {
-    sceneRef.current?.setJacket(jacket);
-  }, [jacket, status]);
+    sceneRef.current?.setOutfit(outfit);
+  }, [outfit, status]);
 
   useEffect(() => {
     sceneRef.current?.setFirstPerson(firstPerson);
@@ -254,6 +268,11 @@ export function TourApp() {
 
   const active = BUILDINGS.find((b) => b.id === activeId) ?? null;
   const closeDialog = useCallback(() => setDialog(null), []);
+  const inVarsity = outfit !== null && outfit !== "school";
+  const wear = (next: OutfitId | null) => {
+    setOutfit(next);
+    saveLook({ outfit: next });
+  };
   const closeStart = useCallback(() => {
     setResume(null);
     stageRef.current?.focus({ preventScroll: true });
@@ -354,16 +373,27 @@ export function TourApp() {
         <button
           type="button"
           disabled={status !== "ready"}
-          data-on={jacket}
+          data-on={outfit === "school"}
           onClick={() => {
-            const next = !jacket;
-            setJacket(next);
-            saveLook({ character, jacket: next });
+            wear(outfit === "school" ? null : "school");
             backToStage();
           }}
         >
           <ToolIcon kind="jacket" />
-          <span>{jacket ? "학잠 벗기" : "학잠 입기"}</span>
+          <span>{outfit === "school" ? "학잠 벗기" : "학잠 입기"}</span>
+        </button>
+        <button
+          type="button"
+          disabled={status !== "ready"}
+          data-on={inVarsity}
+          onClick={() => {
+            if (!inVarsity) return setDialog("varsity");
+            wear(null);
+            backToStage();
+          }}
+        >
+          <ToolIcon kind="varsity" />
+          <span>{inVarsity ? "과잠 벗기" : "과잠 입기"}</span>
         </button>
         <button
           type="button"
@@ -448,13 +478,26 @@ export function TourApp() {
       <CharacterDialog
         open={dialog === "character"}
         current={character}
-        jacket={jacket}
+        outfit={outfit}
         onClose={closeDialog}
         onPick={(id) => {
           setCharacter(id);
-          saveLook({ character: id, jacket });
+          saveLook({ character: id });
           setDialog(null);
           if (id === "wheel") setToast("휠체어는 경사로와 엘리베이터로 이동해요");
+        }}
+      />
+      <VarsityDialog
+        open={dialog === "varsity"}
+        last={dept}
+        onClose={closeDialog}
+        onWear={(name) => {
+          const found = findDepartment(name);
+          if (!found) return;
+          setDept(name);
+          setOutfit(found.outfit);
+          saveLook({ outfit: found.outfit, dept: name });
+          setDialog(null);
         }}
       />
       <HelpDialog open={dialog === "help"} onClose={closeDialog} />
@@ -483,7 +526,7 @@ export function TourApp() {
   );
 }
 
-function ToolIcon({ kind }: { kind: "character" | "jacket" | "eye" }) {
+function ToolIcon({ kind }: { kind: "character" | "jacket" | "varsity" | "eye" }) {
   return (
     <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {kind === "character" && (
@@ -496,6 +539,13 @@ function ToolIcon({ kind }: { kind: "character" | "jacket" | "eye" }) {
         <>
           <path d="M8.6 3.8 4 6.4 2.8 17h3.4V11M15.4 3.8 20 6.4 21.2 17h-3.4V11" />
           <path d="M8.6 3.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M6.2 11v9.2h11.6V11M12 6v14.2M6.2 17.6h11.6" />
+        </>
+      )}
+      {kind === "varsity" && (
+        <>
+          <path d="M8.6 3.8 4 6.4 2.8 17h3.4V11M15.4 3.8 20 6.4 21.2 17h-3.4V11" />
+          <path d="M8.6 3.8c.8 1.5 2 2.2 3.4 2.2s2.6-.7 3.4-2.2M6.2 11v9.2h11.6V11M6.2 17.6h11.6" />
+          <path d="M14 10.4a2.3 2.3 0 1 0 0 3" />
         </>
       )}
       {kind === "eye" && (
@@ -557,13 +607,13 @@ function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
 function CharacterDialog({
   open,
   current,
-  jacket,
+  outfit,
   onClose,
   onPick,
 }: {
   open: boolean;
   current: CharacterId;
-  jacket: boolean;
+  outfit: OutfitId | null;
   onClose: () => void;
   onPick: (id: CharacterId) => void;
 }) {
@@ -572,7 +622,7 @@ function CharacterDialog({
   const [pics, setPics] = useState<Record<CharacterId, string> | null>(null);
   useEffect(() => {
     if (!open) return;
-    const key = jacket ? "on" : "off";
+    const key = outfit ?? "none";
     if (cache.current[key]) {
       setPics(cache.current[key]);
       return;
@@ -580,7 +630,7 @@ function CharacterDialog({
     let alive = true;
     import("./characters")
       .then(({ renderPortraits }) => {
-        const made = renderPortraits(jacket);
+        const made = renderPortraits(outfit);
         cache.current[key] = made;
         if (alive) setPics(made);
       })
@@ -588,7 +638,7 @@ function CharacterDialog({
     return () => {
       alive = false;
     };
-  }, [open, jacket]);
+  }, [open, outfit]);
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--character" aria-labelledby="ct-character-title">
       <div className="ct-browse-head">
@@ -609,6 +659,109 @@ function CharacterDialog({
         ))}
       </ul>
       <p className="ct-character-note">휠체어는 계단을 지나지 못해요. 경사로와 엘리베이터로 다니고, 노란 급경사로에서는 주의 표시가 떠요.</p>
+    </dialog>
+  );
+}
+
+// 과잠 입기: 처음에는 학과를 고르고, 다음부터는 지난번 학과의 과잠을 입을지 물어요
+function VarsityDialog({
+  open,
+  last,
+  onClose,
+  onWear,
+}: {
+  open: boolean;
+  last: string | null;
+  onClose: () => void;
+  onWear: (dept: string) => void;
+}) {
+  const ref = useDialog(open, onClose);
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const [picking, setPicking] = useState(false); // "학과 바꾸기"를 눌렀는지
+  const [name, setName] = useState("");
+  const [pics, setPics] = useState<Partial<Record<OutfitId, { front: string; back: string }>>>({});
+  const [failed, setFailed] = useState(false);
+  const picked = findDepartment(name);
+  const wanted = picked?.outfit;
+  useEffect(() => {
+    if (!open) return;
+    setPicking(false);
+    setName("");
+  }, [open]);
+  useEffect(() => {
+    if (picking) selectRef.current?.focus();
+  }, [picking]);
+  useEffect(() => {
+    if (!wanted || pics[wanted]) return;
+    let alive = true;
+    setFailed(false);
+    import("./characters")
+      .then(({ renderOutfit }) => {
+        const made = renderOutfit(wanted);
+        if (alive) setPics((p) => ({ ...p, [wanted]: made }));
+      })
+      .catch(() => alive && setFailed(true)); // 그림을 못 그려도 입을 수는 있어요
+    return () => {
+      alive = false;
+    };
+  }, [wanted, pics]);
+  const pic = wanted && pics[wanted];
+  const asking = last !== null && !picking;
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--start ct-dialog--varsity" aria-labelledby="ct-varsity-title">
+      <button type="button" className="ct-x" onClick={onClose} aria-label="과잠 입기 닫기">
+        ✕
+      </button>
+      {asking ? (
+        <>
+          <h2 id="ct-varsity-title">
+            <span>[{last}]</span> <span>과잠을 입을까요?</span>
+          </h2>
+          <div className="ct-start-actions">
+            <button type="button" className="ct-help-close" onClick={() => onWear(last)}>
+              [{last}] 과잠 입기
+            </button>
+            <button type="button" className="ct-card-done" onClick={() => setPicking(true)}>
+              학과 바꾸기
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h2 id="ct-varsity-title">어떤 학과신가요?</h2>
+          <select ref={selectRef} className="ct-dept" aria-labelledby="ct-varsity-title" value={name} onChange={(e) => setName(e.target.value)}>
+            <option value="" disabled>
+              학과를 골라 주세요
+            </option>
+            {COLLEGES.map((c) => (
+              <optgroup key={c.name} label={c.name}>
+                {c.departments.map((d) => (
+                  <option key={d.name} value={d.name} disabled={!d.outfit}>
+                    {d.outfit ? d.name : `${d.name} (준비 중)`}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          {picked ? (
+            <>
+              <div className="ct-varsity-pics" aria-busy={!pic && !failed}>
+                {(["front", "back"] as const).map((side) => (
+                  <figure key={side}>
+                    <div>{pic && <img src={pic[side]} alt={`${picked.name} 과잠 ${side === "front" ? "앞모습" : "뒷모습"}`} width={240} height={210} />}</div>
+                    <figcaption>{side === "front" ? "앞" : "뒤"}</figcaption>
+                  </figure>
+                ))}
+              </div>
+              <button type="button" className="ct-help-close" onClick={() => onWear(picked.name)}>
+                [{picked.name}] 과잠 입기
+              </button>
+            </>
+          ) : (
+            <p className="ct-varsity-note">과잠이 준비된 학과부터 고를 수 있어요.</p>
+          )}
+        </>
+      )}
     </dialog>
   );
 }
@@ -818,7 +971,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>캐릭터</dt>
-          <dd>오른쪽 버튼으로 캐릭터를 바꾸고 학잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
+          <dd>오른쪽 버튼으로 캐릭터를 바꾸고 학잠이나 학과 과잠을 입거나 벗을 수 있어요. 휠체어는 계단 대신 경사로와 엘리베이터로 다녀요.</dd>
         </div>
         <div>
           <dt>1인칭</dt>

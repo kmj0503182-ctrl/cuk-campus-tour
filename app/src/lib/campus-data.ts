@@ -334,6 +334,8 @@ export const CREDITS: Credit[] = [
       "2023 장애대학생 교육복지지원 실태 자체조사보고서(성심교정), 2026 장애학생지원센터 시설조사·이동경로조사, 2026 배리어프리 현황 점검(학생 제공 사진 포함), 학교 배리어프리 캠퍼스맵",
   },
   { what: "가톨릭대학교 엠블럼", source: "저작권은 가톨릭대학교에 있어요" },
+  { what: "특수교육과 과잠", source: "2026 과잠 시안을 보고 다시 그렸어요. 실제 옷과 다를 수 있어요" },
+  { what: "과잠 등판 필기체", source: "Yesteryear (Astigmatic)", license: "SIL Open Font License 1.1", href: "https://fonts.google.com/specimen/Yesteryear" },
   { what: "3D 그래픽", source: "three.js", license: "MIT 라이선스", href: "https://threejs.org/" },
 ];
 

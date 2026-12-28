@@ -1,10 +1,12 @@
-// 투어 캐릭터 3명과 학교 잠바(학잠) 모델. 단위는 캐릭터 기준(키 약 2.72)이고, 장면에서 CHAR_SCALE로 줄여 써요.
+// 투어 캐릭터 3명 모델. 걸쳐 입는 옷의 색과 무늬는 outfits.ts에 있어요. 단위는 캐릭터 기준(키 약 2.72)이고, 장면에서 CHAR_SCALE로 줄여 써요.
 // 비율은 턴어라운드 시트를 따라요: 바닥 0, 옷 밑단 0.65(23%), 턱 1.7(62%), 머리 끝 2.72(100%).
 import * as THREE from "three";
 import {
   bands, carve, chain, clamp, curve, ellipsoid, len, merge, mix, place, roundBox, shade, sheet, smax, smin, smooth, strap, tube,
   type Box, type Part, type Sdf, type V3, type Weight,
 } from "./character-mesh";
+import { OUTFITS, bodyTexture, canvasTexture } from "./outfits";
+import type { OutfitId } from "../../lib/departments";
 
 export type CharacterId = "short" | "long" | "wheel";
 export const CHAR_SCALE = 0.54;
@@ -25,125 +27,11 @@ export type Rig = {
 };
 
 const SHOE = "#EDEFF2";
-const NAVY = "#17244F";
-const WHITE = "#FAFAFB";
 const SKIN = "#FBDAC1";
 const PANTS = "#2B405E";
 const CUFF = "#4C6386";
 const BAG = "#E8846B";
 const BAG_DARK = "#CF6C55";
-
-// ---------- 학잠 무늬 ----------
-// 각진 대학 글자체: 0~1 × 0~1.2 칸 안의 획. 기기 글꼴에 상관없이 똑같이 보이도록 직접 그려요.
-const GLYPHS: Record<string, [number, number][][]> = {
-  C: [[[0.88, 0.4], [0.88, 0.27], [0.68, 0.1], [0.32, 0.1], [0.12, 0.28], [0.12, 0.92], [0.32, 1.1], [0.68, 1.1], [0.88, 0.93], [0.88, 0.8]]],
-  A: [[[0.12, 1.1], [0.5, 0.12], [0.88, 1.1]], [[0.28, 0.78], [0.72, 0.78]], [[-0.02, 1.1], [0.28, 1.1]], [[0.72, 1.1], [1.02, 1.1]]],
-  T: [[[0.06, 0.38], [0.06, 0.1], [0.94, 0.1], [0.94, 0.38]], [[0.5, 0.1], [0.5, 1.1]], [[0.28, 1.1], [0.72, 1.1]]],
-  H: [[[0.2, 0.1], [0.2, 1.1]], [[0.8, 0.1], [0.8, 1.1]], [[0.2, 0.6], [0.8, 0.6]], [[0.03, 0.1], [0.37, 0.1]], [[0.63, 0.1], [0.97, 0.1]], [[0.03, 1.1], [0.37, 1.1]], [[0.63, 1.1], [0.97, 1.1]]],
-  O: [[[0.32, 0.1], [0.68, 0.1], [0.88, 0.28], [0.88, 0.92], [0.68, 1.1], [0.32, 1.1], [0.12, 0.92], [0.12, 0.28], [0.32, 0.1], [0.5, 0.1]]],
-  L: [[[0.28, 0.1], [0.28, 1.1], [0.92, 1.1], [0.92, 0.78]], [[0.08, 0.1], [0.5, 0.1]], [[0.08, 1.1], [0.5, 1.1]]],
-  I: [[[0.5, 0.1], [0.5, 1.1]], [[0.26, 0.1], [0.74, 0.1]], [[0.26, 1.1], [0.74, 1.1]]],
-  U: [[[0.18, 0.1], [0.18, 0.9], [0.36, 1.1], [0.64, 1.1], [0.82, 0.9], [0.82, 0.1]], [[0.0, 0.1], [0.36, 0.1]], [[0.64, 0.1], [1.0, 0.1]]],
-  N: [[[0.18, 1.1], [0.18, 0.1], [0.82, 1.1], [0.82, 0.1]], [[0.0, 1.1], [0.36, 1.1]], [[0.0, 0.1], [0.24, 0.1]], [[0.64, 0.1], [1.0, 0.1]]],
-  V: [[[0.12, 0.1], [0.5, 1.08], [0.88, 0.1]], [[-0.04, 0.1], [0.3, 0.1]], [[0.7, 0.1], [1.04, 0.1]]],
-  ".": [[[0.1, 1.04], [0.3, 1.04]]],
-};
-
-function glyph(ctx: CanvasRenderingContext2D, ch: string, size: number, weight = 0.23) {
-  // 글자 가운데 아래가 원점
-  ctx.save();
-  ctx.translate(-size / 2, -size * 1.2);
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.lineWidth = size * weight;
-  ctx.lineJoin = "miter";
-  ctx.lineCap = "butt";
-  for (const line of GLYPHS[ch] ?? []) {
-    ctx.beginPath();
-    line.forEach(([x, y], i) => (i ? ctx.lineTo(x * size, y * size) : ctx.moveTo(x * size, y * size)));
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  draw(c.getContext("2d")!);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-/** 등판 글자: 둥글게 배열한 CATHOLIC, UNIV., Since 1855. (cx, top)에서 시작해요 */
-function backPrint(ctx: CanvasRenderingContext2D, cx: number, top: number, s: number) {
-  ctx.save();
-  ctx.translate(cx, top);
-  ctx.scale(s, s);
-  const word = "CATHOLIC";
-  const R = 330;
-  word.split("").forEach((ch, i) => {
-    const a = (i - (word.length - 1) / 2) * 0.265;
-    ctx.save();
-    ctx.translate(Math.sin(a) * R, 100 + R - Math.cos(a) * R);
-    ctx.rotate(a);
-    glyph(ctx, ch, 76);
-    ctx.restore();
-  });
-  const pos = [-136, -42, 38, 116, 182];
-  ["U", "N", "I", "V", "."].forEach((ch, i) => {
-    ctx.save();
-    ctx.translate(pos[i], 262);
-    glyph(ctx, ch, 78);
-    ctx.restore();
-  });
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = "italic 600 42px 'Segoe Script', 'Snell Roundhand', 'Brush Script MT', Georgia, serif";
-  ctx.textAlign = "center";
-  ctx.fillText("Since 1855", 0, 326);
-  ctx.restore();
-}
-
-// 몸판을 한 바퀴 펼친 그림: 양 끝이 앞 중심, 가운데가 등. 위가 어깨, 아래가 밑단.
-function jacketBody() {
-  const W = 2048;
-  const H = 860;
-  return canvasTexture(W, H, (ctx) => {
-    ctx.fillStyle = NAVY;
-    ctx.fillRect(0, 0, W, H);
-    // 밑단 시보리 줄무늬
-    ctx.fillStyle = WHITE;
-    ctx.fillRect(0, H * 0.888, W, H * 0.022);
-    ctx.fillRect(0, H * 0.938, W, H * 0.022);
-    // 앞 중심 여밈과 흰 단추 (이음매라 양 끝에 반씩)
-    for (const x of [0, W]) {
-      ctx.fillStyle = "#0E1838";
-      ctx.fillRect(x - 3, 0, 6, H);
-      ctx.fillStyle = WHITE;
-      for (const y of [0.27, 0.41, 0.55, 0.69, 0.83]) {
-        ctx.beginPath();
-        ctx.arc(x, H * y, 17, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    // 왼쪽 가슴 C
-    ctx.save();
-    ctx.translate(205, H * 0.5);
-    glyph(ctx, "C", 128, 0.25);
-    ctx.restore();
-    // 비스듬한 주머니
-    for (const [x, s] of [[285, 1], [W - 285, -1]]) {
-      ctx.save();
-      ctx.translate(x, H * 0.7);
-      ctx.rotate(-0.42 * s);
-      ctx.fillStyle = WHITE;
-      ctx.fillRect(-10, -70, 20, 140);
-      ctx.restore();
-    }
-    backPrint(ctx, W / 2, H * 0.31, 0.95);
-  });
-}
 
 // ---------- 뼈대 ----------
 // 한 덩어리 메시를 뼈로 움직여서 어깨와 무릎이 끊기지 않고 휘어요.
@@ -365,9 +253,9 @@ function buildHands(pose: ArmPose): Part[] {
   return [1, -1].map((s) => carve(mirror(hand, s), boxFor(s, box), 0.036, SKIN, () => [s > 0 ? BONE.armL : BONE.armR, 0, 0]));
 }
 
-function buildTop(id: CharacterId, jacket: boolean): { solid: Part[]; print: Part | null } {
+function buildTop(id: CharacterId, outfit: OutfitId | null): { solid: Part[]; print: Part | null } {
   const seated = id === "wheel";
-  const body = bodyShape(seated, jacket);
+  const body = bodyShape(seated, outfit !== null);
   const torso = bodySdf(body);
   const pose = seated ? ARM_SEAT : ARM_STAND;
   const sleeve = tube(pose.sleeve);
@@ -376,30 +264,35 @@ function buildTop(id: CharacterId, jacket: boolean): { solid: Part[]; print: Par
   const dir = new THREE.Vector3(...pose.dir).normalize();
   const solid = buildHands(pose);
 
-  if (jacket) {
+  if (outfit) {
+    const look = OUTFITS[outfit];
     for (const s of [1, -1]) {
       const bone: Weight = () => [s > 0 ? BONE.armL : BONE.armR, 0, 0];
-      solid.push(carve(mirror(sleeve, s), boxFor(s, [[0.12, 0.74, -0.24], [0.8, 1.66, 0.42]]), 0.052, WHITE, bone));
+      solid.push(carve(mirror(sleeve, s), boxFor(s, [[0.12, 0.74, -0.24], [0.8, 1.66, 0.42]]), 0.052, look.sleeve, bone));
       // 소매 시보리
       const r = (t: number) => 0.088 + 0.036 * Math.pow(Math.sin(Math.PI * clamp(t, 0.0, 1)), 0.45);
-      solid.push(...bands([s * wx, wy, wz], [s * dir.x, dir.y, dir.z], (t) => [mix(-0.095, 0.045, t), r(t)], [NAVY, WHITE, NAVY, WHITE, NAVY], bone, 1, 22));
+      solid.push(...bands([s * wx, wy, wz], [s * dir.x, dir.y, dir.z], (t) => [mix(-0.095, 0.045, t), r(t)], look.cuff, bone, 1, 22));
     }
     // 목 시보리: 앞이 살짝 벌어진 띠
-    const collar = [NAVY, WHITE, NAVY, WHITE, NAVY, NAVY];
+    const collar = look.collar;
+    const around = (u: number, t: number) => {
+      const gap = mix(look.open[0], look.open[1], Math.min(t * 1.25, 1));
+      return mix(gap, Math.PI * 2 - gap, u);
+    };
     collar.forEach((c, i) =>
       solid.push(
         sheet(
           36, 1,
           (u, v) => {
-            const a = mix(0.13, Math.PI * 2 - 0.13, u);
             const t = (i + v) / collar.length;
+            const a = around(u, t);
             const front = Math.pow(Math.max(0, Math.cos(a)), 3);
             const y = mix(1.565, 1.735, Math.sin(Math.min(t * 1.25, 1) * Math.PI * 0.5)) - front * 0.075 - (t > 0.8 ? (t - 0.8) * 0.2 : 0);
             const r = mix(0.315, 0.225, t) + 0.018 * Math.sin(t * Math.PI);
             return [Math.sin(a) * r * 1.05, y, Math.cos(a) * r];
           },
-          (u) => {
-            const a = mix(0.13, Math.PI * 2 - 0.13, u);
+          (u, v) => {
+            const a = around(u, (i + v) / collar.length);
             return [Math.sin(a) * 0.12, 1.55, Math.cos(a) * 0.12];
           },
           () => c,
@@ -424,7 +317,7 @@ function buildTop(id: CharacterId, jacket: boolean): { solid: Part[]; print: Par
     );
     for (let i = 1; i < print.uv.length; i += 2) print.uv[i] = 1 - print.uv[i];
     // 안쪽을 채워 아래에서 봐도 비어 보이지 않게
-    solid.push(carve((x, y, z) => torso(x, y, z) + 0.035, [[-0.52, body.hem - 0.05, -0.44], [0.52, 1.8, 0.44]], 0.1, NAVY, onBody));
+    solid.push(carve((x, y, z) => torso(x, y, z) + 0.035, [[-0.52, body.hem - 0.05, -0.44], [0.52, 1.8, 0.44]], 0.1, look.lining, onBody));
     return { solid, print };
   }
 
@@ -660,8 +553,8 @@ const hairs = new Map<CharacterId, Part>();
 
 const copy = (p: Part): Part => ({ ...p, col: p.col.slice() });
 
-function model(id: CharacterId, jacket: boolean): Model {
-  const key = `${id}-${jacket}`;
+function model(id: CharacterId, outfit: OutfitId | null): Model {
+  const key = `${id}-${outfit}`;
   const hit = cache.get(key);
   if (hit) return hit;
   face ??= buildFace();
@@ -671,7 +564,7 @@ function model(id: CharacterId, jacket: boolean): Model {
     hair = carve(hairSdf(style), [[-0.76, style.low - 0.06, -0.72], [0.76, 2.86, 0.68]], 0.037, CHARACTERS.find((c) => c.id === id)!.hair, onBody, 0.3);
     hairs.set(id, hair);
   }
-  const top = buildTop(id, jacket);
+  const top = buildTop(id, outfit);
   const parts = [...face.map(copy), copy(hair), ...top.solid, ...buildLegs(id === "wheel")];
   shade(top.print ? [...parts, top.print] : parts);
   const made = { skin: merge(parts), print: top.print && merge([top.print]) };
@@ -699,8 +592,8 @@ function clay(extra: THREE.MeshStandardMaterialParameters) {
   return m;
 }
 
-export function buildCharacter(id: CharacterId, jacket: boolean): Rig {
-  const { skin, print } = model(id, jacket);
+export function buildCharacter(id: CharacterId, outfit: OutfitId | null): Rig {
+  const { skin, print } = model(id, outfit);
   const group = new THREE.Group();
   const bones = Array.from({ length: 7 }, () => new THREE.Bone());
   const [body, armL, armR, legR, shinR, legL, shinL] = bones;
@@ -719,7 +612,7 @@ export function buildCharacter(id: CharacterId, jacket: boolean): Rig {
   group.add(mesh);
   group.updateMatrixWorld(true);
   mesh.bind(new THREE.Skeleton(bones));
-  if (print) body.add(new THREE.Mesh(share(print), clay({ map: jacketBody(), roughness: 0.78 })));
+  if (print && outfit) body.add(new THREE.Mesh(share(print), clay({ map: bodyTexture(outfit), roughness: 0.78 })));
 
   const wheels: THREE.Object3D[] = [];
   if (id === "wheel") {
@@ -734,9 +627,13 @@ export function buildCharacter(id: CharacterId, jacket: boolean): Rig {
       group.add(big, small);
       wheels.push(big, small);
     });
-    if (jacket) {
-      // 등받이가 학잠 등판을 가려서, 시트처럼 등받이 뒤에 같은 글자를 보여 줘요
-      const map = canvasTexture(1024, 768, (ctx) => backPrint(ctx, 512, 90, 1.4));
+    if (outfit) {
+      // 등받이가 옷 등판을 가려서, 시트처럼 등받이 뒤에 같은 글자를 보여 줘요
+      const map = canvasTexture(1024, 768, (ctx) => {
+        ctx.translate(512, 90);
+        ctx.scale(1.4, 1.4);
+        OUTFITS[outfit].back(ctx);
+      });
       const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.69), new THREE.MeshStandardMaterial({ map, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }));
       decal.position.set(0, 1.13, -0.4865);
       decal.rotation.y = Math.PI;
@@ -760,7 +657,7 @@ export function disposeRig(rig: Rig) {
 }
 
 // 고르기 창에 보여 줄 캐릭터 그림. 잠깐 쓰는 작은 화면에 한 번씩 그려 그림으로 돌려줘요.
-export function renderPortraits(jacket: boolean): Record<CharacterId, string> {
+export function renderPortraits(outfit: OutfitId | null): Record<CharacterId, string> {
   const out = {} as Record<CharacterId, string>;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(240, 280, false);
@@ -773,12 +670,46 @@ export function renderPortraits(jacket: boolean): Record<CharacterId, string> {
     const sun = new THREE.DirectionalLight("#FFF4E0", 2.2);
     sun.position.set(3, 5, 5);
     scene.add(sun);
-    const rig = buildCharacter(c.id, jacket);
+    const rig = buildCharacter(c.id, outfit);
     scene.add(rig.group);
     renderer.render(scene, camera);
     out[c.id] = renderer.domElement.toDataURL("image/png");
     disposeRig(rig);
   }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return out;
+}
+
+// 과잠 고르기 창에 보여 줄 옷 그림: 캐릭터 없이 옷만 앞과 뒤에서 그려요
+export function renderOutfit(outfit: OutfitId): { front: string; back: string } {
+  const top = buildTop("short", outfit);
+  const parts = top.solid.slice(2); // 앞의 둘은 손
+  if (top.print) shade([...parts, top.print]);
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(merge(parts), clay({ roughness: 0.68 })));
+  if (top.print) group.add(new THREE.Mesh(merge([top.print]), clay({ map: bodyTexture(outfit), roughness: 0.78 })));
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setSize(480, 420, false);
+  const scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight("#FFF9F0", 1.7);
+  sun.position.set(1.5, 3, 6);
+  scene.add(new THREE.HemisphereLight("#ffffff", "#E9E6E2", 2), sun, group);
+  const camera = new THREE.PerspectiveCamera(16, 480 / 420, 0.1, 30);
+  camera.position.set(0, 1.42, 4.9);
+  camera.lookAt(0, 1.19, 0);
+  const shot = (yaw: number) => {
+    group.rotation.y = yaw;
+    renderer.render(scene, camera);
+    return renderer.domElement.toDataURL("image/png");
+  };
+  const out = { front: shot(0), back: shot(Math.PI) };
+  group.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    (o.material as THREE.MeshStandardMaterial).map?.dispose();
+    (o.material as THREE.Material).dispose();
+  });
   renderer.dispose();
   renderer.forceContextLoss();
   return out;

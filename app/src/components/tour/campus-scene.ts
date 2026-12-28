@@ -5,6 +5,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import geoJson from "../../lib/campus-geo.json";
+import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
@@ -263,7 +264,7 @@ export class CampusScene {
   private avatar = new THREE.Group();
   private rig!: Rig;
   private character: CharacterId = "short";
-  private jacket = false;
+  private outfit: OutfitId | null = null; // 학잠이나 과잠
   private meLabel!: CSS2DObject;
   private labelList: CSS2DObject[] = []; // 늘 보이는 건물 이름
   private placeLabels: CSS2DObject[] = []; // 가까이 가면 보이는 하늘색 이름표
@@ -2165,9 +2166,9 @@ export class CampusScene {
     this.dressAvatar();
   }
 
-  setJacket(on: boolean) {
-    if (on === this.jacket) return;
-    this.jacket = on;
+  setOutfit(outfit: OutfitId | null) {
+    if (outfit === this.outfit) return;
+    this.outfit = outfit;
     this.dressAvatar();
   }
 
@@ -2977,14 +2978,14 @@ export class CampusScene {
     this.dressAvatar();
   }
 
-  // 고른 캐릭터와 학잠 여부에 맞춰 모델을 다시 만들어요
+  // 고른 캐릭터와 옷에 맞춰 모델을 다시 만들어요
   private dressAvatar() {
     const wasSeated = this.seated !== null;
     if (this.rig) {
       this.avatar.remove(this.rig.group);
       disposeRig(this.rig);
     }
-    this.rig = buildCharacter(this.character, this.jacket);
+    this.rig = buildCharacter(this.character, this.outfit);
     this.avatar.add(this.rig.group);
     if (wasSeated) this.sitPose();
   }
