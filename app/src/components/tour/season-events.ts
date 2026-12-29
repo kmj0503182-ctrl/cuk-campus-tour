@@ -88,6 +88,9 @@ export const EVENTS: SeasonEvent[] = [
   { season: "winter", at: [-56.7, 11.8], r: 1.35, label: "겨울의 가톨릭대: 크리스마스 트리", labelY: 4.7, build: christmasTree },
 ];
 
+// 어느 계절이든 볼거리가 놓이는 자리인지(메모 등불을 놓지 않아요)
+export const nearEvent = (x: number, z: number, gap: number) => EVENTS.some((e) => Math.hypot(x - e.at[0], z - e.at[1]) < e.r + gap);
+
 export class SeasonEvents {
   private list: { e: SeasonEvent; group: THREE.Group; bulbs: THREE.MeshStandardMaterial[]; label: THREE.Object3D }[];
   private season: Season = "spring";

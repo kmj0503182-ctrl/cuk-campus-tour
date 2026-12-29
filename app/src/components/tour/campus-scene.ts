@@ -10,7 +10,7 @@ import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } fr
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
 import { ANDREA_GAP, DECK_BENCHES, andreaClear } from "./andrea";
-import { SeasonEvents } from "./season-events";
+import { SeasonEvents, nearEvent } from "./season-events";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
@@ -3254,6 +3254,23 @@ export class CampusScene {
     return new THREE.Vector3(px + 3.5, terrainY(px + 3.5, pz + 3.5), pz + 3.5);
   }
 
+  // 메모 등불 자리(최대 36개): 광장 가운데부터 둥글게. 옆 보행로와 계절 볼거리, 성당까지 지나가는 남쪽 통로는 비워요
+  private memoSpots() {
+    const [px, pz] = GEO.plaza;
+    const spots: Pt[] = [];
+    for (const r of [2.2, 2.9, 3.6, 4.3, 5, 5.7, 6.4, 1.5, 0.8, 0, 2.5, 3.2, 4, 4.7, 5.4, 6]) {
+      const count = Math.max(1, Math.round(r * 9));
+      for (let k = 0; k < count && spots.length < 36; k++) {
+        const a = (k / count) * Math.PI * 2;
+        const [x, z] = [px + Math.sin(a) * r, pz + Math.cos(a) * r];
+        if (x < -60.4 || x > -47.9 || z < 9.8 || z > 12.95 || nearEvent(x, z, 0.4)) continue;
+        if (spots.some(([a, b]) => Math.hypot(a - x, b - z) < 0.7)) continue;
+        spots.push([x, z]);
+      }
+    }
+    return spots;
+  }
+
   setMemos(memos: SceneMemo[]) {
     for (const child of [...this.memoGroup.children]) {
       this.memoGroup.remove(child);
@@ -3264,15 +3281,9 @@ export class CampusScene {
         }
       });
     }
-    const [px, pz] = GEO.plaza;
-    memos.slice(0, 36).forEach((memo, i) => {
-      const ring = i < 14 ? 0 : i < 26 ? 1 : 2;
-      const k = ring === 0 ? i : ring === 1 ? i - 14 : i - 26;
-      const count = ring === 0 ? 14 : ring === 1 ? 12 : 10;
-      const a = (k / count) * Math.PI * 2 + ring * 0.2;
-      const r = 2.2 + ring * 1.4;
-      const x = px + Math.sin(a) * r;
-      const z = pz + Math.cos(a) * r;
+    const spots = this.memoSpots();
+    memos.slice(0, spots.length).forEach((memo, i) => {
+      const [x, z] = spots[i];
       const g = new THREE.Group();
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 5), mat("#9A6A45"));
       stick.position.y = 0.45;
