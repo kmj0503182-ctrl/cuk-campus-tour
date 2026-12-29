@@ -2,7 +2,7 @@
 // 사진에 없는 건물(밤비노관 등)은 일부러 문을 그리지 않았어요. 위치를 확인한 뒤 더해 주세요.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import type { FacadeKind } from "../../lib/campus-data";
+import { BUILDINGS, type FacadeKind } from "../../lib/campus-data";
 import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
 
 type Pt = [number, number];
@@ -440,6 +440,67 @@ export function buildFacades(ctx: FacadeContext) {
     const last = p[p.length - 1];
     return p[0][0] === last[0] && p[0][1] === last[1] ? p.slice(0, -1) : p;
   };
+  // 다솔관 중정 (사진 "다솔관 중정"): 풀밭 사이로 휘어지는 보도블록 길, 둥글게 다듬은 관목, 소나무, 낮은 등.
+  // 바닥은 주출입구와 같은 3층 높이로 잡은 어림이고, 길 모양과 나무 자리도 어림이에요.
+  const dasolCourt = (top: number) => {
+    const b = BUILDINGS.find((v) => v.id === "dasol");
+    if (!b?.court) return;
+    const y = top - b.floors * ctx.floor;
+    plate("#7FA65A", b.court, y - 0.1, y + 0.03);
+    const at = (pts: Pt[]) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const band = (hex: string, c: THREE.CatmullRomCurve3, w: number, lift: number) => {
+      const [l, r]: [Pt[], Pt[]] = [[], []];
+      for (let i = 0; i <= 28; i++) {
+        const p = c.getPoint(i / 28);
+        const t = c.getTangent(i / 28);
+        l.push([p.x - t.z * w, p.z + t.x * w]);
+        r.push([p.x + t.z * w, p.z - t.x * w]);
+      }
+      plate(hex, [...l, ...r.reverse()], y, y + lift);
+    };
+    const round = (hex: string, x: number, z: number, r: number, lift: number) => {
+      const g = new THREE.CylinderGeometry(r, r, lift, 24);
+      g.translate(x, y + lift / 2, z);
+      put(hex, g);
+    };
+    const path = at([[-24.7, -23.4], [-25.5, -25.2], [-24.2, -27.2], [-24.6, -29], [-25.6, -31], [-24.7, -33.4]]);
+    band("#8F8C86", path, 0.78, 0.05);
+    round("#8F8C86", -24.5, -28.4, 1.75, 0.05);
+    band("#B79A90", path, 0.66, 0.07);
+    round("#B79A90", -24.5, -28.4, 1.62, 0.07);
+    band("#9A9791", path, 0.4, 0.09);
+    round("#9A9791", -24.5, -28.4, 1.3, 0.09);
+    const ball = (hex: string, x: number, h: number, z: number, r: number, sy: number) => {
+      const g = new THREE.IcosahedronGeometry(r, 1);
+      g.scale(1, sy, 1);
+      g.translate(x, y + h, z);
+      put(hex, g);
+    };
+    const shrubs: [number, number, number][] = [
+      [-28.1, -24, 0.62], [-27.3, -24.9, 0.7], [-28, -26.1, 0.75], [-27.2, -27.4, 0.66], [-28.1, -28.7, 0.7], [-27.4, -30.2, 0.72], [-27.6, -31.6, 0.6],
+      [-21.2, -23.9, 0.62], [-22.6, -24.3, 0.66], [-21.4, -25.6, 0.74], [-22, -27, 0.6], [-21.2, -28.4, 0.72], [-21.9, -30, 0.68], [-21.3, -31.7, 0.74], [-22.8, -32.7, 0.62], [-26.6, -33.2, 0.55],
+    ];
+    shrubs.forEach(([x, z, r], i) => ball(["#6F9A45", "#5E8A3F", "#7DA84E"][i % 3], x, r * 0.42, z, r, 0.75));
+    const pines: [number, number, number][] = [[-27.8, -25.1, 1], [-27.9, -29.6, 1.1], [-26.7, -32.4, 0.9], [-21.3, -24.7, 0.95], [-22.1, -28.1, 0.8], [-21.2, -30.6, 1.1], [-23.1, -32.2, 0.75]];
+    pines.forEach(([x, z, s], i) => {
+      const h = 2.3 * s;
+      const lean = (i % 2 ? 1 : -1) * 0.12;
+      const trunk = new THREE.CylinderGeometry(0.06 * s, 0.11 * s, h, 7);
+      trunk.translate(0, h / 2, 0);
+      trunk.rotateZ(lean);
+      trunk.translate(x, y, z);
+      put("#7A4E3A", trunk);
+      const dx = -Math.sin(lean) * h;
+      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.72], [0.5, 0.8, 0.2, 0.52], [-0.45, 0.86, -0.25, 0.55]]) ball(i % 2 ? "#4F7A4A" : "#5A8550", x + dx * oy + ox * s, h * oy, z + oz * s, r * s, 0.5);
+    });
+    for (const [x, z] of [[-26.2, -26.2], [-22.9, -26.4], [-26.3, -29.8], [-23.4, -31]] as Pt[]) {
+      cube("#3B3F42", x, y, z, 0.1, 0.36, 0.1);
+      cube("#E9E4D2", x, y + 0.36, z, 0.09, 0.08, 0.09);
+      cube("#2E3133", x, y + 0.44, z, 0.11, 0.04, 0.11);
+    }
+    // 벽을 타고 내려오는 은색 홈통
+    for (const [x, z] of [[-28.87, -26.6], [-28.87, -30.6], [-20.5, -25.4], [-20.45, -31.2]] as Pt[]) cube("#C3C8CC", x, y, z, 0.1, top - y - 0.2, 0.1);
+  };
   const g0 = (f: Frame, u: number, o = 0.5) => ground(...f.world(u, o));
 
   // ===== 중앙도서관 (3983·3984·3990·3991) =====
@@ -668,6 +729,7 @@ export function buildFacades(ctx: FacadeContext) {
     sign(r, "9 다솔관", ru, ry + 3.76, 0.85, 0.44, "#F1ECE0");
     // 벽을 타는 은색 배기관
     for (const z of [-29.6, -26.4]) box(r, "#C9CED2", r.u(-14.13, z), ry + 0.8, 0.12, 0.16, top - ry - 0.4, 0.16);
+    dasolCourt(top);
     flush("dasol");
   }
 

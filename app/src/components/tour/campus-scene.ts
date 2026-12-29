@@ -615,12 +615,18 @@ export class CampusScene {
     wall: string,
     roof: string,
     windows = true,
-    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt } = {},
+    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt; court?: Pt[] } = {},
   ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     const base = Math.min(...ys) - 0.4;
     const top = (style.baseAt ? terrainY(...style.baseAt) : Math.max(...ys)) + height;
     const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+    if (style.court) {
+      // 안쪽 벽이 중정을 보게, 바깥 윤곽과 반대로 도는 순서로 넣어요
+      const hole = style.court.map(([x, z]) => new THREE.Vector2(x, -z));
+      if (THREE.ShapeUtils.isClockWise(hole) === THREE.ShapeUtils.isClockWise(shape.getPoints())) hole.reverse();
+      shape.holes.push(new THREE.Path(hole));
+    }
     const geo = new THREE.ExtrudeGeometry(shape, { depth: top - base, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     let side: THREE.Material;
@@ -647,11 +653,12 @@ export class CampusScene {
     this.scene.add(mesh);
     this.solids.push(poly);
     if (windows) this.addCornice(poly, top, roof);
+    if (style.court) this.addCornice(style.court, top, roof, true);
     return { mesh, top };
   }
 
   // 지붕 끝선(처마·난간 느낌): 윤곽 둘레의 얇은 띠. 모든 건물 것을 한 덩어리로 합쳐 그려요.
-  private addCornice(poly: Pt[], top: number, roof: string) {
+  private addCornice(poly: Pt[], top: number, roof: string, bars = false) {
     const [cx, cz] = centroid(poly);
     const r = Math.max(...poly.map(([x, z]) => Math.hypot(x - cx, z - cz))) || 1;
     const k = 1 + 0.3 / r;
@@ -660,18 +667,18 @@ export class CampusScene {
     const ki = 1 - 0.25 / r;
     shape.holes.push(new THREE.Path(poly.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * ki, -(cz + (z - cz) * ki)))));
     // 오목한 윤곽(예: 학생미래인재관)은 줄인 윤곽이 밖으로 나가 지붕을 덮으므로 변마다 띠를 놓아요
-    const concave = poly.some(([x, z]) => !inside(poly, cx + (x - cx) * ki, cz + (z - cz) * ki));
+    const concave = bars || poly.some(([x, z]) => !inside(poly, cx + (x - cx) * ki, cz + (z - cz) * ki));
     let geo: THREE.BufferGeometry;
     if (concave) {
-      const bars = poly.map(([ax, az], i) => {
+      const strips = poly.map(([ax, az], i) => {
         const [bx, bz] = poly[(i + 1) % poly.length];
         const bar = new THREE.BoxGeometry(0.4, 0.32, Math.hypot(bx - ax, bz - az) + 0.3);
         bar.rotateY(Math.atan2(bx - ax, bz - az));
         bar.translate((ax + bx) / 2, top + 0.06, (az + bz) / 2);
         return bar;
       });
-      geo = mergeGeometries(bars, false) ?? new THREE.BufferGeometry();
-      for (const b of bars) b.dispose();
+      geo = mergeGeometries(strips, false) ?? new THREE.BufferGeometry();
+      for (const b of strips) b.dispose();
     } else {
       geo = new THREE.ExtrudeGeometry(shape, { depth: 0.32, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
@@ -702,7 +709,7 @@ export class CampusScene {
     if (!poly) return;
     const group = new THREE.Group();
     const fh = storey(b);
-    const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt };
+    const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt, court: b.court };
     const { mesh, top } = this.extrude(poly, (b.bodyFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
     this.scene.remove(mesh);
     group.add(mesh);
@@ -717,7 +724,7 @@ export class CampusScene {
     }
     // 같은 건물의 별관(예: 김수환관 동관)
     for (const wing of (GEO.wings?.[b.id] ? [GEO.wings[b.id]] : []) as Pt[][]) {
-      const w = this.extrude(wing, (b.wingFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
+      const w = this.extrude(wing, (b.wingFloors ?? b.floors) * fh, b.wall, b.roof, true, { ...look, court: undefined });
       this.scene.remove(w.mesh);
       group.add(w.mesh);
     }
@@ -783,7 +790,10 @@ export class CampusScene {
     this.scene.add(group);
     const kind = b.id === MEMO_BUILDING ? "memo" : "building";
     const label = b.id === MEMO_BUILDING ? `${b.shortName} · 응원 메모` : b.shortName;
-    this.addLabel(label, new THREE.Vector3(cx, labelY + 1.6, cz), kind);
+    // 중정이 있으면 이름표가 중정을 덮지 않게 남쪽 지붕 위에 둬요
+    const south = (p: Pt[]) => Math.max(...p.map(([, z]) => z));
+    const lz = b.court ? (south(b.court) + south(poly)) / 2 : cz;
+    this.addLabel(label, new THREE.Vector3(cx, labelY + (b.court ? 0.6 : 1.6), lz), kind);
   }
 
   private gatePanelTexture(withName: boolean) {

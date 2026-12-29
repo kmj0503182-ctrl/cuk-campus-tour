@@ -26,6 +26,7 @@ export type Building = {
   facade?: FacadeKind; // 창 모양. 없으면 grid(층마다 네모 창)
   brick?: boolean; // 벽돌 외벽(옅은 줄눈 무늬)
   roofPanels?: boolean; // 지붕 위 태양광 패널
+  court?: [number, number][]; // 하늘이 뚫린 중정 윤곽(월드 좌표). 지붕과 몸체를 뚫어요
   roofTop?: string; // 지붕 면 색(없으면 roof). roof는 지붕 끝선 색으로도 써요
   unconfirmed?: string; // 층수가 현장 확인 전이면 그 이유. 화면에는 "층수 미확정"만 보여요
   homepage?: { label: string; href: string }; // 공식 홈페이지
@@ -495,6 +496,8 @@ export const BUILDINGS: Building[] = [
     facade: "paired",
     wall: "#B4694E",
     roofPanels: true,
+    // 학교 캠퍼스맵 평면도에서 옮긴 중정 윤곽(약 26m × 35m, 2026-12-29)
+    court: [[-28.96, -32.41], [-27.25, -34.32], [-25.28, -34.25], [-24.75, -33.65], [-24.28, -34.25], [-20.31, -34.18], [-20.49, -23.18], [-20.81, -22.65], [-24.03, -22.72], [-24.71, -23.22], [-25.39, -22.69], [-27.96, -22.54], [-28.93, -22.97]],
     roofTop: "#CFCFCA",
     roof: "#C98B6C",
   },
