@@ -379,7 +379,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       block(bx - 1.2, bx + 1.2, bz - 0.55, bz + 0.55);
     }
     // 기숙사 벽 앞 나무 격자
-    for (let x = -62; x < -48.6; x += 1.2) {
+    for (let x = -57; x < -48.6; x += 1.2) {
       const g = ground(x + 0.6, 22.75);
       cube("#C9C6BE", x + 0.6, g - 0.1, 22.75, 1.21, 0.4, 0.2);
       cube("#A98253", x + 0.6, g + 0.3, 22.75, 1.12, 0.5, 0.05);
@@ -387,7 +387,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       for (const h of [0.45, 0.62]) cube("#7E5D38", x + 0.6, g + h, 22.71, 1.12, 0.04, 0.04);
       cube("#7E5D38", x, g + 0.3, 22.75, 0.09, 0.62, 0.09);
     }
-    block(-62, -48.6, 22.6, 22.85);
+    block(-57, -48.6, 22.6, 22.85);
     ctx.label("성당 광장 계단 · 옆 돌길로 돌아가요", new THREE.Vector3(-53.4, ground(-53.4, 15) + 1.5, 15));
     // 4층 출입구 옆 벽돌 가벽과 난간
     {

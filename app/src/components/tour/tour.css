@@ -886,10 +886,6 @@
 .ct-label.is-cut { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .ct-label { transition: translate 0.18s ease-out, opacity 0.15s; } }
 @media (max-width: 480px) {
-  /* 도움말: 제목을 설명 위에 올려 글줄을 넓게 써요 */
-  .ct-help-list { gap: 16px; }
-  .ct-help-list div { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 6px; }
-  .ct-help-list dd { grid-column: 1; }
   .ct-card { padding-inline: 16px; }
   .ct-card-head { margin-inline: -16px; padding-inline: 16px; }
   .ct-foot { font-size: min(0.75rem, 4.4vw); }

@@ -24,6 +24,7 @@ import {
   MEMO_BUILDING,
   NO_AUTO_ROUTE,
   SMOKING_AREA,
+  SMOKING_CLEAR,
   STAIRS,
   STEEP_DRIVE,
   UNDERPASS,
@@ -75,6 +76,7 @@ const FLOOR = FLOOR_HEIGHT_M / GEO.unitMeters;
 const ELEV_SCALE = FLOOR / 1.1;
 
 const ENTRY_R = 0.8; // 실내로 들어가는 초록 동그라미의 반지름
+const dormDoor = (x: number, z: number) => x > -62.5 && x < -56 && z > 18.5 && z < 23; // 스테파노기숙사 입구 앞에는 나무를 심지 않아요
 const LIFT_R = 0.9; // 엘리베이터 파란 동그라미의 반지름. 이 안에 들어서야 탈지 물어요
 const LIFT_REARM = LIFT_R + 0.6; // 이만큼 벗어났다가 다시 오면 또 물어요
 
@@ -458,6 +460,7 @@ export class CampusScene {
         !this.walkways.some((w) => w.pts.some(([a, b]) => Math.hypot(a - x, b - z) < 2.2)) &&
         !this.flats.some((f) => inside(f.poly, x, z) || edgeDist(f.poly, x, z) < 1) &&
         !(inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1) &&
+        !inside(SMOKING_CLEAR, x, z) &&
         !hillPathClear(x, z),
       yellow: [[-2, 21], [-6, 18], [-9, 16.5], [36, 11.5], [39, 9.5], [19, 0], [15, -4.5], [-26, 50], [-22, 50], [-25.5, 44], [-20, 44], [42, -26], [38, -27]],
     });
@@ -2456,6 +2459,13 @@ export class CampusScene {
     return this.avoid.some((p) => inside(p, x, z)) || (this.onWheels && this.stepAt(x, z));
   }
 
+  // 휠체어: 이웃한 두 격자점 사이에 낀 얇은 턱(광장 가장자리 등)도 찾아요
+  private stepBetween(ax: number, az: number, bx: number, bz: number) {
+    if (!this.onWheels) return false;
+    for (let k = 1; k < 10; k++) if (this.stepAt(ax + ((bx - ax) * k) / 10, az + ((bz - az) * k) / 10)) return true;
+    return false;
+  }
+
   private findPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
     this.avoid = [...NO_AUTO_ROUTE, ...this.standZones].filter((p) => !inside(p, from.x, from.z) && !inside(p, to.x, to.z));
     this.lastPath = { found: true, length: Math.hypot(to.x - from.x, to.z - from.z) };
@@ -2536,7 +2546,7 @@ export class CampusScene {
           if ((Math.max(Math.abs(ym - y0), Math.abs(y1 - ym)) * 2) / step >= 0.92 * ELEV_SCALE) continue;
           const ng = gc0 + step;
           const k = key(nc, nr);
-          if (ng < (g.get(k) ?? Infinity)) {
+          if (ng < (g.get(k) ?? Infinity) && !this.stepBetween(min[0] + c, min[1] + r, min[0] + nc, min[1] + nr)) {
             g.set(k, ng);
             came.set(k, key(c, r));
             push([ng + h(nc, nr), nc, nr]);
@@ -2966,7 +2976,7 @@ export class CampusScene {
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !(inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -2998,6 +3008,8 @@ export class CampusScene {
       (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
       (x > -59 && x < -45 && z > -2 && z < 8) || // 성당 광장 뒤 솔숲
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
+      dormDoor(x, z) ||
+      inside(SMOKING_CLEAR, x, z) || // 스동 단상 아래 흡연구역
       hillPathClear(x, z) || // 판석길과 성모상 앞
       inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || // 대운동장 주차장
       inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)

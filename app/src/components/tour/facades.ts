@@ -1060,13 +1060,44 @@ export function buildFacades(ctx: FacadeContext) {
     }
     const side = frame([-47.3, 44.4], [-47.3, 47.2], [1, 0]);
     curtain(side, 0.3, side.len - 0.3, b0 + 0.35, b1 - 0.25, 0.04, 3, 4, ["#7C9A98", "#8FAFAD", "#A9C0BE"], "#8E9698");
-    // 예수성심광장 쪽 4층 출입구: 스테파노기숙사 입구를 함께 써요
+    // 예수성심광장 쪽 벽 (4136): 모서리는 둥근 기둥이 선 어두운 필로티, 스테파노기숙사 입구는 발코니 아래
     const h = frame([-63.32, 22.47], [-44.9, 23.29], [0, -1]);
-    const hu = h.u(-46.9, 23.2);
-    const hy = g0(h, hu);
-    door(h, hu, hy, 0.03, 2.4, 4, "#8C979B");
-    box(h, "#4A4F54", hu, hy + DOOR_H + 0.12, 0.6, 3.4, 0.52, 1.2);
-    sign(h, "스테파노기숙사", hu, hy + DOOR_H + 0.38, 1.22, 0.36, "#F4F0E6");
+    {
+      const [p0, p1] = [h.u(-45.3, 23.27), h.u(-48.4, 23.1)]; // u는 광장에서 볼 때 오른쪽으로 커져요
+      const py = g0(h, (p0 + p1) / 2);
+      box(h, "#23272A", (p0 + p1) / 2, py - 0.1, 0.03, p1 - p0, 1.4, 0.06);
+      post(h, "#D9D6CC", p0 + 0.45, py - 0.2, 0.3, 0.24, 1.5, 16);
+      solid(h, p0 + 0.2, p0 + 0.7, 0.05, 0.55);
+      for (let k = 0; k < 8; k++) box(h, "#C4CACD", p0 + 1.1 + k * 0.24, py, 0.12, 0.03, 0.55, 0.03);
+      box(h, "#C4CACD", p0 + 1.94, py + 0.55, 0.12, 1.75, 0.04, 0.04);
+
+      const hu = h.u(-58.8, 22.7);
+      const hy = g0(h, hu);
+      const glass = ["#7F9A9C", "#8FAAAC", "#748F92"];
+      // 유리 방풍실과 자동문
+      for (const s of [-1, 1]) box(h, "#8FAAB0", hu + s * 1.1, hy, 0.32, 0.05, DOOR_H + 0.1, 0.64);
+      curtain(h, hu - 1.1, hu + 1.1, hy, hy + DOOR_H + 0.1, 0.62, 4, 2, glass, "#6E777A");
+      door(h, hu, hy, 0.66, 1.5, 2, "#8C979B");
+      solid(h, hu - 1.15, hu + 1.15, 0, 0.72);
+      // 콘크리트 지붕과 오른쪽 끝 두 갈래 벽
+      const [c0, c1] = [h.u(-57.2, 22.75), h.u(-61.5, 22.55)];
+      box(h, "#BDB9AE", (c0 + c1) / 2, hy + DOOR_H + 0.12, 0.8, c1 - c0, 0.3, 1.6);
+      for (const [o, d] of [[0.2, 0.4], [1.35, 0.5]] as Pt[]) {
+        box(h, "#CBC7BC", c1 - 0.12, hy - 0.2, o, 0.24, DOOR_H + 0.62, d);
+        solid(h, c1 - 0.24, c1, o - d / 2, o + d / 2);
+      }
+      sign(h, "스테파노기숙사", hu, hy + DOOR_H + 0.27, 1.62, 0.26, "#2B2F33");
+      const [lx, lz] = h.world(hu, 1.2);
+      ctx.label("김수환관 4층 출입구 · 스테파노기숙사 입구", new THREE.Vector3(lx, hy + 2.7, lz));
+    }
+    // 컨벤션센터 뒤쪽 4층 엘리베이터 출입구 (사용자 표시 2026-12-29, 문 모양은 어림)
+    {
+      const q = frame([-37.3, 33.2], [-33.3, 32.7], [0, -1]);
+      const qu = q.u(-35.5, 32.97);
+      const qy = g0(q, qu);
+      door(q, qu, qy, 0.06, 1.8, 2, "#8C979B");
+      box(q, dark, qu, qy + DOOR_H + 0.1, 0.4, 2.4, 0.16, 0.8);
+    }
     // 파란 안내판
     const t = frame([-46.4, 47.5], [-45.4, 47.5], [0, 1]);
     const ty = ground(-45.9, 47.6);
@@ -1106,7 +1137,7 @@ export function buildFacades(ctx: FacadeContext) {
     const v = frame([-42.65, 37.8], [-42.55, 45], [-1, 0]);
     box(v, "#A9533D", v.len / 2, P - 0.2, 0.02, v.len, 2.7, 0.08);
     slab(v, dark, [[v.len, P + 2.62], [v.len, ct], [v.len - 4.6, ct]], 0, 0.22);
-    // 큰 계단 가운데 돌 수로
+    // 신데렐라 계단 가운데 돌 수로
     const [z0, z1] = [46.6, 38.4];
     const y0 = ground(-43.85, 46.8);
     const y1 = ground(-43.85, 37.6) + 0.06;

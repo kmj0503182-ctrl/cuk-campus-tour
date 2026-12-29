@@ -1,6 +1,7 @@
 // 2026-12-28에 새로 찍은 사진(3D 투어 제작용 4136~4184)에 나온 곳곳.
 // 사진 GPS를 투어 좌표로 옮기고, 그림자와 촬영 시각의 해 방향으로 바라본 쪽을 맞췄어요. 크기와 단 수는 사진 비율로 잡은 어림값이에요.
 import * as THREE from "three";
+import { SMOKING_YARD } from "../../lib/campus-data";
 import { DOOR_H, type FacadeKit } from "./facades";
 
 type Pt = [number, number];
@@ -469,6 +470,73 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     block(kx - 0.06, kx + 0.06, kz - 0.06, kz + 0.06);
     flush(null);
   }
+
+  // ===== 스동 단상 아래 흡연구역 (4181~4183): 나무 격자 가림막 두 칸, 스테인리스 재떨이, 양옆 긴 의자 =====
+  {
+    const [cx, cz] = SMOKING_YARD.at;
+    const [nx, nz] = SMOKING_YARD.facing;
+    const w: Pt = [nz, -nx];
+    const f = frame([cx - w[0] * 3, cz - w[1] * 3], [cx + w[0] * 3, cz + w[1] * 3], SMOKING_YARD.facing);
+    const M = 3; // 벽 가운데
+    const low = (u: number, o = 0) => ground(...f.world(u, o));
+    // 앞쪽 아스팔트 바닥
+    const pad = new THREE.RingGeometry(0.001, 1, 30, 8);
+    pad.rotateX(-Math.PI / 2);
+    const pos = pad.attributes.position;
+    const [px, pz] = f.world(M, 1.25);
+    for (let i = 0; i < pos.count; i++) {
+      const [a, b] = [pos.getX(i) * 3.1, pos.getZ(i) * 1.9];
+      const [x, z] = [px + w[0] * a + nx * b, pz + w[1] * a + nz * b];
+      pos.setXYZ(i, x, ground(x, z) + 0.06, z);
+    }
+    put("#8B8D8D", pad);
+    const slat = (u: number, y: number, len: number, tilt: number) => {
+      const g = new THREE.BoxGeometry(0.035, len, 0.02);
+      g.rotateZ(tilt);
+      g.translate(u, y, 0);
+      put("#8B7A64", g, f.m);
+    };
+    const [W, H] = [1.45, 1.15];
+    for (const s of [-1, 1]) {
+      const u = M + s * 0.95;
+      const y = low(u);
+      const base = y + 0.42;
+      for (const e of [-1, 1]) {
+        box(f, "#75644F", u + (e * W) / 2, y - 0.1, 0, 0.09, H + 0.56, 0.09);
+        box(f, "#5B4D3E", u + (e * W) / 2, y - 0.05, 0, 0.12, 0.12, 0.7);
+      }
+      for (const h of [0, H]) box(f, "#75644F", u, base + h - 0.04, 0, W, 0.08, 0.08);
+      // 격자: 틀 안에서만 엇갈리는 살
+      const step = 0.2;
+      for (const t of [-1, 1])
+        for (let c = -(W + H) / 2 + step; c < (W + H) / 2; c += step) {
+          const a = Math.max(-W / 2, c - H / 2);
+          const b = Math.min(W / 2, c + H / 2);
+          if (b - a < 0.08) continue;
+          slat(u + t * ((a + b) / 2), base + H / 2 + (a + b) / 2 - c, (b - a) * Math.SQRT2, -t * (Math.PI / 4));
+        }
+      // 긴 의자
+      const v = M + s * 2.35;
+      const g = low(v, 0.2);
+      box(f, "#2E2B29", v, g + 0.36, 0.2, 1.2, 0.06, 0.34);
+      for (const e of [-0.5, 0.5]) box(f, "#2E2B29", v + e, g - 0.05, 0.2, 0.06, 0.42, 0.3);
+      solid(f, v - 0.6, v + 0.6, 0, 0.4);
+    }
+    const y = low(M);
+    solid(f, M - 1.75, M + 1.75, -0.12, 0.12);
+    // 파란 표지
+    box(f, "#2648A8", M + 0.95, y + 1.12, 0.06, 0.62, 0.3, 0.03);
+    sign(f, "흡연구역", M + 0.95, y + 1.27, 0.08, 0.17, "#F4F6F2");
+    // 스테인리스 재떨이 겸 쓰레기통
+    box(f, "#B4B7B6", M + 0.1, y - 0.05, 0.42, 0.8, 0.95, 0.45);
+    for (const s of [-0.19, 0.19]) {
+      box(f, "#4A4E50", M + 0.1 + s, y + 0.62, 0.65, 0.32, 0.2, 0.02);
+      box(f, "#CDD0CF", M + 0.1 + s, y + 0.05, 0.65, 0.34, 0.5, 0.02);
+      box(f, "#8C9090", M + 0.1 + s, y + 0.9, 0.42, 0.24, 0.07, 0.24);
+    }
+    solid(f, M - 0.32, M + 0.52, 0.1, 0.68);
+    const [lx, lz] = f.world(M, 0.4);
+    ctx.label(SMOKING_YARD.label, new THREE.Vector3(lx, y + 2.3, lz));
+    flush(null);
+  }
 }
-
-
