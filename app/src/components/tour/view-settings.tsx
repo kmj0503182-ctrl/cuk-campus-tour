@@ -93,7 +93,7 @@ export function ViewDialog({ open, view, onChange, onClose }: { open: boolean; v
       <button type="button" className="ct-switch" role="switch" aria-checked={view.snap} onClick={() => onChange({ snap: !view.snap })}>
         <span>
           <strong>시점 자동 맞춤</strong>
-          <small>화면을 움직인 뒤 각도와 크기를 알맞게 잡아 줘요</small>
+          <small>손을 떼면 어중간한 각도와 크기를 반듯하게 맞춰요</small>
         </span>
         <i aria-hidden="true" />
       </button>
