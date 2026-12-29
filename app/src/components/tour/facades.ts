@@ -231,6 +231,7 @@ export type FacadeContext = {
   floor: number;
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
+  flats: { poly: Pt[]; y: number; step?: boolean }[]; // 높이가 일정한 바닥
   label: (text: string, at: THREE.Vector3) => void;
   table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자
 };
@@ -686,8 +687,8 @@ export function buildFacades(ctx: FacadeContext) {
     // 탑 옆 밝은 유리 계단실
     const g1 = frame(p[12], p[13], [-1, 1]);
     curtain(g1, 0.5, 1.7, g0(g1, 1) + 0.3, top - 0.2, 0.05, 2, 9, ["#D3DCE0", "#B9C8CF", "#E5EAEC"], "#5A6268");
-    // 1층 유리벽(다솜길 쪽 두 면)
-    for (const [i, j, a, b] of [[11, 12, 0.6, 9], [10, 11, 0.2, 1.7], [9, 10, 0.2, 2.6]] as [number, number, number, number][]) {
+    // 1층 유리벽(다솜길 쪽 두 면). 대각선 벽(9~10)은 아래에서 문과 함께 만들어요
+    for (const [i, j, a, b] of [[11, 12, 0.6, 5.7]] as [number, number, number, number][]) {
       const w = frame(p[i], p[j], [0, 1]);
       const e = Math.min(b, w.len - 0.2);
       const by = Math.min(g0(w, a), g0(w, e));
@@ -711,6 +712,63 @@ export function buildFacades(ctx: FacadeContext) {
     for (const s of [-1, 1]) {
       box(w, "#C9A48F", du + s * 1.6, dy - 0.1, 1.38, 0.24, 2.46, 0.24);
       solid(w, du + s * 1.6 - 0.12, du + s * 1.6 + 0.12, 1.26, 1.5);
+    }
+    // 입구 A: 붉은 바깥 계단 옆 오목한 벽. 왼쪽은 짙은 유리문, 나머지는 바닥까지 내려온 유리벽 (4006·4007)
+    {
+      const a = frame(p[9], p[10], [-1, 1]);
+      const ay = g0(a, a.len / 2);
+      box(a, "#3A302B", a.len / 2, ay - 0.1, 0.02, a.len - 0.5, 2.3, 0.06);
+      curtain(a, 1.95, a.len - 0.95, ay + 0.02, ay + 2, 0.06, 2, 3, ["#4E5E67", "#5E7079", "#43525A"], "#23282C");
+      door(a, 1.1, ay, 0.06, 1.4, 2, "#3B4247");
+      box(a, brick, a.len / 2, ay + 2.05, 0.3, a.len - 0.3, 0.3, 0.6);
+      ctx.label("학생미래인재관 출입구 · 바깥 계단 옆 유리문", new THREE.Vector3(...([a.world(1.1, 0.8)[0], ay + 2.7, a.world(1.1, 0.8)[1]] as [number, number, number])));
+      // 서쪽 동 모서리의 붉은 바깥 계단: 벽을 따라 위층 테라스로. 위는 보이기만 해요
+      const s = frame(p[11], p[12], [0, 1]);
+      const sy = g0(s, s.len - 1);
+      for (let k = 0; k < 10; k++) box(s, k % 2 ? "#A9503B" : "#9C4733", s.len - 0.25 - k * 0.26, sy - 0.2, 0.5, 0.27, 0.32 + k * 0.125, 0.9);
+      box(s, "#9C4733", s.len - 3.2, sy - 0.2, 0.5, 0.9, 1.6, 0.9);
+      for (const h of [0.35, 0.6]) {
+        const g = new THREE.BoxGeometry(Math.hypot(2.6, 1.25), 0.045, 0.045);
+        g.rotateZ(-Math.atan2(1.25, 2.6));
+        g.translate(s.len - 0.12 - 1.3, sy + 0.12 + 0.56 + h, 0.92);
+        put("#ECEAE4", g, s.m);
+      }
+      for (let k = 0; k < 10; k += 3) box(s, "#ECEAE4", s.len - 0.25 - k * 0.26, sy + 0.1 + k * 0.125, 0.92, 0.045, 0.62, 0.045);
+      solid(s, s.len - 3.7, s.len - 0.1, 0, 0.95);
+    }
+    // 입구 B: 장애인 주차면 끝, 벽이 꺾이는 모서리에 안으로 들어간 문 (4011)
+    {
+      const b = frame(p[6], p[7], [0, 1]);
+      const bu = b.len - 0.95;
+      const by = g0(b, bu);
+      box(b, "#1E2225", bu, by - 0.1, 0.02, 1.5, 2.15, 0.05);
+      door(b, bu, by, 0.04, 1.1, 2, "#565C60");
+      box(b, brick, bu, by + 2.02, 0.28, 1.9, 0.34, 0.6);
+      box(b, brick, bu + 0.86, by - 0.1, 0.28, 0.2, 2.2, 0.6);
+      box(b, brick, bu - 0.86, by - 0.1, 0.28, 0.2, 2.2, 0.6);
+      solid(b, bu - 0.96, bu - 0.76, 0, 0.58);
+      solid(b, bu + 0.76, bu + 0.96, 0, 0.58);
+      ctx.label("학생미래인재관 출입구 · 장애인 주차구역 옆", new THREE.Vector3(...([b.world(bu, 0.8)[0], by + 2.7, b.world(bu, 0.8)[1]] as [number, number, number])));
+      // 문 서쪽: 세로로 긴 유리창, 1층 짙은 창 두 칸, 생울타리와 파란 장애인 주차면·표지
+      curtain(b, 0.5, 1, by + 0.3, by + 2.1, 0.03, 1, 4, ["#4E5E67", "#5E7079"], "#23282C");
+      for (const u of [1.7, 3]) curtain(b, u, u + 1, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
+      box(b, "#66804A", 2.6, by - 0.1, 0.22, 2.3, 0.42, 0.26);
+      solid(b, 1.45, 3.75, 0, 0.35);
+      for (const u of [2, 3.2]) {
+        const g = new THREE.PlaneGeometry(1.1, 1, 3, 3);
+        g.rotateX(-Math.PI / 2);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const [x, z] = b.world(u + pos.getX(i), 0.98 + pos.getZ(i));
+          pos.setXYZ(i, x, ground(x, z) + 0.05, z);
+        }
+        put("#2F74C8", g);
+        const [sx, sz] = b.world(u, 0.42);
+        const f = frame([sx - 0.2, sz], [sx + 0.2, sz], [0, 1]);
+        box(f, "#A9AFB3", 0.2, by, 0, 0.04, 1, 0.04);
+        box(f, "#1F5FC0", 0.2, by + 0.72, 0.02, 0.32, 0.36, 0.04);
+        sign(f, "P", 0.2, by + 0.9, 0.05, 0.24, "#FFFFFF");
+      }
     }
     // 동쪽 벽 위 이름 (4011)
     const e = frame(p[5], p[6], [0, 1]);

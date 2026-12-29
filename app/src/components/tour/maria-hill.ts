@@ -1,0 +1,336 @@
+// 다솜길과 성모동산(스동), 그 옆 벽돌 계단과 아래 마당. 2026-11 현장조사 사진 4006~4026을 다시 보고 맞췄어요 (2026-12-29).
+// 참과 단 묶음의 순서, 노란 줄, 담 모양은 사진대로이고 단 수와 나무 자리는 사진 비율로 잡은 어림값이에요.
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { BRICK_STAIRS } from "../../lib/campus-data";
+import type { FacadeKit } from "./facades";
+import type { DetailTools } from "./photo-details";
+
+type Pt = [number, number];
+const HALF = 0.9; // 벽돌 계단 반폭(담 안쪽 면까지)
+// 계단 단 묶음(위에서부터 잰 거리). 그 사이는 평평한 참이고, 길이 꺾이는 곳은 모두 참이에요
+const FLIGHTS: Pt[] = [[0.4, 1.1], [1.7, 2.05], [3.2, 3.85], [5.1, 6.05], [7.4, 8.3], [9.1, 10.35], [11.8, 12.6], [13.3, 14.6]];
+
+export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [2, 2.5], [6, -3], [8, -5.6], [20.4, -5.6], [24, 3], [25, 11], [17, 12], [11, 4.6], [3, 10], [-5, 10.4]];
+
+export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
+  const { ctx, cube, put, flush } = kit;
+  const { ground } = ctx;
+  const { sheet, drape, pattern, rand, block } = t;
+
+  // ===== 벽돌 계단: 단 묶음과 참, 노란 줄, 계단처럼 낮아지는 벽돌 담, 산울타리 =====
+  {
+    const pts = BRICK_STAIRS.points as Pt[];
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const total = cum[cum.length - 1];
+    const dir = (i: number): Pt => [(pts[i + 1][0] - pts[i][0]) / (cum[i + 1] - cum[i]), (pts[i + 1][1] - pts[i][1]) / (cum[i + 1] - cum[i])];
+    // 위에서 s만큼 내려온 자리에서 옆으로 off만큼 떨어진 점
+    const at = (s: number, off: number): Pt => {
+      let i = 0;
+      while (i < pts.length - 2 && s > cum[i + 1]) i++;
+      const [dx, dz] = dir(i);
+      return [pts[i][0] + dx * (s - cum[i]) - dz * off, pts[i][1] + dz * (s - cum[i]) + dx * off];
+    };
+    // 꺾이는 곳에서 두 옆줄이 만나는 점
+    const corner = (i: number, off: number): Pt => {
+      const [a, b] = [dir(i - 1), dir(i)];
+      const k = off / (1 + a[0] * b[0] + a[1] * b[1]);
+      return [pts[i][0] - (a[1] + b[1]) * k, pts[i][1] + (a[0] + b[0]) * k];
+    };
+    const side = (s0: number, s1: number, off: number): Pt[] => [at(s0 + 1e-6, off), ...cum.flatMap((c, i) => (i > 0 && i < pts.length - 1 && c > s0 && c < s1 ? [corner(i, off)] : [])), at(s1 - 1e-6, off)];
+    const strip = (s0: number, s1: number, a: number, b: number): Pt[] => [...side(s0, s1, a), ...side(s0, s1, b).reverse()];
+    const levelOf = (s: number) => Math.max(...[-HALF, 0, HALF].map((o) => ground(...at(s, o)))) + 0.05;
+
+    const bag = new Map<string, THREE.BufferGeometry[]>();
+    const slab = (hex: string, poly: Pt[], y0: number, y1: number) => {
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2);
+      g.translate(0, y0, 0);
+      bag.set(hex, [...(bag.get(hex) ?? []), g]);
+    };
+    const steps: { s0: number; s1: number; y: number }[] = [];
+    let from = 0;
+    let y = levelOf(0);
+    for (const [a, b] of FLIGHTS) {
+      const next = levelOf(b);
+      steps.push({ s0: from, s1: a, y });
+      const n = Math.max(2, Math.round((y - next) / 0.1));
+      for (let k = 1; k < n; k++) steps.push({ s0: a + ((b - a) * (k - 1)) / (n - 1), s1: a + ((b - a) * k) / (n - 1), y: y + ((next - y) * k) / n });
+      for (const [s, h] of [[a - 0.05, y], [b + 0.05, next]] as Pt[]) slab("#E9C93B", strip(s - 0.045, s + 0.045, -HALF + 0.03, HALF - 0.03), h - 0.05, h + 0.012);
+      [from, y] = [b, next];
+    }
+    steps.push({ s0: from, s1: total, y });
+    steps.forEach(({ s0, s1, y: h }, i) => {
+      const poly = strip(s0, s1, -HALF, HALF);
+      slab(s1 - s0 > 0.45 ? "#A2A19B" : i % 2 ? "#B2B0A9" : "#A8A69F", poly, h - 1, h);
+      ctx.flats.push({ poly, y: h, step: true });
+    });
+    const height = (s: number) => (steps.find((q) => s <= q.s1) ?? steps[steps.length - 1]).y;
+    // 담: 0.75칸쯤마다 한 단씩 낮아지고 윗면은 세워 쌓은 벽돌
+    const N = Math.round((total - 0.55) / 0.75);
+    for (const sgn of [-1, 1]) {
+      for (let k = 0; k < N; k++) {
+        const s0 = 0.3 + ((total - 0.55) * k) / N;
+        const s1 = 0.3 + ((total - 0.55) * (k + 1)) / N;
+        const top = Math.max(height(s0 + 0.05), height((s0 + s1) / 2)) + 0.42;
+        slab(k % 2 ? "#B4533C" : "#AC4E38", strip(s0, s1, sgn * HALF, sgn * (HALF + 0.2)), top - 1.7, top);
+        slab(k % 2 ? "#C4664C" : "#BD5F46", strip(s0, s1, sgn * (HALF - 0.03), sgn * (HALF + 0.23)), top, top + 0.07);
+        ctx.props.push(strip(s0, s1, sgn * (HALF + 0.06), sgn * (HALF + 0.75)));
+        // 담 바깥 산울타리. 군데군데 비어 있어요
+        if (k === 0 || k === N - 1 || (sgn > 0 && k % 6 === 3)) continue;
+        const [hx, hz] = at((s0 + s1) / 2, sgn * (HALF + 0.55));
+        const hy = ground(hx, hz);
+        slab(["#5F7F45", "#6F8648", "#577540"][k % 3], strip(s0, s1, sgn * (HALF + 0.27), sgn * (HALF + 0.82)), hy - 0.3, Math.max(top + 0.12, hy + 0.55) + rand(k * 3 + sgn) * 0.14);
+      }
+    }
+    // 참 바깥쪽의 검은 기둥 흰 공 등
+    for (const [s, sgn] of [[2.62, 1], [6.7, -1], [11.1, 1], [14.4, -1]] as Pt[]) {
+      const [x, z] = at(s, sgn * (HALF + 0.42));
+      const h = height(s);
+      for (const [hex, r, y0, len] of [["#24272A", 0.06, h - 0.6, 1.75], ["#24272A", 0.1, h + 1.12, 0.08]] as [string, number, number, number][]) {
+        const g = new THREE.CylinderGeometry(r, r, len, 8);
+        g.translate(x, y0 + len / 2, z);
+        put(hex, g);
+      }
+      const ball = new THREE.IcosahedronGeometry(0.17, 1);
+      ball.translate(x, h + 1.34, z);
+      put("#F2F1EA", ball);
+    }
+    for (const [hex, list] of bag) {
+      const merged = mergeGeometries(list, false);
+      for (const g of list) g.dispose();
+      const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9, flatShading: true }));
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.brickStairs = true;
+      ctx.scene.add(mesh);
+      ctx.pickables.push(mesh);
+    }
+  }
+
+  // ===== 계단 아래 마당: 회색·분홍 지그재그 보도블록, 벽돌 화단, 흙무더기 위 나무, 흰 안내 표지 =====
+  const paved = (tex: THREE.CanvasTexture, span: number, g: THREE.BufferGeometry, uv = true) => {
+    if (uv) for (let i = 0; i < g.attributes.position.count; i++) g.attributes.uv.setXY(i, g.attributes.position.getX(i) / span, -g.attributes.position.getZ(i) / span);
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide }));
+    mesh.receiveShadow = true;
+    ctx.scene.add(mesh);
+  };
+  {
+    const zigzag = pattern(256, (c) => {
+      c.fillStyle = "#8E8A83";
+      c.fillRect(0, 0, 256, 256);
+      const tone = ["#B9B5AC", "#AFABA2", "#C2BDB3", "#BFA59B", "#B69C92"];
+      for (let j = 0; j < 8; j++)
+        for (let i = 0; i < 4; i++) {
+          c.fillStyle = tone[Math.floor(rand(i * 5 + j * 11 + 2) * tone.length)];
+          c.beginPath();
+          const [x, y] = [i * 64, j * 32];
+          [[1, 7], [16, 1], [32, 7], [48, 1], [63, 7], [63, 30], [48, 24], [32, 30], [16, 24], [1, 30]].forEach(([a, b], k) => (k ? c.lineTo(x + a, y + b) : c.moveTo(x + a, y + b)));
+          c.fill();
+        }
+    });
+    paved(zigzag, 1.5, sheet(-4.95, 1.75, 4.6, 10.2, 0.035, 0.6));
+    // 니콜스관 동쪽 벽을 따라 다솜길로 오르는 길 (4026)
+    paved(zigzag, 1.5, sheet(-7.6, -6, -10.7, 4.6, 0.12, 0.4));
+    paved(zigzag, 1.5, sheet(-6, -4.95, 3, 4.62, 0.12, 0.4));
+    drape("#6F7472", 0.95, 1.2, 7.35, 9.1, 0.05); // 계단 끝 배수로
+    // 니콜스관 벽 앞 벽돌 화단
+    const y = ground(-4.8, 8.6);
+    cube("#A9553F", -4.72, y - 0.1, 8.75, 0.66, 0.32, 1.7);
+    cube("#6E5238", -4.76, y + 0.2, 8.75, 0.5, 0.04, 1.5);
+    for (const z of [8.2, 8.75, 9.3]) {
+      const g = new THREE.IcosahedronGeometry(0.34, 0);
+      g.scale(0.85, 1.1, 1);
+      g.translate(-4.76, y + 0.5, z);
+      put(z === 8.75 ? "#6F8648" : "#5F7F45", g);
+    }
+    block(-5.1, -4.39, 7.9, 9.6);
+    // 흙무더기 위 키 큰 나무
+    const [mx, mz] = [-1.7, 9.2];
+    const my = ground(mx, mz);
+    const mound = new THREE.SphereGeometry(0.95, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    mound.scale(1.25, 0.3, 0.85);
+    mound.translate(mx, my + 0.02, mz);
+    put("#9A7F60", mound);
+    const trunk = new THREE.CylinderGeometry(0.1, 0.16, 2.6, 7);
+    trunk.translate(mx, my + 1.4, mz);
+    put("#6B5443", trunk);
+    for (const [ox, oy, oz, r] of [[0, 3.1, 0, 0.85], [0.5, 2.6, 0.2, 0.55], [-0.45, 2.7, -0.2, 0.6]]) {
+      const g = new THREE.IcosahedronGeometry(r, 0);
+      g.translate(mx + ox, my + oy, mz + oz);
+      put(oy > 3 ? "#8FAE6A" : "#7F9F5E", g);
+    }
+    ctx.post(mx, mz, 1.15);
+    const [sx, sz] = [-0.3, 9.35];
+    cube("#B9BFC4", sx, my, sz, 0.05, 0.7, 0.05);
+    cube("#F2F1EA", sx, my + 0.62, sz, 0.5, 0.3, 0.05);
+    ctx.post(sx, sz, 0.3);
+  }
+
+  // ===== 성모동산: 흙바닥과 낙엽, 푸른 판석길, 볏짚을 두른 소나무, 말뚝과 밧줄 =====
+  {
+    const patch = (hex: string, x: number, z: number, rx: number, rz: number, lift: number, seed: number) => {
+      const g = new THREE.RingGeometry(0.001, 1, 20, 6);
+      g.rotateX(-Math.PI / 2);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const a = Math.atan2(pos.getZ(i), pos.getX(i));
+        const k = 1 + 0.14 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 2.3);
+        const [px, pz] = [x + pos.getX(i) * rx * k, z + pos.getZ(i) * rz * k];
+        pos.setXYZ(i, px, ground(px, pz) + lift, pz);
+      }
+      put(hex, g);
+    };
+    patch("#A8895F", 17.4, 5.6, 3.6, 5.2, 0.05, 1);
+    patch("#B9A586", 17.2, 1.2, 2.6, 2.2, 0.065, 2.2);
+    patch("#A67F55", 21.2, 8, 2.6, 3, 0.06, 3.1);
+    patch("#B9A586", 13.4, 6.2, 2.4, 1.6, 0.06, 4.4);
+
+    const stones = pattern(256, (c) => {
+      c.fillStyle = "#B7A68A";
+      c.fillRect(0, 0, 256, 256);
+      const tone = ["#6F7F8A", "#7C8A93", "#657580", "#87929A"];
+      for (let j = 0; j < 5; j++)
+        for (let i = 0; i < 5; i++) {
+          const n = i * 7 + j * 13;
+          const [cx, cy] = [i * 51 + 26 + (j % 2) * 18 - 9, j * 51 + 26];
+          c.fillStyle = tone[n % 4];
+          c.beginPath();
+          for (let k = 0; k < 7; k++) {
+            const a = (k / 7) * Math.PI * 2 + rand(n) * 2;
+            const r = 20 + rand(n * 3 + k) * 8;
+            const [x, y] = [cx + Math.cos(a) * r * 1.1, cy + Math.sin(a) * r * 0.9];
+            if (k) c.lineTo(x, y);
+            else c.moveTo(x, y);
+          }
+          c.fill();
+        }
+    });
+    const line = new THREE.CatmullRomCurve3(([[19.1, -2.9], [19.3, -0.6], [20, 2.6], [20.6, 5.4], [21, 8.2]] as Pt[]).map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const n = 32;
+    const g = new THREE.PlaneGeometry(1, 1, 4, n);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const row = Math.floor(i / 5);
+      const p = line.getPointAt(row / n);
+      const d = line.getTangentAt(row / n);
+      const o = ((i % 5) / 4 - 0.5) * 1.3;
+      const [x, z] = [p.x - d.z * o, p.z + d.x * o];
+      pos.setXYZ(i, x, ground(x, z) + 0.085, z);
+      g.attributes.uv.setXY(i, o / 1.6, (row / n) * (line.getLength() / 1.6));
+    }
+    paved(stones, 1, g, false);
+
+    const pine = (x: number, z: number, s: number, k: number) => {
+      const y = ground(x, z);
+      const lean = (rand(k * 7) - 0.5) * 0.24;
+      const h = 2.9 * s;
+      const trunk = new THREE.CylinderGeometry(0.07 * s, 0.13 * s, h + 0.4, 7);
+      trunk.translate(0, h / 2 - 0.2, 0);
+      trunk.rotateZ(lean);
+      trunk.translate(x, y, z);
+      put("#8A5B42", trunk);
+      const wrap = new THREE.CylinderGeometry(0.145 * s, 0.15 * s, 0.3, 9);
+      wrap.translate(0, 0.85, 0);
+      wrap.rotateZ(lean);
+      wrap.translate(x, y, z);
+      put("#D9BE7C", wrap);
+      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.95], [0.55, 0.8, 0.25, 0.7], [-0.5, 0.84, -0.3, 0.72], [0.1, 1.17, -0.1, 0.62]]) {
+        const c = new THREE.IcosahedronGeometry(r * s, 0);
+        c.scale(1.15, 0.5, 1.15);
+        c.rotateY(k + ox);
+        c.translate(x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s);
+        put(["#4F7A4A", "#5C8650", "#456E44"][(k + Math.round(oy * 9)) % 3], c);
+      }
+      ctx.post(x, z, 0.42);
+    };
+    ([[17.9, 3.6, 1], [17.3, 5.7, 1.1], [18.5, 7.4, 0.95], [16.4, 7.7, 1.05], [18.9, 9.6, 1], [22.2, 5.2, 1], [22.9, 7.4, 1.1], [22.3, 9.8, 0.95], [21.4, 3.2, 0.9], [15.6, 5, 0.95], [11.3, 5, 1]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
+
+    // 진리의길 가장자리의 흰 말뚝과 밧줄
+    const fence: Pt[] = [[21, 0.7], [22.7, 3.4], [25.1, 7.2], [27.1, 10.6]];
+    for (let i = 0; i + 1 < fence.length; i++) {
+      const [a, b] = [fence[i], fence[i + 1]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const m = Math.round(len / 0.9);
+      const q = (k: number): Pt => [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
+      for (let k = 0; k < m; k++) {
+        const [p0, p1] = [q(k), q(k + 1)];
+        cube("#EDEAE0", p0[0], ground(...p0) - 0.1, p0[1], 0.07, 0.62, 0.07);
+        const [y0, y1] = [ground(...p0) + 0.42, ground(...p1) + 0.42];
+        const rope = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(p0[0], y0, p0[1]), new THREE.Vector3((p0[0] + p1[0]) / 2, (y0 + y1) / 2 - 0.12, (p0[1] + p1[1]) / 2), new THREE.Vector3(p1[0], y1, p1[1])), 5, 0.02, 4);
+        put("#D8CFB6", rope);
+      }
+      const [nx, nz] = [(-(b[1] - a[1]) / len) * 0.04, ((b[0] - a[0]) / len) * 0.04];
+      ctx.props.push([[a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz], [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]]);
+    }
+  }
+
+  // ===== 다솜길 아래 숲 비탈(니콜스관 동쪽): 바닥 그림이 비어 있어 풀빛으로 덮어요 =====
+  {
+    const edge: Pt[] = [[-9.5, -10.1], [-5.5, -10.1], [-4.6, -9.85], [-2.75, -8.55], [-0.75, -5.75], [1.05, -3.95], [2, -3.2], [2.2, 4.4], [-9.5, 4.4]];
+    const hit = (x: number, z: number) => edge.reduce((k, [ax, az], i) => {
+      const [bx, bz] = edge[(i + 1) % edge.length];
+      return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !k : k;
+    }, false);
+    const v: number[] = [];
+    const c = 0.25;
+    for (let x = -9.5; x < 2.3; x += c)
+      for (let z = -10.25; z < 4.6; z += c) {
+        if (!hit(x + c / 2, z + c / 2)) continue;
+        const p = ([[x, z], [x, z + c], [x + c, z + c], [x, z], [x + c, z + c], [x + c, z]] as Pt[]).flatMap(([a, b]) => [a, ground(a, b) + 0.09, b]);
+        v.push(...p);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    put("#79AC6C", g);
+  }
+
+  // ===== 다솜길: 횡단보도, 길 남쪽 갈색 난간, 공 모양 등 =====
+  {
+    for (const [x, z0, z1] of [[7.3, -6.9, -4.1], [18.1, -6.6, -4.1], [-5.6, -14.4, -11.9]]) {
+      for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 5) drape("#FFFFFF", x - 0.7, x + 0.7, z - 0.13, z + 0.13, 0.05);
+    }
+    const rail = (list: Pt[]) => {
+      for (let i = 0; i + 1 < list.length; i++) {
+        const [a, b] = [list[i], list[i + 1]];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const m = Math.max(1, Math.round(len / 0.8));
+        for (let k = 0; k < m; k++) {
+          const p0: Pt = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
+          const p1: Pt = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
+          const [y0, y1] = [ground(...p0), ground(...p1)];
+          cube("#8A6F55", p0[0], y0 - 0.1, p0[1], 0.06, 0.66, 0.06);
+          if (k === m - 1 && i === list.length - 2) cube("#8A6F55", p1[0], y1 - 0.1, p1[1], 0.06, 0.66, 0.06);
+          for (const h of [0.18, 0.36, 0.54]) {
+            const g = new THREE.BoxGeometry(0.035, 0.035, Math.hypot(p1[0] - p0[0], y1 - y0, p1[1] - p0[1]));
+            g.lookAt(new THREE.Vector3(p1[0] - p0[0], y1 - y0, p1[1] - p0[1]));
+            g.translate((p0[0] + p1[0]) / 2, (y0 + y1) / 2 + h, (p0[1] + p1[1]) / 2);
+            put("#9A7E62", g);
+          }
+        }
+        const [nx, nz] = [(-(b[1] - a[1]) / len) * 0.03, ((b[0] - a[0]) / len) * 0.03];
+        ctx.props.push([[a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz], [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]]);
+      }
+    };
+    rail([[12.4, -3.9], [17.9, -3.9]]);
+    rail([[-5.4, -10.3], [-4.6, -10], [-2.7, -8.7], [-0.7, -5.9], [1.1, -4.1], [2, -3.4]]);
+    for (const [x, z] of [[11.4, -0.9], [14.2, -0.95], [4.55, -2.7]] as Pt[]) {
+      const y = ground(x, z);
+      cube("#24272A", x, y - 0.1, z, 0.09, 1.5, 0.09);
+      const ball = new THREE.IcosahedronGeometry(0.17, 1);
+      ball.translate(x, y + 1.53, z);
+      put("#F2F1EA", ball);
+      ctx.post(x, z, 0.35);
+    }
+    // 성모동산 북쪽 끝의 갈색 가로등
+    const y = ground(17.6, -3.2);
+    cube("#7E4A35", 17.6, y, -3.2, 0.1, 2.5, 0.1);
+    cube("#7E4A35", 17.85, y + 2.36, -3.2, 0.5, 0.05, 0.05);
+    const ball = new THREE.IcosahedronGeometry(0.18, 1);
+    ball.translate(18.06, y + 2.2, -3.2);
+    put("#F2F1EA", ball);
+    ctx.post(17.6, -3.2, 0.33);
+  }
+  flush(null);
+}

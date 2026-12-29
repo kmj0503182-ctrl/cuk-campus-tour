@@ -2,6 +2,7 @@
 // 위치는 사진 속 배경을 위성지도와 맞춰 잡은 어림값이에요 (2026-12-24).
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
+import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
 
 type Pt = [number, number];
@@ -456,23 +457,24 @@ export function buildAccessDetails(kit: FacadeKit) {
 
   // ===== 니콜스관 4층 출입구: 짙은 평지붕 차양 =====
   if (polys.nichols) {
-    // 앞 사잇길을 편하게 지나다닐 수 있게 폭 2칸, 차양은 얕게 두어요 (2026-12-28 사용자 확인)
-    const [cx, zf, zb] = [-12.7, -13.25, -9.8];
+    // 별관 북쪽 벽에 붙은 출입구. 다솔관 정문과의 사이는 지도 폭(약 6칸)대로 비워 둬요 (2026-12-29)
+    const [cx, zf, zb] = [-12.7, -10.6, -9.8];
     const hw = 1;
-    const top = ground(-12, -14.3);
+    const top = ground(cx, -11);
     const f = frame([cx - hw, zf], [cx + hw, zf], [0, -1]);
-    const zs = -12.5; // 여기부터 언덕에 닿아요. 그 뒤는 아래로 걸어 지나갈 수 있는 연결 통로
     cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, hw * 2, 2.4, zb - zf);
-    cube("#B9B6AE", cx, top - 2.2, (zf + zs) / 2, hw * 2, 2, zs - zf);
-    cube("#C4C1B8", cx, top - 1.2, zf - 0.32, hw * 2, 1.22, 0.7); // 문 앞 참
+    put("#C4C1B8", sheet(cx - hw, cx + hw, zf - 0.7, zf, 0.04)); // 문 앞 바닥
     cube("#E9E8E2", cx, top + 2.1, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
     door(f, hw, top, 0.03, 1.4, 2, "#8E959A");
     // 짙은 평지붕 차양과 이름, 검은 기둥 둘 (사진 4153)
     box(f, "#2E3338", hw, top + 1.98, 0.42, hw * 2 + 0.9, 0.34, 1.1);
     box(f, "#1F2326", hw, top + 1.95, 0.42, hw * 2 + 0.8, 0.04, 1);
     sign(f, "니콜스관", hw, top + 2.15, 0.98, 0.3, "#F4F4F0");
-    for (const s of [-1.05, 1.05]) box(f, "#24282C", hw + s, top - 0.3, 0.58, 0.14, 2.3, 0.14);
-    block(cx - hw, cx + hw, zf - 0.62, zs);
+    for (const s of [-1.05, 1.05]) {
+      box(f, "#24282C", hw + s, top - 0.3, 0.58, 0.14, 2.3, 0.14);
+      block(cx + s - 0.07, cx + s + 0.07, zf - 0.65, zf - 0.51);
+    }
+    block(cx - hw, cx + hw, zf, zb);
     flush("nichols");
     // 다솔관 쪽 내리막 가장자리의 구리색 등과 검은 낮은 등
     for (const z of [-19.5, -24]) {
@@ -569,5 +571,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     flush(null);
   }
 
-  buildPhotoDetails(kit, { rect, block, sheet, drape, pattern, rand, bush });
+  const tools = { rect, block, sheet, drape, pattern, rand, bush };
+  buildPhotoDetails(kit, tools);
+  buildMariaHill(kit, tools);
 }

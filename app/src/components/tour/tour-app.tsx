@@ -19,7 +19,7 @@ import {
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
-import { INDOOR_PLANS } from "../../lib/indoor-plan";
+import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Mood, Spot } from "./campus-scene";
 import type { CharacterId } from "./characters";
 import { Icon } from "./icons";
@@ -107,6 +107,7 @@ export function TourApp() {
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
+  const [enterFor, setEnterFor] = useState<string | null>(null); // 들어갈지 묻고 있는 건물
   const [character, setCharacter] = useState<CharacterId>("short");
   const [outfit, setOutfit] = useState<OutfitId | null>(null); // 입고 있는 학잠이나 과잠
   const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
@@ -161,6 +162,7 @@ export function TourApp() {
               onBuilding: (id) => openBuilding(id),
               onMemoZone: () => setDialog("browse"),
               onElevator: (id, dir) => setLiftFor({ id, dir }),
+              onEnter: (id) => setEnterFor(id),
               onNotice: (text) => setToast(text),
               onCaution: (on) => setCaution(on),
             },
@@ -269,8 +271,8 @@ export function TourApp() {
   }, [memos, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && resume === null && indoor === null && photo === null);
-  }, [dialog, liftFor, resume, indoor, photo, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && enterFor === null && resume === null && indoor === null && photo === null);
+  }, [dialog, liftFor, enterFor, resume, indoor, photo, status]);
 
   // 실내에 있는 동안 바깥 장면은 그리지 않아요
   useEffect(() => {
@@ -572,6 +574,15 @@ export function TourApp() {
           sceneRef.current?.cancelPending();
           setLiftFor(null);
         }}
+      />
+      <EnterDialog
+        planId={enterFor}
+        onYes={() => {
+          setActiveId(null);
+          setIndoor(enterFor);
+          setEnterFor(null);
+        }}
+        onNo={() => setEnterFor(null)}
       />
       <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
       <CharacterDialog
@@ -1000,6 +1011,27 @@ function ElevatorDialog({
         </button>
         <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
           {down ? (cfg.yesDown ?? "네, 1층으로 이동") : (cfg.yesUp ?? "네, 4층으로 이동")}
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+function EnterDialog({ planId, onYes, onNo }: { planId: string | null; onYes: () => void; onNo: () => void }) {
+  const ref = useDialog(planId !== null, onNo);
+  const entry = INDOOR_ENTRIES.find((e) => e.id === planId) ?? INDOOR_ENTRIES[0];
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-enter-title" aria-describedby="ct-enter-desc">
+      <h2 id="ct-enter-title">{glue(entry.ask)}</h2>
+      <p id="ct-enter-desc" className="ct-lift-desc">
+        실내 배치를 3D로 걸어서 둘러볼 수 있어요. 나오면 지금 이 자리로 돌아와요.
+      </p>
+      <div className="ct-form-actions">
+        <button type="button" className="ct-cancel" onClick={onNo}>
+          아니요
+        </button>
+        <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
+          네, 입장할게요
         </button>
       </div>
     </dialog>

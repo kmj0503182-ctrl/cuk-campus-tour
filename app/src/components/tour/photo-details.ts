@@ -17,7 +17,7 @@ export type DetailTools = {
 // 니콜스관 서쪽 벽돌길: 믿음의길에서 돌계단을 올라 다솔길까지 이어져요
 const PATH = { x: -38.2, half: 1.35, stair: [8.9, 7.1] as Pt, end: -9.6, lift: 0.5 };
 // 밤비노관 3층 출입구 앞 바닥 높이와 진입로
-const BAMBINO = { deck: 9.1, path: [-18.75, -17.75] as Pt };
+export const BAMBINO = { deck: 9.62, path: [-18.95, -17.2] as Pt };
 
 export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
   const { ctx, frame, box, post, solid, door, curtain, sign, cube, put, flush } = kit;
@@ -235,7 +235,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
   // ===== 다솔길 오르막 보도: 갈색 벽돌, 나무 난간 기둥, 낮은 등 (4150~4152) =====
   if (polys.dasol && polys.virtus) {
     const [x0, x1] = [-34.5, -19.4];
-    const [z0, z1] = [-13.55, -12.95]; // 차도 쪽 자동 길찾기 자리를 비워 둬요
+    const [z0, z1] = [-13.55, -12.53]; // 폭은 처음의 1.7배 (2026-12-29 사용자 요청)
     tiled(checker([["#9C7F5C", "#A68863", "#93775A"], ["#6E5248", "#795A4E", "#654B43"]], "#83694F"), sheet(x0, x1, z0, z1, 0.05, 0.4), 0.8);
     for (let x = x0; x < x1 - 0.01; x += 0.755) {
       for (const z of [z0 - 0.05, z1 + 0.05]) {
@@ -285,38 +285,44 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     for (let k = 0; k < 8; k++) box(f, "#E9E7DF", f.len - 0.15 - k * 0.22, D + 0.55 + k * 0.2, 0.02, 0.24, 0.16, 0.42);
     box(f, "#E9E7DF", f.len - 0.05, D + 0.46, 0.02, 0.5, 0.1, 0.5);
     for (let k = 0; k <= 4; k++) box(f, "#26292C", f.len - 0.15 - k * 0.42, D + 0.72 + k * 0.38, 0.24, 0.03, 0.5, 0.03);
-    // 문 앞 바닥과 길에서 내려오는 진입로. 아래(건물 뒷마당)로도 사람이 지나다녀서, 니콜스관 4층 출입구처럼 위는 보이기만 하고 길 끝에서 멈춰요
+    // 문 앞 바닥과 길에서 들어오는 3층 통로. 위로 걸어 들어갈 수 있어요 (2026-12-29 사용자 확인)
     const [px0, px1] = BAMBINO.path;
     const porch: Pt[] = [f.world(0.2, -0.28), f.world(f.len, -0.28), f.world(f.len, 0.95), f.world(0.2, 0.95)];
-    const way = rect(px0, px1, -12.72, -9.2);
+    const way = rect(px0, px1, -12.6, -9.2);
+    ctx.flats.push({ poly: porch, y: D }, { poly: way, y: D });
     for (const poly of [porch, way]) {
       const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: 0.22, bevelEnabled: false });
       g.rotateX(-Math.PI / 2);
       g.translate(0, D - 0.2, 0);
       put("#BDB9AE", g);
     }
-    for (const x of [px0 + 0.12, px1 - 0.12]) {
-      cube("#A7A398", x, ground(x, -10.5) - 0.2, -10.5, 0.2, D - ground(x, -10.5), 0.2);
-      block(x - 0.1, x + 0.1, -10.6, -10.4);
-    }
+    // 길을 받치는 콘크리트 옹벽: 뒷마당 쪽 두 면
+    const yard = ground(-21, -11) - 0.3;
+    cube("#B4B0A5", px0 - 0.12, yard, -11, 0.26, D - 0.02 - yard, 3.1);
+    cube("#B4B0A5", -16, yard, -7.72, 1.7, D + 0.22 - yard, 0.3);
     const rail = (a: Pt, b: Pt) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const r = frame(a, b, [1, 0]);
       for (const h of [0.2, 0.36, 0.55]) box(r, "#26292C", len / 2, D + h, 0, len, 0.03, 0.03);
       for (let k = 0; k <= Math.round(len / 0.6); k++) box(r, "#26292C", (len * k) / Math.round(len / 0.6), D, 0, 0.035, 0.57, 0.035);
     };
-    rail([px0, -12.6], [px0, -10.35]);
-    rail([px1, -12.6], [px1, -9.4]);
-    rail([px1, -9.4], f.world(0.2, 0.95));
-    drape("#A9A397", px0 - 0.1, px1 + 0.1, -13.05, -12.66, 0.04);
-    ctx.label("밤비노관 3층 출입구 · 계단 없는 진입로", new THREE.Vector3(-18.3, D + 2.6, -9.6));
+    const corner = f.world(f.len, 0.95);
+    const inner = f.world(0.2, 0.95);
+    rail([px0, -12.5], [px0, corner[1]]);
+    rail([px1, -12.5], [px1, -9.4]);
+    rail([px1, -9.4], inner);
+    rail([-16.8, -7.9], [-15.3, -7.9]);
+    ctx.props.push(rect(px0 - 0.06, px0, -12.5, corner[1]), rect(px1, px1 + 0.06, -12.5, -9.4), [[px1, -9.4], inner, [inner[0] + 0.05, inner[1] + 0.05], [px1 + 0.06, -9.4]]);
+    block(-16.9, -15.2, -7.95, -7.85);
+    drape("#A9A397", px0 - 0.1, px1 + 0.1, -12.95, -12.5, 0.05);
+    ctx.label("밤비노관 3층 출입구 · 계단 없는 진입로", new THREE.Vector3(-18.1, D + 2.6, -9.6));
     flush("bambino");
     // 진입로 옆 게시판, 니콜스관 4층 출입구 옆 두 칸 게시판과 파란 안내 기둥 (4153·4154)
-    notice(-16.3, -13.35, Math.PI, 1.7, 1);
-    notice(-9.6, -14.1, Math.PI, 2, 2);
+    notice(-15.9, -11.3, Math.PI, 1.7, 1);
+    notice(-9, -11.1, Math.PI, 2, 2);
     // 안내 기둥은 네거리로 가는 길을 막지 않게 출입구 벽에 붙여요
-    const [qx, qz] = [-13.96, -12.95];
-    const qy = ground(-14.1, -13.1);
+    const [qx, qz] = [-14.45, -10.55];
+    const qy = ground(qx, qz);
     cube("#2450B8", qx, qy, qz, 0.24, 1.25, 0.36);
     cube("#3A6BD6", qx - 0.13, qy + 0.8, qz, 0.02, 0.32, 0.28);
     block(qx - 0.12, qx + 0.12, qz - 0.18, qz + 0.18);

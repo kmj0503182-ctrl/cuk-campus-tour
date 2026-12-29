@@ -4,6 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 import geoJson from "../../lib/campus-geo.json";
+import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
@@ -12,6 +13,7 @@ import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
+import { HILL_TREES_CLEAR } from "./maria-hill";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
@@ -39,6 +41,7 @@ export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onMemoZone: () => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
+  onEnter: (planId: string) => void; // 실내를 둘러볼 수 있는 건물의 초록 동그라미에 닿았을 때
   onNotice: (text: string) => void; // 잠깐 보여 줄 안내
   onCaution: (on: boolean) => void; // 휠체어로 노란 급경사로에 있을 때
 };
@@ -70,6 +73,8 @@ const FLOOR = FLOOR_HEIGHT_M / GEO.unitMeters;
 // 높이 차이를 맞춘 값이에요. 층고를 바꾸면 출입구 높이가 계속 맞도록 지형도 같은 비율로 늘려요.
 // 걸을 수 있는 기울기 기준도 같은 비율로 늘려 길찾기 결과가 그대로 유지돼요.
 const ELEV_SCALE = FLOOR / 1.1;
+
+const ENTRY_R = 0.8; // 실내로 들어가는 초록 동그라미의 반지름
 
 function storey(b: Building) {
   return (b.floorHeight ?? FLOOR_HEIGHT_M) / GEO.unitMeters;
@@ -286,7 +291,7 @@ export class CampusScene {
   // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
   private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
-  private flats: { poly: Pt[]; y: number; step: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
+  private flats: { poly: Pt[]; y: number; step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
@@ -313,6 +318,7 @@ export class CampusScene {
   private pointer = new THREE.Vector2();
   private texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>();
   private lifts: { cfg: Lift; low: THREE.Vector3; high: THREE.Vector3; armed: { up: boolean; down: boolean } }[] = [];
+  private entries: { id: string; x: number; z: number; armed: boolean }[] = []; // 실내로 들어가는 초록 동그라미
   private stairZones: {
     cfg: Stair;
     ax: number;
@@ -404,6 +410,7 @@ export class CampusScene {
       floor: FLOOR,
       platforms: this.platforms,
       walkways: this.walkways,
+      flats: this.flats,
       label: (text, at) => this.addLabel(text, at, "lift"),
       table: (x, z, yaw, lift, wood) => this.addTable(x, z, yaw, lift, wood),
     });
@@ -425,6 +432,7 @@ export class CampusScene {
         !this.flats.some((f) => inside(f.poly, x, z) || edgeDist(f.poly, x, z) < 1),
       yellow: [[-2, 21], [-6, 18], [-9, 16.5], [36, 11.5], [39, 9.5], [19, 0], [15, -4.5], [-26, 50], [-22, 50], [-25.5, 44], [-20, 44], [42, -26], [38, -27]],
     });
+    this.buildEntries();
     this.buildTrees();
     this.buildForest();
     this.buildAvatar();
@@ -472,7 +480,8 @@ export class CampusScene {
     const { min, max, texture } = GEO.ground;
     const W = max[0] - min[0];
     const D = max[1] - min[1];
-    const geo = new THREE.PlaneGeometry(W, D, 140, 150);
+    // 지형 격자와 같은 간격으로 나눠 걷는 높이와 보이는 땅이 어긋나지 않게 해요
+    const geo = new THREE.PlaneGeometry(W, D, GEO.elev.grid[0].length - 1, GEO.elev.grid.length - 1);
     geo.rotateX(-Math.PI / 2);
     geo.translate(min[0] + W / 2, 0, min[1] + D / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -1000,6 +1009,18 @@ export class CampusScene {
     }
   }
 
+  // 실내를 둘러볼 수 있는 건물의 출입문 앞 바닥 표시
+  private buildEntries() {
+    for (const e of INDOOR_ENTRIES) {
+      const [x, z] = e.at;
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(ENTRY_R, 24), new THREE.MeshBasicMaterial({ color: "#1FA45B", transparent: true, opacity: 0.55, depthWrite: false }));
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, this.surfaceY(x, z) + 0.06, z);
+      this.scene.add(pad);
+      this.entries.push({ id: e.id, x, z, armed: true });
+    }
+  }
+
   // 엘리베이터를 타지 않고 걸어서 오르내리는 흰색 야외 계단
   private buildStairs() {
     for (const cfg of STAIRS) {
@@ -1119,33 +1140,7 @@ export class CampusScene {
       parts.clear();
     };
 
-    // 벽돌 계단: 꺾이는 길을 따라 계단 판과 양쪽 벽돌 담
-    const pts = BRICK_STAIRS.points;
-    this.walkways.push({ pts, half: 0.62, lift: 0.1, tread: 0.42 });
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [ax, az] = pts[i];
-      const [bx, bz] = pts[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const yaw = Math.atan2(bx - ax, bz - az);
-      const n = Math.max(2, Math.round(len / 0.42));
-      for (let k = 0; k < n; k++) {
-        const t = (k + 0.5) / n;
-        const x = ax + (bx - ax) * t;
-        const z = az + (bz - az) * t;
-        const y = terrainY(x, z);
-        box("#B9B8B2", 1.3, 0.5, len / n + 0.06, x, y - 0.4, z, yaw);
-        for (const side of [-1, 1]) {
-          const ox = Math.cos(yaw) * 0.76 * side;
-          const oz = -Math.sin(yaw) * 0.76 * side;
-          box("#B4533C", 0.2, 0.85, len / n + 0.1, x + ox, y - 0.4, z + oz, yaw);
-        }
-      }
-      box("#B9B8B2", 1.35, 0.5, 1.35, bx, terrainY(bx, bz) - 0.41, bz, yaw);
-    }
-    flush((m) => {
-      m.userData.brickStairs = true;
-      this.pickables.push(m);
-    });
+    const pts = BRICK_STAIRS.points; // 계단은 maria-hill.ts에서 만들어요
     const [lx, lz] = pts[3];
     this.addLabel(BRICK_STAIRS.label, new THREE.Vector3(lx, terrainY(lx, lz) + 2.2, lz), "lift");
 
@@ -1209,9 +1204,9 @@ export class CampusScene {
     }
     this.addLabel(LIBRARY_RAMP.label, new THREE.Vector3(rx, terrainY(rx, rz1) + 2, rz1), "lift");
 
-    // 다솜길 야외 테이블
-    for (const [x, z] of [[8.7, -5.3], [11.2, -5.3], [13.7, -5.3], [16.2, -5.3], [12.4, -2.7], [14.9, -2.7], [17.4, -2.7]] as Pt[]) this.addTable(x, z, 0);
-    for (const [x, z] of [[-1.3, -11.4], [0.9, -11.4], [3.1, -11.4]] as Pt[]) this.addTable(x, z, 0);
+    // 다솜길 야외 테이블: 차도 남쪽 난간 안쪽 두 줄, 나무 사이, 학생미래인재관 정문 건너편 보도 (사진 4008·4011·4012)
+    const spots: Pt[] = [[13, -2.2], [15.5, -2.2], [12.7, 0.3], [15.2, 0.3], [12.6, 2.8], [15.1, 2.8], [17.6, 0.1], [3.3, -3.9], [5.8, -3.6]];
+    for (const [x, z] of spots) this.addTable(x, z, 0, 0, "#6B5847");
 
     flush();
   }
@@ -1471,11 +1466,20 @@ export class CampusScene {
       // 단상 위를 걸을 수 있게: 판, 앞쪽 낮은 두 단, 난간과 글자 자리
       const at = (u: number, v: number): Pt => [cx + u * Math.cos(yaw) + v * Math.sin(yaw), cz - u * Math.sin(yaw) + v * Math.cos(yaw)];
       const rect = (u0: number, v0: number, u1: number, v1: number): Pt[] => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
-      this.flats.push({ poly: rect(-W / 2, -D / 2, W / 2, D / 2 + 0.05), y: top, step: true });
+      this.flats.push({ poly: rect(-W / 2, -D / 2, W / 2, D / 2 - 0.3), y: top, step: true });
+      // 낮은 두 단도 무대 앞선을 따라 휘어요
+      const front = (v: number, u: number) => v - 0.35 + 0.35 * (1 - (u / (W / 2)) ** 2);
       for (const k of [1, 2]) {
-        const v = D / 2 - 0.02 + (k - 1) * 0.36;
-        box("#6B584D", W - 0.4, drop - k * 0.18, 0.38, 0, -drop, v + 0.19);
-        this.flats.push({ poly: rect(-W / 2 + 0.2, v, W / 2 - 0.2, v + 0.38), y: top - k * 0.18, step: true });
+        const v = D / 2 + k * 0.36;
+        const us = Array.from({ length: 11 }, (_, i) => (i / 5 - 1) * (W / 2 - 0.3));
+        const edge = us.map((u): Pt => [u, front(v, u)]);
+        const back = us.map((u): Pt => [u, front(v - 0.38, u)]).reverse();
+        const shape = new THREE.Shape([...edge, ...back].map(([u, w]) => new THREE.Vector2(u, -w)));
+        const g = new THREE.ExtrudeGeometry(shape, { depth: drop - k * 0.18, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2);
+        g.translate(0, -drop, 0);
+        put("#6B584D", g);
+        this.flats.push({ poly: [...edge, ...back].map(([u, w]) => at(u, w)), y: top - k * 0.18, step: true });
       }
       this.props.push(
         rect(-W / 2, -D / 2, W / 2, -D / 2 + 0.6),
@@ -2633,6 +2637,7 @@ export class CampusScene {
     for (const lf of this.lifts) {
       lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > 4, down: Math.hypot(x - lf.high.x, z - lf.high.z) > 4 };
     }
+    for (const e of this.entries) e.armed = Math.hypot(x - e.x, z - e.z) > ENTRY_R + 0.6;
     this.leftBench = this.benches.findIndex((b) => Math.hypot(x - b.x, z - b.z) < 1.05);
     const y = this.avatar.position.y;
     const far = this.camera.aspect < 0.8 ? 1.4 : 1;
@@ -2890,7 +2895,7 @@ export class CampusScene {
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !((x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(inside(HILL_TREES_CLEAR, x, z) || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -2922,6 +2927,7 @@ export class CampusScene {
       (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
       (x > -59 && x < -45 && z > -2 && z < 8) || // 성당 광장 뒤 솔숲
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
+      inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), mat("#8A5E3C"), list.length);
@@ -3515,6 +3521,16 @@ export class CampusScene {
         this.cb.onElevator(lf.cfg.id, "down");
         break;
       }
+    }
+    // 초록 동그라미에 닿으면 실내로 들어갈지 물어요
+    for (const e of this.entries) {
+      const d = Math.hypot(ap.x - e.x, ap.z - e.z);
+      if (d > ENTRY_R + 0.6) e.armed = true;
+      if (!e.armed || d > ENTRY_R || (goal !== null && Math.hypot(goal.x - e.x, goal.z - e.z) > ENTRY_R + 0.6)) continue;
+      e.armed = false;
+      this.target = null;
+      this.queue = [];
+      this.cb.onEnter(e.id);
     }
 
     const { legs, shins, arms, body, wheels } = this.rig;

@@ -469,7 +469,7 @@ export const BUILDINGS: Building[] = [
     ],
     floors: 3,
     heightNote: "옥상 출입 가능(흡연 구역)",
-    front: [-18.25, -13.35], // 3층 출입구로 내려가는 진입로 앞 (사진 4154, 2026-12-28)
+    front: [-18.1, -11.6], // 3층 출입구로 이어지는 통로 위 (사진 4154, 2026-12-29)
     wall: "#F1F0EB",
     roof: "#E3DED4",
   },

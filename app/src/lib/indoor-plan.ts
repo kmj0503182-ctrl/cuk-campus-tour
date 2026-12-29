@@ -189,3 +189,9 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     chairs: [],
   },
 };
+
+// 바깥 투어에서 실내로 들어가는 초록 동그라미(출입문 앞, 월드 좌표). 실내를 새로 만들면 여기에도 한 줄 더해요.
+export const INDOOR_ENTRIES: { id: string; at: [number, number]; ask: string }[] = [
+  { id: "library", at: [32.2, -39.2], ask: "중앙도서관 2층으로 입장하시겠습니까?" },
+  { id: "bambino", at: [-17.8, -8.7], ask: "밤비노관 3층 휴게실로 입장하시겠습니까?" },
+];
