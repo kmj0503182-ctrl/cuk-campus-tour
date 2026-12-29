@@ -590,8 +590,8 @@ export function TourApp() {
       />
       <ElevatorDialog
         lift={liftFor}
-        onYes={() => {
-          if (liftFor) sceneRef.current?.rideElevator(liftFor.id, liftFor.dir);
+        onYes={(side) => {
+          if (liftFor) sceneRef.current?.rideElevator(liftFor.id, liftFor.dir, side);
           setLiftFor(null);
         }}
         onNo={() => {
@@ -1016,7 +1016,7 @@ function ElevatorDialog({
   onNo,
 }: {
   lift: { id: string; dir: "up" | "down" } | null;
-  onYes: () => void;
+  onYes: (side?: boolean) => void;
   onNo: () => void;
 }) {
   const ref = useDialog(lift !== null, onNo);
@@ -1033,9 +1033,14 @@ function ElevatorDialog({
         <button type="button" className="ct-cancel" onClick={onNo}>
           아니요
         </button>
-        <button type="button" className="ct-lift-yes" onClick={onYes} autoFocus>
+        <button type="button" className="ct-lift-yes" onClick={() => onYes()} autoFocus>
           {down ? (cfg.yesDown ?? "네, 1층으로 이동") : (cfg.yesUp ?? "네, 4층으로 이동")}
         </button>
+        {!down && cfg.side && (
+          <button type="button" className="ct-lift-yes" onClick={() => onYes(true)}>
+            {cfg.side.yes}
+          </button>
+        )}
       </div>
     </dialog>
   );

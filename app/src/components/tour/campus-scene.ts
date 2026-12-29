@@ -364,7 +364,7 @@ export class CampusScene {
   private ray = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
   private texCache = new Map<string, { map: THREE.Texture; glow: THREE.Texture }>();
-  private lifts: { cfg: Lift; low: THREE.Vector3; high: THREE.Vector3; armed: { up: boolean; down: boolean } }[] = [];
+  private lifts: { cfg: Lift; low: THREE.Vector3; high: THREE.Vector3; side?: THREE.Vector3; armed: { up: boolean; down: boolean } }[] = [];
   private entries: { id: string; x: number; z: number; armed: boolean }[] = []; // 실내로 들어가는 초록 동그라미
   private stairZones: {
     cfg: Stair;
@@ -1059,7 +1059,9 @@ export class CampusScene {
       high = exitToward(poly, [(ca[0] + cb[0]) / 2, (ca[1] + cb[1]) / 2]);
     } else high = this.levelExit(anchor, cfg.lowLevel + 1);
     const low = cfg.lowAt ? at(cfg.lowAt) : this.levelExit(anchor, cfg.lowLevel);
-    this.lifts.push({ cfg, low, high, armed: { up: true, down: true } });
+    const side = cfg.side && at(cfg.side.at);
+    this.lifts.push({ cfg, low, high, side, armed: { up: true, down: true } });
+    if (cfg.side && side) this.addLabel(cfg.side.label, new THREE.Vector3(side.x, side.y + 2.9, side.z), "lift");
 
     this.addLabel(cfg.highLabel, new THREE.Vector3(high.x, high.y + 2.6, high.z), "lift");
     if (cfg.bridge) {
@@ -1094,9 +1096,10 @@ export class CampusScene {
 
   // 엘리베이터(파랑)와 실내를 둘러볼 수 있는 건물(초록)의 출입문 앞 바닥 표시. 계단 위 높이를 알아야 해서 시설을 다 놓은 뒤에 그려요
   private buildEntries() {
-    for (const p of this.lifts.flatMap((l) => [l.low, l.high])) {
+    const pads = this.lifts.flatMap((l) => [{ p: l.low, r: LIFT_R }, { p: l.high, r: LIFT_R }, ...(l.side ? [{ p: l.side, r: l.cfg.side!.r }] : [])]);
+    for (const { p, r } of pads) {
       if (!this.onBridge(p)) p.y = this.surfaceY(p.x, p.z);
-      const pad = new THREE.Mesh(new THREE.CircleGeometry(LIFT_R, 24), new THREE.MeshBasicMaterial({ color: "#3B78C2", transparent: true, opacity: 0.45, depthWrite: false }));
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(r, 24), new THREE.MeshBasicMaterial({ color: "#3B78C2", transparent: true, opacity: 0.45, depthWrite: false }));
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(p.x, p.y + 0.11, p.z);
       this.scene.add(pad);
@@ -2585,13 +2588,25 @@ export class CampusScene {
       if (v === undefined) shun.set(k, (v = this.avoided(min[0] + c, min[1] + r)));
       return v;
     };
-    while (open.length && guard++ < 40000) {
+    // 도착점 바로 옆 칸이라도 난간 너머면 조금 더 찾아보고, 그래도 없으면 처음 닿은 옆 칸으로 가요
+    const arrive = (c: number, r: number) => {
+      came.set(key(gc, gr), key(c, r));
+      g.set(key(gc, gr), (g.get(key(c, r)) ?? 0) + Math.hypot(c - gc, r - gr));
+      found = true;
+    };
+    let beside: [number, number] | null = null;
+    let limit = 40000;
+    while (open.length && guard++ < limit) {
       const [, c, r] = pop();
-      if (Math.abs(c - gc) <= 1 && Math.abs(r - gr) <= 1) {
-        came.set(key(gc, gr), key(c, r));
-        g.set(key(gc, gr), (g.get(key(c, r)) ?? 0) + Math.hypot(c - gc, r - gr));
-        found = true;
-        break;
+      if (Math.abs(c - gc) <= 1 && Math.abs(r - gr) <= 1 && !(c === gc && r === gr && beside)) {
+        if (this.segmentOk({ x: min[0] + c, z: min[1] + r }, to)) {
+          arrive(c, r);
+          break;
+        }
+        if (!beside) {
+          beside = [c, r];
+          limit = Math.min(limit, guard + 1500);
+        }
       }
       const gc0 = g.get(key(c, r)) ?? 0;
       const y0 = yAt(c, r);
@@ -2617,6 +2632,7 @@ export class CampusScene {
         }
       }
     }
+    if (!found && beside) arrive(...beside);
     if (!found) return [to];
     this.lastPath = { found: true, length: g.get(key(gc, gr)) ?? 0 };
     const cells: THREE.Vector3[] = [];
@@ -2669,8 +2685,8 @@ export class CampusScene {
     for (const lf of this.lifts) {
       if (lf.cfg.sameLevel) continue;
       if (up ? lf.cfg.lowLevel !== here : lf.cfg.lowLevel + 1 !== here) continue;
-      const enter = up ? lf.low : lf.high;
-      const leave = up ? lf.high : lf.low;
+      const enter = up ? lf.low : this.upperDoor(lf, ap);
+      const leave = up ? this.upperDoor(lf, dest) : lf.low;
       const cost = flat(ap, enter) + flat(leave, dest);
       if (cost < best) {
         best = cost;
@@ -2687,7 +2703,14 @@ export class CampusScene {
       return;
     }
     this.pending = dest.clone();
-    this.walkPath(this.findPath(ap, (up ? pick.low : pick.high).clone()));
+    this.walkPath(this.findPath(ap, (up ? pick.low : this.upperDoor(pick, ap)).clone()));
+  }
+
+  // 위층 문이 둘이면 p에서 가까운 쪽. 휠체어는 문 앞에 단이 없는 옆문을 써요
+  private upperDoor(lf: (typeof this.lifts)[number], p: { x: number; z: number }) {
+    if (!lf.side) return lf.high;
+    const d = (e: THREE.Vector3) => Math.hypot(e.x - p.x, e.z - p.z);
+    return this.onWheels || d(lf.side) < d(lf.high) ? lf.side : lf.high;
   }
 
   // 나무나 시설물 위를 눌렀으면 그 옆의 설 수 있는 자리로 바꿔요
@@ -2755,7 +2778,7 @@ export class CampusScene {
     this.lookYaw = spot.yaw;
     // 엘리베이터나 벤치 옆에서 시작하면 바로 묻거나 앉지 않고, 한 번 멀어진 뒤부터 반응해요
     for (const lf of this.lifts) {
-      lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > LIFT_REARM, down: Math.hypot(x - lf.high.x, z - lf.high.z) > LIFT_REARM };
+      lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > LIFT_REARM, down: [lf.high, lf.side].every((e) => !e || Math.hypot(x - e.x, z - e.z) > LIFT_REARM) };
     }
     for (const e of this.entries) e.armed = Math.hypot(x - e.x, z - e.z) > ENTRY_R + 0.6;
     this.leftBench = this.benches.findIndex((b) => Math.hypot(x - b.x, z - b.z) < 1.05);
@@ -2771,10 +2794,11 @@ export class CampusScene {
     return { x: this.avatar.position.x, z: this.avatar.position.z };
   }
 
-  rideElevator(liftId: string, dir: "up" | "down") {
+  rideElevator(liftId: string, dir: "up" | "down", side = false) {
     const lf = this.lifts.find((l) => l.cfg.id === liftId);
     if (!lf) return;
-    const to = dir === "up" ? lf.high : lf.low;
+    const main = this.pending || this.onWheels ? this.upperDoor(lf, this.pending ?? lf.high) : lf.high;
+    const to = dir === "down" ? lf.low : side && lf.side ? lf.side : main;
     this.standUp(false);
     this.avatar.position.copy(to);
     this.target = null;
@@ -3628,8 +3652,9 @@ export class CampusScene {
       const dLow = Math.hypot(ap.x - lf.low.x, ap.z - lf.low.z);
       // 다리 지붕 위 승강기는 바로 아래 계단을 지날 때 반응하지 않아요
       const dHigh = this.onBridge(ap) === this.onBridge(lf.high) ? Math.hypot(ap.x - lf.high.x, ap.z - lf.high.z) : Infinity;
+      const dSide = lf.side && !this.onBridge(ap) ? Math.hypot(ap.x - lf.side.x, ap.z - lf.side.z) : Infinity;
       if (dLow > LIFT_REARM) lf.armed.up = true;
-      if (dHigh > LIFT_REARM) lf.armed.down = true;
+      if (dHigh > LIFT_REARM && dSide > LIFT_REARM) lf.armed.down = true;
       // 다른 곳으로 가는 길에 지나칠 때는 멈추지 않아요
       const passing = (e: THREE.Vector3) => goal !== null && Math.hypot(goal.x - e.x, goal.z - e.z) > LIFT_REARM;
       if (lf.armed.up && !passing(lf.low) && dLow < LIFT_R && lvNow === lf.cfg.lowLevel) {
@@ -3639,7 +3664,8 @@ export class CampusScene {
         this.cb.onElevator(lf.cfg.id, "up");
         break;
       }
-      if (lf.armed.down && !passing(lf.high) && dHigh < LIFT_R && lvNow === lf.cfg.lowLevel + (lf.cfg.sameLevel ? 0 : 1)) {
+      const atHigh = (dHigh < LIFT_R && !passing(lf.high)) || (lf.side && dSide < lf.cfg.side!.r && !(goal && Math.hypot(goal.x - lf.side.x, goal.z - lf.side.z) > lf.cfg.side!.r + 0.2));
+      if (lf.armed.down && atHigh && lvNow === lf.cfg.lowLevel + (lf.cfg.sameLevel ? 0 : 1)) {
         lf.armed.down = false;
         this.target = null;
         this.queue = [];

@@ -135,17 +135,21 @@ export function buildGlassBridge(kit: FacadeKit, t: DetailTools) {
             box(f, "#6F868D", u, h + 0.06, 0.095, 0.5, 0.7, 0.03);
           }
     });
-    // 둥근 금속 지붕을 인 벽돌 집
+    // 둥근 금속 지붕 아래 옆문: 뒷문과 같은 공간이고 컨벤션센터 엘리베이터와 이어져요
     const [x0, x1, z0, z1] = [-39.5, -37.75, 33.45, 35.2];
     const lo = ground(-38.6, 34) - 0.4;
     const eave = y + 1.72; // 컨벤션센터 지붕보다 낮게
     plate(dark, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo, eave);
     block(x0, x1, z0, z1);
     const s = frame([x0, z0], [x0, z1], [-1, 0]);
+    // 돌길에서 바로 들어가는 유리 여닫이문. 컨벤션센터 안으로 이어져요
     const du = s.u(x0, 34.1);
-    box(s, "#D5D8D8", du, y, 0.02, 0.8, 1.62, 0.05);
-    box(s, "#8FA9B0", du, y + 0.06, 0.05, 0.66, 1.48, 0.02);
-    box(s, "#5B6063", du + 0.24, y + 0.6, 0.08, 0.03, 0.4, 0.04);
+    box(s, "#D5D8D8", du, y - 0.05, 0.02, 1.2, 1.69, 0.05);
+    for (const k of [-1, 1]) {
+      box(s, "#8FA9B0", du + k * 0.28, y + 0.02, 0.05, 0.5, 1.54, 0.02);
+      box(s, "#1F4E9E", du + k * 0.28, y + 0.72, 0.065, 0.5, 0.07, 0.01);
+      box(s, "#5B6063", du + k * 0.06, y + 0.5, 0.08, 0.03, 0.5, 0.04);
+    }
     const r = 1.55;
     const half = (x1 - x0) / 2 + 0.3;
     const cut = Math.sqrt(r * r - half * half);
