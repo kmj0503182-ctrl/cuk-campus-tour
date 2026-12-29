@@ -126,14 +126,14 @@
 
 .ct-top-actions { display: flex; gap: 8px; align-items: center; }
 
-.ct-mood {
+.ct-season {
   display: flex;
   padding: 4px;
   border-radius: 999px;
   background: var(--ct-paper);
   box-shadow: 0 6px 20px rgb(31 36 51 / 0.12);
 }
-.ct-mood button {
+.ct-season button {
   border: 0;
   background: transparent;
   color: var(--ct-ink);
@@ -145,7 +145,24 @@
   min-height: 40px;
   transition: background 0.2s;
 }
-.ct-mood button[aria-pressed="true"] { background: var(--ct-navy); color: #fff; }
+.ct-season button[aria-pressed="true"] { background: var(--ct-navy); color: #fff; }
+.ct-season-pick {
+  display: none;
+  appearance: none;
+  min-height: 46px;
+  padding: 0 32px 0 16px;
+  border: 0;
+  border-radius: 999px;
+  color: var(--ct-navy);
+  background: var(--ct-paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5' fill='none' stroke='%230b2a6f' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") right 13px center / 11px no-repeat;
+  box-shadow: 0 6px 20px rgb(31 36 51 / 0.12);
+  font-weight: 700;
+  font-size: 1rem;
+}
+@media (max-width: 560px) {
+  .ct-season { display: none; }
+  .ct-season-pick { display: block; }
+}
 
 .ct-help-btn {
   width: 46px;
@@ -543,7 +560,7 @@
   .ct-brand-text strong { font-size: 1rem; }
   .ct-brand { padding: 6px 10px 6px 7px; }
   .ct-brand img { width: 32px; }
-  .ct-mood button { padding: 7px 10px; font-size: 0.85rem; }
+  .ct-season button { padding: 7px 10px; font-size: 0.85rem; }
   .ct-card {
     top: auto;
     left: 8px;
@@ -558,7 +575,6 @@
 }
 @media (max-width: 420px) {
   .ct-brand-text strong { font-size: 0.92rem; }
-  .ct-mood .ct-icon { display: none; }
 }
 @keyframes ct-rise { from { transform: translateY(24px); } to { transform: none; } }
 
@@ -879,7 +895,7 @@
 /* 긴 설명은 줄 끝까지 채워요. 짧은 안내만 마지막 줄이 한 낱말로 남지 않게 다듬어요 */
 .ct-root :is(.ct-toast, .ct-start-actions, .ct-lift-desc, .ct-photo-note, .ct-legend) { text-wrap: pretty; }
 .ct-dialog h2 { text-wrap: balance; }
-.ct-brand-text strong, .ct-mood button, .ct-nav-toggle, .ct-dock button, .ct-tools button, .ct-form-actions button { white-space: nowrap; }
+.ct-brand-text strong, .ct-season button, .ct-nav-toggle, .ct-dock button, .ct-tools button, .ct-form-actions button { white-space: nowrap; }
 .ct-icon { display: inline-block; vertical-align: -0.24em; }
 .ct-x, .ct-card-close { flex: none; display: inline-grid; place-items: center; padding: 0; }
 .ct-write-btn { display: flex; align-items: center; gap: 7px; }
@@ -900,7 +916,6 @@
   .ct-brand { gap: 6px; padding-right: 9px; }
   .ct-brand img { width: 28px; }
   .ct-top, .ct-top-actions { gap: 6px; }
-  .ct-mood button { padding: 7px 8px; }
   .ct-dialog { padding: 18px 16px; }
   .ct-indoor-head button { padding: 0 10px; font-size: 0.84rem; }
   .ct-indoor-head h2 { padding: 11px 10px; font-size: 0.92rem; }
@@ -957,9 +972,9 @@
   --ct-ink-soft: #000;
   --ct-line: #000;
 }
-.ct-root[data-contrast="high"] :is(.ct-brand, .ct-mood, .ct-nav-list, .ct-legend, .ct-card, .ct-dialog, .ct-indoor-info, .ct-indoor-head h2) { background: #fff; color: #000; border: 2px solid #000; }
+.ct-root[data-contrast="high"] :is(.ct-brand, .ct-season, .ct-season-pick, .ct-nav-list, .ct-legend, .ct-card, .ct-dialog, .ct-indoor-info, .ct-indoor-head h2) { background: #fff; color: #000; border: 2px solid #000; }
 .ct-root[data-contrast="high"] .ct-brand { color: #00104a; }
-.ct-root[data-contrast="high"] .ct-mood button[aria-pressed="true"] { background: #00104a; }
+.ct-root[data-contrast="high"] .ct-season button[aria-pressed="true"] { background: #00104a; }
 .ct-root[data-contrast="high"] :is(.ct-write-btn, .ct-menu-btn[aria-expanded="true"], .ct-card-cta, .ct-lift-yes, .ct-nav-toggle) { background: #00104a; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px #000; }
 .ct-root[data-contrast="high"] :is(.ct-dock-btn:not([aria-expanded="true"]), .ct-card-link, .ct-indoor-photo, .ct-help-btn, .ct-first) { background: #fff; color: #000; border: 2px solid #000; box-shadow: none; }
 .ct-root[data-contrast="high"] .ct-privacy { background: #fff; border: 2px solid #000; color: #000; }

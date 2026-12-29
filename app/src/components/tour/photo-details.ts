@@ -85,8 +85,9 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const rise = (z: number) => 0.03 + ((L - 0.03) * (z - end)) / (z1 - end);
     tiled(red, sheet(x0, x1, end, z1, (_, z) => rise(z), 0.5), 0.95);
     tiled(red, sheet(-39.9, -36.4, z0, 10.35, 0.05), 0.95);
-    drape("#7E8385", -39.9, -36.4, 10.35, 10.6, 0.055); // 배수로 덮개
-    for (let x = -39.8; x < -36.5; x += 0.14) drape("#4E5254", x, x + 0.05, 10.39, 10.56, 0.06);
+    tiled(red, sheet(-42, -39.9, 6.9, 10.35, 0.05), 0.95); // 광장 옆 보행로 들머리 (pinewood.ts)
+    drape("#7E8385", -42, -36.4, 10.35, 10.6, 0.055); // 배수로 덮개
+    for (let x = -41.9; x < -36.5; x += 0.14) drape("#4E5254", x, x + 0.05, 10.39, 10.56, 0.06);
     walkways.push({ pts: [[cx, z0], [cx, z1]], half: half - 0.2, lift: 0.04, liftTo: L, tread: 0.2 });
     walkways.push({ pts: [[cx, z1], [cx, end]], half, lift: L, liftTo: 0.03 });
     const n = Math.round((z0 - z1) / 0.2);
@@ -136,10 +137,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       const trunk = new THREE.CylinderGeometry(0.05, 0.09, 2.6, 6);
       trunk.translate(bx, y + 1.3, z);
       put("#6E5240", trunk);
-      const g = new THREE.IcosahedronGeometry(s, 0);
-      g.scale(0.85, 1.35, 0.85);
-      g.translate(bx, y + 2.9, z);
-      put(z === -1.6 ? "#9AA067" : "#B0905C", g);
+      ctx.leafy.push([bx, y + 2.9, z, s * 0.85, s * 1.35]);
     }
     for (const z of [-3.3, -2.2, -1, 0.15]) for (const s of [-1, 1]) bollard(bx + s * 0.2, z, rise(z));
     // 니콜스관 벽 앞 화단: 돌과 나무
@@ -150,42 +148,6 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       if (k % 2 === 0) bush(-36.45, z - 0.35, 0.3, k % 4 ? "#7A7046" : "#5F8A4C");
     }
     block(x1 + 0.1, -35.9, 2.4, 8.6);
-    // 믿음의길에서 이어지는 낮은 크림색 옹벽과 난간. 그 위는 돌과 솔숲
-    const [w0, w1] = [-44.7, x0 + 0.05];
-    for (let x = w0; x < w1 - 0.01; x += 0.8) {
-      const c = Math.min(x + 0.4, w1 - 0.4);
-      const y = ground(c, 8.15);
-      cube("#DDD5BF", c, y - 0.2, 8.15, 0.81, 0.62, 0.26);
-      for (const h of [0.58, 0.72]) cube("#B9C0C4", c, y + h, 8.15, 0.81, 0.03, 0.03);
-      cube("#B9C0C4", c, y + 0.4, 8.15, 0.035, 0.34, 0.035);
-    }
-    // 옹벽 위로 두 단 쌓인 바위. 성당 쪽으로 갈수록 낮아져요 (파노라마 4139)
-    for (let x = -58.4; x < w1 - 0.3; x += 0.78) {
-      const s = x < -54 ? 0.75 : 1;
-      rock(x, 7.5, (0.38 + rand(x) * 0.12) * s, Math.round(x * 3), 0.1);
-      rock(x + 0.4, 6.95, (0.4 + rand(x * 5) * 0.14) * s, Math.round(x * 3) + 1, 0.42 * s);
-    }
-    block(-58.9, w1, 6.6, 7.95);
-    block(w0, w1, 7.9, 8.3);
-    drape("#7F9A62", -46, x0 - 0.65, -8.6, 7.4, 0.03);
-    const pine = (x: number, z: number, s: number) => {
-      const y = ground(x, z);
-      const trunk = new THREE.CylinderGeometry(0.07 * s, 0.12 * s, 2.3 * s, 6);
-      trunk.translate(x, y + 1.15 * s, z);
-      put("#8A5A40", trunk);
-      cube("#C9A766", x, y + 0.5 * s, z, 0.24 * s, 0.22 * s, 0.24 * s); // 겨울 짚 싸개
-      [[0, 2.5, 0, 0.8], [0.45, 2.15, 0.2, 0.55], [-0.4, 2.0, -0.25, 0.5]].forEach(([ox, oy, oz, r], k) => {
-        const g = new THREE.IcosahedronGeometry(r * s, 0);
-        g.scale(1.15, 0.55, 1.15);
-        g.translate(x + ox * s, y + oy * s, z + oz * s);
-        put(k ? "#4F7A4E" : "#446E48", g);
-      });
-      ctx.post(x, z, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
-    };
-    for (const [x, z, s] of [[-41.4, 6.1, 1], [-43.2, 5.2, 1.15], [-41, 3.4, 1.1], [-44.6, 2.9, 1], [-42.6, 1.4, 1.2], [-41.1, -0.6, 1], [-44, -1.4, 1.1], [-42.3, -3.3, 1.05], [-41.2, -5.6, 1.1], [-44.2, -5.2, 1]]) pine(x, z, s);
-    // 광장 뒤 솔숲은 성당 쪽까지 이어져요 (파노라마 4139)
-    drape("#7F9A62", -59, -46, -1.6, 7.4, 0.03);
-    for (const [x, z, s] of [[-46.6, 5.4, 1.15], [-48.4, 3.6, 1.2], [-49.8, 5.3, 1.05], [-50.6, 1.6, 1.2], [-53.6, 4.6, 1.1], [-54.6, 1.8, 1.15], [-56.2, 5, 0.95], [-47.4, 0.6, 1.1], [-57.6, 2.6, 0.95]]) pine(x, z, s);
     // 계단 오른쪽 모퉁이의 큰 바위 (파노라마 4139)
     drape("#8B7F5C", -35.7, -32.9, 9.55, 10.55, 0.045);
     for (let k = 0; k < 6; k++) {

@@ -2,6 +2,7 @@
 // 위치는 사진 속 배경을 위성지도와 맞춰 잡은 어림값이에요 (2026-12-24).
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
+import { buildPinewood } from "./pinewood";
 import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
 
@@ -61,16 +62,12 @@ export function buildAccessDetails(kit: FacadeKit) {
     const v = Math.sin(n * 91.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  // 두 갈래로 벌어진 나무(줄기 + 덩어리 잎)
-  const tree = (x: number, z: number, s: number, hex: string) => {
+  const tree = (x: number, z: number, s: number) => {
     const y = ground(x, z);
     const t = new THREE.CylinderGeometry(0.06 * s, 0.1 * s, 1.1 * s, 5);
     t.translate(x, y + 0.5 * s, z);
     put("#7A5238", t);
-    const a = new THREE.IcosahedronGeometry(0.75 * s, 0);
-    a.scale(1, 0.85, 1);
-    a.translate(x, y + 1.55 * s, z);
-    put(hex, a);
+    ctx.leafy.push([x, y + 1.55 * s, z, 0.75 * s, 0.64 * s]);
     ctx.post(x, z, ctx.tree(0.1 * s, 1.55 * s, 0.75 * s, 0.64 * s));
   };
   const bush = (x: number, z: number, r: number, hex = "#5F8A4C") => {
@@ -255,7 +252,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     drape("#D9B795", 4, 19.6, -40, -36.3);
     drape("#A7ABAB", dx - 1, dx + 1, -40, -28.6, 0.05);
     for (const s of [-1, 1]) for (let z = -36; z < -28.6; z += 0.8) cube("#C9CCCB", dx + s * 1.07, ground(dx + s, z + 0.4) - 0.08, z + 0.4, 0.12, 0.17, 0.79);
-    for (const [x, z, s, c] of [[9.6, -34.6, 1.1, 0], [8.2, -32.2, 1.2, 1], [10, -30.6, 0.95, 2], [6.6, -34.8, 1.15, 1], [6.2, -31.2, 1, 0], [14.9, -34.8, 1, 2], [15.3, -31.6, 1.15, 0], [14.4, -29.9, 0.9, 1]]) tree(x, z, s, ["#6FA25F", "#4F8A58", "#7DB474"][c]);
+    for (const [x, z, s] of [[9.6, -34.6, 1.1], [8.2, -32.2, 1.2], [10, -30.6, 0.95], [6.6, -34.8, 1.15], [6.2, -31.2, 1], [14.9, -34.8, 1], [15.3, -31.6, 1.15], [14.4, -29.9, 0.9]]) tree(x, z, s);
     for (let z = -35.6; z < -29.4; z += 0.9) for (const s of [-1, 1]) bush(dx + s * 1.65, z, 0.36, z > -31.5 && s > 0 ? "#C04F8C" : "#4F7F3B");
     for (const s of [-0.95, 0.95]) stopper(dx + s, -28.4, "#F1F1EC", 0.34);
     for (const s of [-0.74, 0.5]) {
@@ -344,16 +341,8 @@ export function buildAccessDetails(kit: FacadeKit) {
     put("#C2C4C4", sheet(x0, x1, 20, 21, (_, z) => 0.032 + (L - 0.03) * Math.max(0, 21 - z), 0.5));
     drape("#B9BCBD", -61.6, -45.4, 21, 22.7);
     drape("#B9BCBD", x1, -45.4, 14.6, 21, 0.03);
-    drape("#8F9193", -45.4, -38.6, 8.5, 22, 0.03);
-    // 북쪽 옹벽과 난간
-    for (let x = -59; x < -45.2; x += 0.9) {
-      const g = ground(x + 0.45, 8.2);
-      cube("#C9C2B4", x + 0.45, g - 0.2, 8.15, 0.91, 0.6, 0.3);
-      cube("#B4BABD", x + 0.45, g + 0.86, 8.15, 0.91, 0.04, 0.04);
-      cube("#B4BABD", x + 0.45, g + 0.62, 8.15, 0.91, 0.03, 0.03);
-      for (let k = 0; k < 5; k++) cube("#B4BABD", x + 0.05 + k * 0.18, g + 0.4, 8.15, k ? 0.02 : 0.04, 0.48, k ? 0.02 : 0.04);
-    }
-    block(-59, -44.6, 8, 8.3);
+    drape("#8F9193", -45.4, -38.6, 8.2, 22, 0.03);
+    // 북쪽 옹벽·난간·보행로는 pinewood.ts
     // 나무 탁자와 고리 등
     for (const x of [-56.4, -53.6, -50.8]) ctx.table(x, 18.2, 0, L, "#5B4A3E");
     for (const x of [-57.8, -52.2, -48.4]) {
@@ -441,10 +430,9 @@ export function buildAccessDetails(kit: FacadeKit) {
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
     drape("#86A36B", -35, -17.2, 9.65, 10.75);
-    const leaf = ["#C24A35", "#D8893A", "#B7392E", "#E0B13E", "#7E9A54"];
     for (let k = 0; k < 11; k++) {
       const x = -34.2 + k * 1.6;
-      tree(x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14, leaf[k % 5]);
+      tree(x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14);
       for (const o of [0, 0.7]) {
         const r = new THREE.DodecahedronGeometry(0.2 + rand(k + o * 9) * 0.08, 0);
         r.scale(1.5, 0.75, 0.9);
@@ -575,4 +563,5 @@ export function buildAccessDetails(kit: FacadeKit) {
   const tools = { rect, block, sheet, drape, pattern, rand, bush };
   buildPhotoDetails(kit, tools);
   buildMariaHill(kit, tools);
+  if (polys.church) buildPinewood(kit, tools);
 }

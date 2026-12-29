@@ -9,6 +9,9 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { buildLeafy, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
+import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
+import type { Season } from "../../lib/season";
 import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
@@ -36,7 +39,6 @@ import {
   type Stair,
 } from "../../lib/campus-data";
 
-export type Mood = "day" | "sunset";
 export type SceneMemo = { id: number; color: string };
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
@@ -119,8 +121,10 @@ function trendY(x: number, z: number) {
   return t ? (t.a + t.bx * x + t.bz * z) / GEO.unitMeters : 0;
 }
 
+const rawY = (x: number, z: number) => tierY(x, z) + trendY(x, z);
+
 function baseY(x: number, z: number) {
-  return tierY(x, z) + trendY(x, z);
+  return gateRoadY(x, z, rawY(x, z), rawY);
 }
 
 // 대운동장 좌표: 원점 NW(34.5, -5.0), s = 북동(긴 변), t = 남서(짧은 변)
@@ -289,7 +293,6 @@ export class CampusScene {
   private clock = new THREE.Clock();
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
-  private plazaLight: THREE.PointLight;
   private sunOffset = new THREE.Vector3(60, 90, 40);
   private sideMats: THREE.MeshStandardMaterial[] = [];
   private cornices: THREE.BufferGeometry[] = [];
@@ -322,6 +325,8 @@ export class CampusScene {
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private flats: { poly: Pt[]; y: number; step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
+  private seasons!: Seasons;
+  private leafy: [number, number, number, number, number][] = []; // 낙엽수 잎 덩어리
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
@@ -411,10 +416,6 @@ export class CampusScene {
     sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400;
     this.sun.shadow.bias = -0.0006;
     this.scene.add(this.sun, this.sun.target);
-    const [px, pz] = GEO.plaza;
-    this.plazaLight = new THREE.PointLight("#FFB067", 0, 26, 1.6);
-    this.plazaLight.position.set(px, terrainY(px, pz) + 4, pz);
-    this.scene.add(this.plazaLight);
 
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
@@ -440,6 +441,7 @@ export class CampusScene {
       platforms: this.platforms,
       walkways: this.walkways,
       flats: this.flats,
+      leafy: this.leafy,
       label: (text, at) => this.addLabel(text, at, "lift"),
       table: (x, z, yaw, lift, wood) => this.addTable(x, z, yaw, lift, wood),
     });
@@ -467,6 +469,7 @@ export class CampusScene {
     this.buildEntries();
     this.buildTrees();
     this.buildForest();
+    buildLeafy(this.scene, this.leafy);
     this.buildAvatar();
     this.loadYellow();
     this.scene.add(this.memoGroup);
@@ -477,7 +480,9 @@ export class CampusScene {
     );
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker);
+    this.seasons = new Seasons(this.scene, lowEnd, this.reduced);
     this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.memoGroup, this.marker]);
+    this.seasons.patch();
 
     // 정문 바깥에서 캠퍼스를 바라보며 시작
     const start = frontPoint(BUILDINGS[0]);
@@ -492,7 +497,7 @@ export class CampusScene {
     );
     this.controls.sync();
 
-    this.setMood("day");
+    this.setSeason("spring");
 
     const el = this.renderer.domElement;
     el.addEventListener("pointerdown", this.onDown);
@@ -525,15 +530,20 @@ export class CampusScene {
       pos.setY(i, baseY(x, z) - (sunk ? 3 : 0)); // 돋운 주차장은 옹벽과 바닥판을 따로 그려요
     }
     geo.computeVertexNormals();
+    // 솔숲 바닥은 풀빛으로
+    const tint = new Float32Array(pos.count * 3).fill(1);
+    const grass = new THREE.Color("#8AA468");
+    for (let i = 0; i < pos.count; i++) if (woodsGreen(pos.getX(i), pos.getZ(i))) grass.toArray(tint, i * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(tint, 3));
     const tex = new THREE.TextureLoader().load(texture);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
-    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, vertexColors: true }));
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
     // 바깥 녹지
-    const skirt = new THREE.Mesh(new THREE.CircleGeometry(420, 48), mat("#A9D49B"));
+    const skirt = new THREE.Mesh(new THREE.CircleGeometry(420, 48), markSnow(mat("#A9D49B"), 0));
     skirt.rotation.x = -Math.PI / 2;
     const edgeLow = Math.min(...[min, max, [min[0], max[1]], [max[0], min[1]]].map(([x, z]) => trendY(x, z)), 0);
     skirt.position.set(min[0] + W / 2, edgeLow - 0.6, min[1] + D / 2);
@@ -684,7 +694,7 @@ export class CampusScene {
     const roofMat = style.panels
       ? new THREE.MeshStandardMaterial({ color: style.roofTop ?? roof, map: this.panelTexture(), roughness: 0.6 })
       : mat(style.roofTop ?? roof);
-    const mesh = new THREE.Mesh(geo, [roofMat, side]);
+    const mesh = new THREE.Mesh(geo, [markSnow(roofMat, style.panels ? 0.45 : 0.9), side]);
     mesh.position.y = base;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -737,7 +747,7 @@ export class CampusScene {
     for (const g of this.cornices) g.dispose();
     this.cornices = [];
     if (!merged) return;
-    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(merged, markSnow(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.8, side: THREE.DoubleSide }), 0.9));
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
@@ -800,8 +810,8 @@ export class CampusScene {
       const r = Math.min(sx, sz) * 0.46;
       // 낮고 넓은 팔각 지붕 위에 작은 지붕이 하나 더 얹혀요 (2026-12-28 파노라마)
       const rh = r * 0.42;
-      const dome = new THREE.Mesh(new THREE.ConeGeometry(r, rh, 8), mat(b.roof));
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, r * 0.11, 8), mat(b.roof));
+      const dome = new THREE.Mesh(new THREE.ConeGeometry(r, rh, 8), markSnow(mat(b.roof), 0.9));
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, r * 0.11, 8), markSnow(mat(b.roof), 0.9));
       cap.rotation.y = Math.PI / 8;
       cap.position.set(cx, top + rh + r * 0.03, cz);
       const neck = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.24, r * 0.24, r * 0.14, 8), mat("#6E6A5C"));
@@ -2970,17 +2980,17 @@ export class CampusScene {
   private buildPlaza() {
     // 예수성심광장: 벤치와 등불
     for (const [x, z, yaw] of [[-57, 9.1, 0], [-53, 9.1, 0], [-49, 9.1, 0], [-47.2, 12.4, -Math.PI / 2]]) this.addBench(x, z, yaw);
-    for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-59.8, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
+    for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-58.7, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
 
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !(inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(pinewoodClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
-    const crown = new THREE.InstancedMesh(geo, mat("#ffffff"), list.length);
+    const crown = new THREE.InstancedMesh(geo, markSnow(mat("#ffffff"), 1), list.length);
     const greens = ["#5E9A63", "#6FAE6C", "#4F8A58", "#7DB474", "#668F55"];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -2994,6 +3004,7 @@ export class CampusScene {
       this.addPost(x, z, this.besideSeat(x, z, treeReach(0, 1.4 * sc, 1.25 * sc, 1.56 * sc)));
     });
     crown.receiveShadow = true;
+    markLeaves(crown, 1.25);
     this.scene.add(crown);
   }
 
@@ -3006,7 +3017,7 @@ export class CampusScene {
       (x > 3 && x < 42.8 && z > -29.6 && z < -26.6) || // 지혜의길 차도
       (x > -19.9 && x < -16.4 && z > -14 && z < -9) || // 밤비노관 3층 진입로
       (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
-      (x > -59 && x < -45 && z > -2 && z < 8) || // 성당 광장 뒤 솔숲
+      pinewoodClear(x, z) || // 성당 광장 뒤 솔숲과 보행로
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
       dormDoor(x, z) ||
       inside(SMOKING_CLEAR, x, z) || // 스동 단상 아래 흡연구역
@@ -3016,7 +3027,7 @@ export class CampusScene {
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), mat("#8A5E3C"), list.length);
-    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 0), mat("#ffffff"), list.length);
+    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 0), markSnow(mat("#ffffff"), 1), list.length);
     const greens = ["#7FBF8E", "#9ACD8A", "#6FAE84", "#B4D98F", "#F2B8A0"];
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
@@ -3030,6 +3041,7 @@ export class CampusScene {
       this.addPost(x, z, this.besideSeat(x, z, treeReach(0.24 * s, 1.8 * s, 1.1 * s, 1.26 * s)));
     });
     trunk.castShadow = crown.castShadow = true;
+    markLeaves(crown, 1.1);
     this.scene.add(trunk, crown);
   }
 
@@ -3164,22 +3176,21 @@ export class CampusScene {
   }
 
   // ---------- 공개 메서드 ----------
-  setMood(mood: Mood) {
-    const day = mood === "day";
-    const sky = new THREE.Color(day ? "#CFE8F5" : "#F4B79C");
+  setSeason(season: Season) {
+    const look = LOOKS[season];
+    const sky = new THREE.Color(look.sky);
     this.scene.background = sky;
     this.scene.fog = new THREE.Fog(sky, 140, 330);
-    this.hemi.color.set(day ? "#FFFFFF" : "#FFD2B8");
-    this.hemi.groundColor.set(day ? "#A8D5A2" : "#B48FA0");
-    this.hemi.intensity = day ? 1.6 : 1.45;
-    this.sun.color.set(day ? "#FFF4E0" : "#FF9A62");
-    this.sun.intensity = day ? 2.6 : 2.5;
-    this.sunOffset.set(day ? 60 : -80, day ? 90 : 45, day ? 40 : 35);
+    this.hemi.color.set(look.hemi);
+    this.hemi.groundColor.set(look.hemiGround);
+    this.hemi.intensity = look.hemiPower;
+    this.sun.color.set(look.sun);
+    this.sun.intensity = look.sunPower;
+    this.sunOffset.set(...look.sunAt);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
-    for (const m of this.sideMats) m.emissiveIntensity = day ? 0 : 1.1;
-    this.lampMat.emissiveIntensity = day ? 0.15 : 2.4;
-    this.plazaLight.intensity = day ? 0 : 55;
-    this.container.dataset.mood = mood;
+    for (const m of this.sideMats) m.emissiveIntensity = look.glow;
+    this.lampMat.emissiveIntensity = look.lamp;
+    this.seasons.set(season);
   }
 
   focusBuilding(id: string) {
@@ -3295,6 +3306,7 @@ export class CampusScene {
     this.resizeObs.disconnect();
     this.controls.dispose();
     this.seeThrough.dispose();
+    this.seasons.dispose();
     this.fit.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) {
@@ -3661,6 +3673,7 @@ export class CampusScene {
       (this.marker.material as THREE.MeshBasicMaterial).opacity = this.markerLife * 0.8;
     }
 
+    this.seasons.update(dt, this.controls.target);
     // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
     const turning = !this.fp && this.controls.moving;
     this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced, turning);

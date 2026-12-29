@@ -1,6 +1,7 @@
 // 정문에서 대운동장·콘서트홀로 이어지는 진리의길과 그 둘레 시설.
 // 길 중심선은 네이버 위성지도·거리뷰(2025-11, 2026-05)를 투어 좌표에 겹쳐 읽은 값이에요 (2026-12-24).
 import * as THREE from "three";
+import { markLeaves, markSnow } from "./seasons";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HILL_GATE } from "./maria-hill";
 
@@ -405,7 +406,7 @@ export function buildRoads(ctx: RoadContext) {
     trunk.setMatrixAt(i, m);
     ctx.post(t.x, t.z, t.pine ? 0.75 * t.s : ctx.tree(0.17, 1.9 * t.s, 1.05 * t.s, 1.1 * t.s));
   });
-  const leaf = new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 });
+  const leaf = markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1);
   const layers = pines.length ? new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), leaf, pines.length * 2) : null;
   pines.forEach((t, i) => {
     const y = ground(t.x, t.z);
@@ -421,6 +422,7 @@ export function buildRoads(ctx: RoadContext) {
     crowns!.setMatrixAt(i, m);
     crowns!.setColorAt(i, new THREE.Color(t.red ? "#B9483C" : ["#6FA25F", "#86B066", "#C98A4A"][i % 3]));
   });
+  if (crowns) markLeaves(crowns, 1.05);
   for (const o of [trunk, layers, crowns])
     if (o) {
       o.castShadow = true;

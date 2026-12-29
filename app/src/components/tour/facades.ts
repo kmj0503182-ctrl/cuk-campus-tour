@@ -231,6 +231,7 @@ export type FacadeContext = {
   floor: number;
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
+  leafy: [number, number, number, number, number][]; // 낙엽수 잎 덩어리: 가운데 x·y·z, 반지름, 세로 반지름
   flats: { poly: Pt[]; y: number; step?: boolean }[]; // 높이가 일정한 바닥
   label: (text: string, at: THREE.Vector3) => void;
   table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자

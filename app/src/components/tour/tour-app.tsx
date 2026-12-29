@@ -20,7 +20,8 @@ import {
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
 import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
-import type { CampusScene, Mood, Spot } from "./campus-scene";
+import type { CampusScene, Spot } from "./campus-scene";
+import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
 import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
@@ -38,6 +39,7 @@ const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
   { id: "wheel", name: "휠체어", note: "노랑 옷" },
 ];
 const LOOK_KEY = "cuk-tour-look";
+const SEASON_KEY = "cuk-tour-season";
 const SPOT_KEY = "cuk-tour-spot";
 const NEAR_START = 5; // 정문 시작 자리에서 이만큼(칸) 안이면 따로 묻지 않아요
 
@@ -101,7 +103,7 @@ export function TourApp() {
   const stageRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CampusScene | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const [mood, setMood] = useState<Mood>("day");
+  const [season, setSeason] = useState<Season>("spring"); // 화면이 열리면 지난번에 고른 계절이나 지금 계절로 바꿔요
   const [activeId, setActiveId] = useState<string | null>(null);
   const [navOpen, setNavOpen] = useState(true);
   const [dialog, setDialog] = useState<DialogKind>(null);
@@ -189,6 +191,26 @@ export function TourApp() {
     };
   }, [openBuilding]);
 
+  // 고른 계절이 있으면 그 계절로, 없으면 오늘 날짜의 계절로 시작해요
+  useEffect(() => {
+    let saved: string | null = null;
+    try {
+      saved = window.localStorage.getItem(SEASON_KEY);
+    } catch {
+      // 저장소를 쓸 수 없으면 오늘 계절로 시작해요
+    }
+    setSeason(SEASONS.find((s) => s.id === saved)?.id ?? seasonOf(new Date()));
+  }, []);
+
+  const pickSeason = (next: Season) => {
+    setSeason(next);
+    try {
+      window.localStorage.setItem(SEASON_KEY, next);
+    } catch {
+      // 기억하지 못해도 이번 산책에는 그대로 적용돼요
+    }
+  };
+
   // 지난번에 고른 캐릭터와 옷을 이 기기에서 기억해요
   useEffect(() => {
     try {
@@ -263,8 +285,8 @@ export function TourApp() {
   const backToStage = () => stageRef.current?.focus({ preventScroll: true });
 
   useEffect(() => {
-    sceneRef.current?.setMood(mood);
-  }, [mood, status]);
+    sceneRef.current?.setSeason(season);
+  }, [season, status]);
 
   useEffect(() => {
     sceneRef.current?.setMemos(memos.map((m) => ({ id: m.id, color: m.color })));
@@ -346,7 +368,7 @@ export function TourApp() {
   }, []);
 
   return (
-    <div className="ct-root" data-mood={mood} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined} data-text={view.text} data-contrast={view.contrast ? "high" : undefined}>
+    <div className="ct-root" data-season={season} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined} data-text={view.text} data-contrast={view.contrast ? "high" : undefined}>
       <div
         ref={stageRef}
         className="ct-stage"
@@ -379,14 +401,21 @@ export function TourApp() {
           </span>
         </a>
         <div className="ct-top-actions">
-          <div className="ct-mood" role="group" aria-label="캠퍼스 분위기">
-            <button type="button" aria-pressed={mood === "day"} onClick={() => setMood("day")}>
-              <Icon kind="sun" size={18} /> 낮
-            </button>
-            <button type="button" aria-pressed={mood === "sunset"} onClick={() => setMood("sunset")}>
-              <Icon kind="sunset" size={18} /> 노을
-            </button>
+          <div className="ct-season" role="group" aria-label="계절">
+            {SEASONS.map((s) => (
+              <button key={s.id} type="button" aria-pressed={season === s.id} onClick={() => pickSeason(s.id)}>
+                <Icon kind={s.id} size={18} /> {s.name}
+              </button>
+            ))}
           </div>
+          {/* 좁은 휴대폰 화면에서는 단추 네 개 대신 고르는 칸 하나로 */}
+          <select className="ct-season-pick" aria-label="계절" value={season} onChange={(e) => pickSeason(e.target.value as Season)}>
+            {SEASONS.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
           <button type="button" className="ct-help-btn" onClick={() => setDialog("help")} aria-label="조작법 안내">
             ?
           </button>
