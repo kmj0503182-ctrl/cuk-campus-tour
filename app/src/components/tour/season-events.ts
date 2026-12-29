@@ -3,9 +3,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "../../lib/season";
 
-type SeasonEvent = { season: Season; at: [number, number]; r: number; label: string; labelY: number; build: (g: THREE.Group) => THREE.MeshStandardMaterial[] };
+type SeasonEvent = { season: Season; at: [number, number]; r: number; label?: string; labelY?: number; size?: number; build: (g: THREE.Group) => THREE.MeshStandardMaterial[] };
 
-// 성당 앞 크리스마스 트리: 눈 얹힌 가지, 장식, 두 무리로 번갈아 깜빡이는 전구, 별, 선물 상자
+// 성당 현관 옆 크리스마스 트리(사진 4137, 사용자 표시): 눈 얹힌 가지, 장식, 두 무리로 번갈아 깜빡이는 전구, 별, 선물 상자
 function christmasTree(group: THREE.Group) {
   const parts = new Map<string, THREE.BufferGeometry[]>();
   const put = (hex: string, g: THREE.BufferGeometry) => {
@@ -25,7 +25,7 @@ function christmasTree(group: THREE.Group) {
   trunk.translate(0, 0.35, 0);
   put("#6E4A33", trunk);
   // [아래 높이, 층 높이, 반지름]
-  const tiers = [[0.5, 1.35, 1.25], [1.25, 1.2, 1.02], [1.95, 1.05, 0.78], [2.6, 0.95, 0.54]];
+  const tiers = [[0.45, 1.35, 0.92], [1.2, 1.2, 0.75], [1.95, 1.05, 0.57], [2.6, 0.95, 0.4]];
   tiers.forEach(([y, h, r], k) => {
     const cone = new THREE.ConeGeometry(r, h, 14);
     cone.rotateY(k * 0.4);
@@ -62,7 +62,7 @@ function christmasTree(group: THREE.Group) {
   starGeo.rotateY(Math.PI / 2); // 광장 쪽을 봐요
   starGeo.translate(0, 3.8, 0);
   // 리본 묶은 선물 상자
-  for (const [x, z, s, hex, bow] of [[1.05, 0.45, 0.36, "#C8322E", "#F2D27A"], [0.85, -0.65, 0.3, "#2F6FC4", "#F4F4F0"], [1.2, -0.1, 0.24, "#F3F1EA", "#C8322E"], [-0.1, 1.15, 0.34, "#2E7A4B", "#F2D27A"], [-0.8, 0.85, 0.27, "#E0A92E", "#C8322E"], [0.2, -1.15, 0.32, "#C8322E", "#F4F4F0"]] as [number, number, number, string, string][]) {
+  for (const [x, z, s, hex, bow] of [[0.95, 0.5, 0.36, "#C8322E", "#F2D27A"], [0.8, -0.55, 0.3, "#2F6FC4", "#F4F4F0"], [1.1, 0, 0.24, "#F3F1EA", "#C8322E"], [0.3, 0.98, 0.34, "#2E7A4B", "#F2D27A"]] as [number, number, number, string, string][]) {
     box(hex, x, 0.02, z, s, s * 0.85, s, x + z);
     box(bow, x, 0.02, z, s * 1.03, s * 0.87, s * 0.18, x + z);
     box(bow, x, 0.02, z, s * 0.18, s * 0.87, s * 1.03, x + z);
@@ -84,15 +84,39 @@ function christmasTree(group: THREE.Group) {
   return bulbs;
 }
 
+// 눈사람: 눈덩이 둘, 광장(+x)을 보는 얼굴, 나뭇가지 팔
+function snowman(group: THREE.Group) {
+  const ball = (hex: string, x: number, y: number, z: number, r: number) => {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, r > 0.1 ? 2 : 0), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.castShadow = r > 0.1;
+    group.add(m);
+  };
+  ball("#F6F9FC", 0, 0.24, 0, 0.29);
+  ball("#F6F9FC", 0, 0.64, 0, 0.2);
+  for (const z of [-0.07, 0.07]) ball("#25282B", 0.18, 0.69, z, 0.025);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.14, 6), new THREE.MeshStandardMaterial({ color: "#E2762B" }));
+  nose.rotation.z = -Math.PI / 2;
+  nose.position.set(0.25, 0.63, 0);
+  group.add(nose);
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.34, 5), new THREE.MeshStandardMaterial({ color: "#6E4A33" }));
+    arm.rotation.x = s * 1;
+    arm.position.set(0, 0.42, s * 0.36);
+    group.add(arm);
+  }
+  return [];
+}
+
 export const EVENTS: SeasonEvent[] = [
-  { season: "winter", at: [-56.7, 11.8], r: 1.35, label: "겨울의 가톨릭대: 크리스마스 트리", labelY: 4.7, build: christmasTree },
+  { season: "winter", at: [-62.85, 13.2], r: 0.62, size: 0.58, label: "겨울의 가톨릭대: 크리스마스 트리", labelY: 3.1, build: christmasTree },
+  // 사진 4137에서 트리 옆과 현관 반대쪽에 서 있던 눈사람
+  { season: "winter", at: [-62.7, 14.4], r: 0.3, build: snowman },
+  { season: "winter", at: [-62.6, 7.9], r: 0.3, build: snowman },
 ];
 
-// 어느 계절이든 볼거리가 놓이는 자리인지(메모 등불을 놓지 않아요)
-export const nearEvent = (x: number, z: number, gap: number) => EVENTS.some((e) => Math.hypot(x - e.at[0], z - e.at[1]) < e.r + gap);
-
 export class SeasonEvents {
-  private list: { e: SeasonEvent; group: THREE.Group; bulbs: THREE.MeshStandardMaterial[]; label: THREE.Object3D }[];
+  private list: { e: SeasonEvent; group: THREE.Group; bulbs: THREE.MeshStandardMaterial[]; label?: THREE.Object3D }[];
   private season: Season = "spring";
 
   constructor(scene: THREE.Scene, surface: (x: number, z: number) => number, addLabel: (text: string, at: THREE.Vector3) => THREE.Object3D, private still: boolean) {
@@ -102,9 +126,10 @@ export class SeasonEvents {
       const y = surface(x, z);
       const bulbs = e.build(group);
       group.position.set(x, y, z);
+      group.scale.setScalar(e.size ?? 1);
       group.visible = false;
       scene.add(group);
-      return { e, group, bulbs, label: addLabel(e.label, new THREE.Vector3(x, y + e.labelY, z)) };
+      return { e, group, bulbs, label: e.label ? addLabel(e.label, new THREE.Vector3(x, y + (e.labelY ?? 2), z)) : undefined };
     });
   }
 
@@ -112,7 +137,7 @@ export class SeasonEvents {
     this.season = season;
     for (const { e, group, label } of this.list) {
       group.visible = e.season === season;
-      label.userData.off = !group.visible; // 다른 계절에는 이름표도 뜨지 않아요
+      if (label) label.userData.off = !group.visible; // 다른 계절에는 이름표도 뜨지 않아요
     }
   }
 

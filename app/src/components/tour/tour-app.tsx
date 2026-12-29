@@ -162,7 +162,6 @@ export function TourApp() {
             stageRef.current,
             {
               onBuilding: (id) => openBuilding(id),
-              onMemoZone: () => setDialog("browse"),
               onElevator: (id, dir) => setLiftFor({ id, dir }),
               onEnter: (id) => setEnterFor(id),
               onNotice: (text) => setToast(text),
@@ -287,10 +286,6 @@ export function TourApp() {
   useEffect(() => {
     sceneRef.current?.setSeason(season);
   }, [season, status]);
-
-  useEffect(() => {
-    sceneRef.current?.setMemos(memos.map((m) => ({ id: m.id, color: m.color })));
-  }, [memos, status]);
 
   useEffect(() => {
     sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && enterFor === null && resume === null && indoor === null && photo === null);

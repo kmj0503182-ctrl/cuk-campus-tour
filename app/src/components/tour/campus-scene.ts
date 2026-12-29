@@ -10,7 +10,8 @@ import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } fr
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
 import { ANDREA_GAP, DECK_BENCHES, andreaClear } from "./andrea";
-import { SeasonEvents, nearEvent } from "./season-events";
+import { SeasonEvents } from "./season-events";
+import { BRIDGE } from "./glass-bridge";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
@@ -34,17 +35,14 @@ import {
   STEEP_DRIVE,
   UNDERPASS,
   UPHILL_PATH,
-  memoHex,
   type Building,
   type FacadeKind,
   type Lift,
   type Stair,
 } from "../../lib/campus-data";
 
-export type SceneMemo = { id: number; color: string };
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
-  onMemoZone: () => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
   onEnter: (planId: string) => void; // 실내를 둘러볼 수 있는 건물의 초록 동그라미에 닿았을 때
   onNotice: (text: string) => void; // 잠깐 보여 줄 안내
@@ -293,7 +291,7 @@ const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 
 // 하늘색 이름표가 보이기 시작하는 거리(1칸 = 3m)
 const PLACE_LABEL_RANGE = 9;
 
-export type Spot = { x: number; z: number; yaw: number };
+export type Spot = { x: number; z: number; yaw: number; bridge?: boolean }; // bridge: 유리 다리 지붕 위
 
 export class CampusScene {
   private container: HTMLElement;
@@ -337,7 +335,7 @@ export class CampusScene {
   // 걸어서 오르내리는 좁은 길(벽돌 계단·경사로): 꺾은선 가운데줄, 반폭, 바닥 판 높이
   private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
-  private flats: { poly: Pt[]; y: number; step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
+  private flats: { poly: Pt[]; y: number | ((x: number, z: number) => number); step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
   private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
@@ -359,7 +357,6 @@ export class CampusScene {
   private pickables: THREE.Object3D[] = [];
   private ground!: THREE.Mesh;
   private solids: Pt[][] = [];
-  private memoGroup = new THREE.Group();
   private marker: THREE.Mesh;
   private markerLife = 0;
   private down = { x: 0, y: 0, t: 0 };
@@ -491,7 +488,6 @@ export class CampusScene {
     buildNeedles(this.scene, this.needles);
     this.buildAvatar();
     this.loadYellow();
-    this.scene.add(this.memoGroup);
 
     this.marker = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.75, 24),
@@ -501,7 +497,7 @@ export class CampusScene {
     this.scene.add(this.marker);
     this.events = new SeasonEvents(this.scene, (x, z) => this.surfaceY(x, z), (text, at) => this.addLabel(text, at, "lift"), this.reduced);
     this.seasons = new Seasons(this.scene, lowEnd, this.reduced);
-    this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.memoGroup, this.marker]);
+    this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.marker]);
     this.seasons.patch();
 
     // 정문 바깥에서 캠퍼스를 바라보며 시작
@@ -1055,7 +1051,8 @@ export class CampusScene {
     const at = (p: Pt) => new THREE.Vector3(p[0], terrainY(p[0], p[1]), p[1]);
     const anchor: Pt = cfg.shaftAt ?? centroid(poly);
     let high: THREE.Vector3;
-    if (cfg.highAt) high = at(cfg.highAt);
+    if (cfg.bridge) high = new THREE.Vector3(cfg.highAt![0], BRIDGE.y, cfg.highAt![1]);
+    else if (cfg.highAt) high = at(cfg.highAt);
     else if (cfg.id === "kimsuhwan" && GEO.buildings.church && GEO.buildings.andrea) {
       const ca = centroid(GEO.buildings.church);
       const cb = centroid(GEO.buildings.andrea);
@@ -1063,6 +1060,13 @@ export class CampusScene {
     } else high = this.levelExit(anchor, cfg.lowLevel + 1);
     const low = cfg.lowAt ? at(cfg.lowAt) : this.levelExit(anchor, cfg.lowLevel);
     this.lifts.push({ cfg, low, high, armed: { up: true, down: true } });
+
+    this.addLabel(cfg.highLabel, new THREE.Vector3(high.x, high.y + 2.6, high.z), "lift");
+    if (cfg.bridge) {
+      // 높은 탑 안에 있어 지붕 위 승강기 탑 대신 1층 타는 곳에 이름을 붙여요
+      this.addLabel(cfg.name, new THREE.Vector3(low.x, low.y + 2.6, low.z), "lift");
+      return;
+    }
 
     const glass = new THREE.MeshStandardMaterial({ color: "#8FC4EE", transparent: true, opacity: 0.72, roughness: 0.2, emissive: "#3B78C2", emissiveIntensity: 0.25 });
     let sx: number;
@@ -1086,13 +1090,12 @@ export class CampusScene {
     shaft.userData.buildingId = cfg.building;
     this.scene.add(shaft);
     this.addLabel(cfg.name, new THREE.Vector3(sx, base + h + 1, sz), "lift");
-    this.addLabel(cfg.highLabel, new THREE.Vector3(high.x, high.y + 2.6, high.z), "lift");
   }
 
   // 엘리베이터(파랑)와 실내를 둘러볼 수 있는 건물(초록)의 출입문 앞 바닥 표시. 계단 위 높이를 알아야 해서 시설을 다 놓은 뒤에 그려요
   private buildEntries() {
     for (const p of this.lifts.flatMap((l) => [l.low, l.high])) {
-      p.y = this.surfaceY(p.x, p.z);
+      if (!this.onBridge(p)) p.y = this.surfaceY(p.x, p.z);
       const pad = new THREE.Mesh(new THREE.CircleGeometry(LIFT_R, 24), new THREE.MeshBasicMaterial({ color: "#3B78C2", transparent: true, opacity: 0.45, depthWrite: false }));
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(p.x, p.y + 0.11, p.z);
@@ -2031,7 +2034,7 @@ export class CampusScene {
       const hit = this.onWalkway(w, x, z);
       if (hit) return hit.y;
     }
-    for (const f of this.flats) if (inside(f.poly, x, z)) return Math.max(terrainY(x, z), f.y);
+    for (const f of this.flats) if (inside(f.poly, x, z)) return typeof f.y === "number" ? Math.max(terrainY(x, z), f.y) : f.y(x, z);
     for (const f of this.platforms) if (inside(f.poly, x, z)) return terrainY(x, z) + f.lift;
     return null;
   }
@@ -2274,6 +2277,11 @@ export class CampusScene {
     return sy === null ? terrainY(x, z) : sy;
   }
 
+  // 유리 다리 지붕 위에 있는지. 바로 아래에 신데렐라 계단이 지나가서 높이로 갈라요
+  private onBridge(p: { x: number; z: number; y?: number }) {
+    return p.y !== undefined && p.y > BRIDGE.y - 0.9 && inside(BRIDGE.walk, p.x, p.z);
+  }
+
   private walkStair(id: string) {
     if (this.onWheels) {
       this.notice(STEP_NOTICE);
@@ -2433,8 +2441,8 @@ export class CampusScene {
     }
   }
 
-  private level(p: { x: number; z: number }) {
-    return levelAt(p.x, p.z);
+  private level(p: { x: number; z: number; y?: number }) {
+    return this.onBridge(p) ? 1 : levelAt(p.x, p.z);
   }
 
   // ---------- 길찾기: 1칸(약 3m) 격자 위 A* (건물·급경사는 피해요) ----------
@@ -2492,7 +2500,6 @@ export class CampusScene {
 
   private props: Pt[][] = []; // 벤치·동상처럼 작은 시설물의 바닥 자리
   private posts = new Map<number, Post[]>(); // 나무·가로등·표지판 기둥처럼 둥근 시설물. 2칸 구역별로 나눠 빨리 찾아요
-  private memoPosts: Post[] = []; // 광장의 메모 등불(메모를 새로 읽으면 바뀌어요)
   private avoid: Pt[][] = []; // 이번 길찾기에서 피할 구역
   private avoided(x: number, z: number) {
     return this.avoid.some((p) => inside(p, x, z)) || (this.onWheels && this.stepAt(x, z));
@@ -2505,7 +2512,24 @@ export class CampusScene {
     return false;
   }
 
-  private findPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
+  // 유리 다리 지붕은 돌길 끝으로만 드나들어요. 나머지 길은 땅에서 찾아요
+  private findPath(from: { x: number; z: number; y?: number }, to: THREE.Vector3): THREE.Vector3[] {
+    const [a, b] = [this.onBridge(from), this.onBridge(to)];
+    if (!a && !b) return this.groundPath(from, to);
+    const gate = new THREE.Vector3(BRIDGE.gate[0], terrainY(...BRIDGE.gate), BRIDGE.gate[1]);
+    const turn = new THREE.Vector3(BRIDGE.turn[0], BRIDGE.y, BRIDGE.turn[1]);
+    const inner = (p: { x: number }) => p.x < BRIDGE.turn[0];
+    if (a && b) {
+      this.lastPath = { found: true, length: Math.hypot(to.x - from.x, to.z - from.z) };
+      return inner(from) === inner(to) ? [to] : [turn, to];
+    }
+    const [end, path] = a ? [from, this.groundPath(gate, to)] : [to, this.groundPath(from, gate)];
+    const via = inner(end) ? [turn] : [];
+    this.lastPath.length += Math.hypot(end.x - gate.x, end.z - gate.z);
+    return a ? [...via, gate, ...path] : [...path, ...via, to];
+  }
+
+  private groundPath(from: { x: number; z: number }, to: THREE.Vector3): THREE.Vector3[] {
     this.avoid = [...NO_AUTO_ROUTE, ...this.standZones].filter((p) => !inside(p, from.x, from.z) && !inside(p, to.x, to.z));
     this.lastPath = { found: true, length: Math.hypot(to.x - from.x, to.z - from.z) };
     if (this.segmentOk(from, to)) return [to];
@@ -2668,7 +2692,7 @@ export class CampusScene {
 
   // 나무나 시설물 위를 눌렀으면 그 옆의 설 수 있는 자리로 바꿔요
   private freeSpot(p: THREE.Vector3) {
-    if (!this.blocked(p.x, p.z)) return p;
+    if (this.onBridge(p) || !this.blocked(p.x, p.z)) return p;
     for (let r = 0.2; r < 3; r += 0.2) {
       for (let k = 0; k < 16; k++) {
         const x = p.x + Math.cos((k / 16) * Math.PI * 2) * r;
@@ -2688,7 +2712,7 @@ export class CampusScene {
     const p = this.avatar.position;
     const b = this.seated ? this.benches[this.leftBench] : undefined;
     const [x, z] = b ? b.stand : [p.x, p.z];
-    return { x, z, yaw: this.fp ? this.lookYaw : this.avatar.rotation.y };
+    return { x, z, yaw: this.fp ? this.lookYaw : this.avatar.rotation.y, ...(this.onBridge(p) && { bridge: true }) };
   }
 
   // 그 자리에서 가장 가까운 곳의 이름. 이름 붙일 만한 곳이 멀면 null
@@ -2711,7 +2735,8 @@ export class CampusScene {
   // 지난번 자리로 옮겨요. 지도가 바뀌어 막힌 자리면 같은 높이의 가까운 빈 곳을 찾고, 없으면 옮기지 않아요
   resumeAt(spot: Spot): boolean {
     const ok = (x: number, z: number) => !this.blocked(x, z) && !(this.onWheels && this.stepAt(x, z));
-    let at: Pt | null = ok(spot.x, spot.z) ? [spot.x, spot.z] : null;
+    const up = !!spot.bridge && inside(BRIDGE.walk, spot.x, spot.z);
+    let at: Pt | null = up || ok(spot.x, spot.z) ? [spot.x, spot.z] : null;
     for (let r = 0.25; !at && r < 8; r += 0.25) {
       for (let k = 0; !at && k < 16; k++) {
         const x = spot.x + Math.cos((k / 16) * Math.PI * 2) * r;
@@ -2725,7 +2750,7 @@ export class CampusScene {
     this.target = null;
     this.queue = [];
     this.pending = null;
-    this.avatar.position.set(x, this.surfaceY(x, z), z);
+    this.avatar.position.set(x, up ? BRIDGE.y : this.surfaceY(x, z), z);
     this.avatar.rotation.y = spot.yaw;
     this.lookYaw = spot.yaw;
     // 엘리베이터나 벤치 옆에서 시작하면 바로 묻거나 앉지 않고, 한 번 멀어진 뒤부터 반응해요
@@ -3007,7 +3032,7 @@ export class CampusScene {
   }
 
   private buildPlaza() {
-    // 예수성심광장: 벤치와 등불
+    // 예수성심광장: 벤치와 가로등
     for (const [x, z, yaw] of [[-57, 9.1, 0], [-53, 9.1, 0], [-49, 9.1, 0], [-47.2, 12.4, -Math.PI / 2], ...DECK_BENCHES]) this.addBench(x, z, yaw);
     for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-58.7, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
@@ -3254,60 +3279,6 @@ export class CampusScene {
     return new THREE.Vector3(px + 3.5, terrainY(px + 3.5, pz + 3.5), pz + 3.5);
   }
 
-  // 메모 등불 자리(최대 36개): 광장 가운데부터 둥글게. 옆 보행로와 계절 볼거리, 성당까지 지나가는 남쪽 통로는 비워요
-  private memoSpots() {
-    const [px, pz] = GEO.plaza;
-    const spots: Pt[] = [];
-    for (const r of [2.2, 2.9, 3.6, 4.3, 5, 5.7, 6.4, 1.5, 0.8, 0, 2.5, 3.2, 4, 4.7, 5.4, 6]) {
-      const count = Math.max(1, Math.round(r * 9));
-      for (let k = 0; k < count && spots.length < 36; k++) {
-        const a = (k / count) * Math.PI * 2;
-        const [x, z] = [px + Math.sin(a) * r, pz + Math.cos(a) * r];
-        if (x < -60.4 || x > -47.9 || z < 9.8 || z > 12.95 || nearEvent(x, z, 0.4)) continue;
-        if (spots.some(([a, b]) => Math.hypot(a - x, b - z) < 0.7)) continue;
-        spots.push([x, z]);
-      }
-    }
-    return spots;
-  }
-
-  setMemos(memos: SceneMemo[]) {
-    for (const child of [...this.memoGroup.children]) {
-      this.memoGroup.remove(child);
-      child.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.geometry.dispose();
-          (o.material as THREE.Material).dispose();
-        }
-      });
-    }
-    const spots = this.memoSpots();
-    memos.slice(0, spots.length).forEach((memo, i) => {
-      const [x, z] = spots[i];
-      const g = new THREE.Group();
-      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 5), mat("#9A6A45"));
-      stick.position.y = 0.45;
-      const glow = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(0.26, 0),
-        mat(memoHex(memo.color), { emissive: memoHex(memo.color), emissiveIntensity: 0.55 }),
-      );
-      glow.position.y = 1.1;
-      glow.userData.bob = i * 0.7;
-      g.add(stick, glow);
-      g.position.set(x, terrainY(x, z), z);
-      g.traverse((o) => {
-        o.userData.memoZone = true;
-        if (o instanceof THREE.Mesh) o.castShadow = true;
-      });
-      this.memoGroup.add(g);
-    });
-    // 등불도 통과하지 않아요. 자리가 바뀌었으니 길찾기 격자를 새로 만들어요
-    this.memoPosts = this.memoGroup.children.map((g) => ({ x: g.position.x, z: g.position.z, r: this.besideSeat(g.position.x, g.position.z, 0.25) }));
-    this.walkGrid = null;
-    this.midGrid.clear();
-    if (!this.pickables.includes(this.memoGroup)) this.pickables.push(this.memoGroup);
-  }
-
   // 손을 떼면 높낮이와 줌이 가까운 단계에 멈출지
   setViewSnap(on: boolean) {
     this.controls.snapping = on;
@@ -3407,9 +3378,9 @@ export class CampusScene {
     const hits = this.ray.intersectObjects([...this.pickables, this.ground], true);
     for (const h of hits) {
       if (!h.object.userData.bench && this.seeThrough.hides(h.point, h.object === this.ground)) continue;
-      if (h.object.userData.memoZone) {
-        this.routeTo(this.plazaPoint());
-        this.cb.onMemoZone();
+      if (h.object.userData.bridge) {
+        const [x, z] = [Math.min(-41.1, Math.max(-44.55, h.point.x)), Math.min(36.6, Math.max(35.4, h.point.z))];
+        this.routeTo(new THREE.Vector3(x, BRIDGE.y, z));
         return;
       }
       if (h.object.userData.brickStairs) {
@@ -3466,7 +3437,7 @@ export class CampusScene {
     if (!keepQueue) this.queue = [];
     this.stuck = { best: Infinity, time: 0, tries: 0, step: false };
     this.target = p;
-    this.marker.position.set(p.x, this.surfaceY(p.x, p.z) + 0.08, p.z);
+    this.marker.position.set(p.x, (this.onBridge(p) ? BRIDGE.y : this.surfaceY(p.x, p.z)) + 0.08, p.z);
     this.markerLife = 1;
   }
 
@@ -3514,7 +3485,6 @@ export class CampusScene {
     for (const p of this.solids) d = Math.min(d, inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z));
     for (const p of this.props) d = Math.min(d, (inside(p, x, z) ? -edgeDist(p, x, z) : edgeDist(p, x, z)) + 0.15);
     for (const p of this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2)) ?? []) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r + 0.45);
-    for (const p of this.memoPosts) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - p.r + 0.45);
     return d;
   }
 
@@ -3531,14 +3501,14 @@ export class CampusScene {
     }
   }
 
-  // 의자 옆 나무·등불은 앉으러 가는 자리를 비워 두게 줄여요
+  // 의자 옆 나무는 앉으러 가는 자리를 비워 두게 줄여요
   private besideSeat(x: number, z: number, r: number) {
     return Math.min(r, ...this.benches.map((b) => Math.hypot(b.stand[0] - x, b.stand[1] - z) - 0.05));
   }
 
   private atPost(x: number, z: number) {
     const hit = (p: Post) => Math.hypot(p.x - x, p.z - z) < p.r;
-    return (this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2))?.some(hit) ?? false) || this.memoPosts.some(hit);
+    return this.posts.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2))?.some(hit) ?? false;
   }
 
   // 둘레 네모로 먼저 걸러요. 휠체어가 멀리 돌아가는 길을 찾을 때 화면이 멈추지 않게 해요
@@ -3602,7 +3572,11 @@ export class CampusScene {
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;
-      const free = !this.blocked(p.x, p.z);
+      // 다리 지붕 위에서는 아래 계단과 난간을 보지 않아요
+      const up = (x: number, z: number) => this.onBridge({ x, z, y: p.y });
+      const shut = (x: number, z: number) => !up(x, z) && this.blocked(x, z);
+      const feet = (x: number, z: number) => (up(x, z) ? BRIDGE.y : this.surfaceY(x, z));
+      const free = !shut(p.x, p.z);
       // 직접 움직일 때는 벽을 따라 미끄러지고, 자동으로 걸을 때는 조금씩 비켜 가요
       const ways: [number, number][] = [[move.x, move.z]];
       if (this.target) {
@@ -3616,14 +3590,14 @@ export class CampusScene {
         const nx = p.x + mx;
         const nz = p.z + mz;
         const onStair = this.stairSurfaceY(p.x, p.z) !== null || this.stairSurfaceY(nx, nz) !== null;
-        const dy = Math.abs(this.surfaceY(nx, nz) - this.surfaceY(p.x, p.z));
+        const dy = Math.abs(feet(nx, nz) - feet(p.x, p.z));
         const rise = dy / (Math.hypot(mx, mz) || 1);
         // 휠체어는 계단과 턱을 넘지 못해요
-        if (this.onWheels && (this.stepAt(nx, nz) || (onStair && dy > 0.07))) {
+        if (this.onWheels && ((!up(nx, nz) && this.stepAt(nx, nz)) || (onStair && dy > 0.07))) {
           atStep = true;
           continue;
         }
-        if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && (!this.blocked(nx, nz) || (!free && !this.railed(nx, nz) && this.clearance(nx, nz) > this.clearance(p.x, p.z)))) {
+        if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && (!shut(nx, nz) || (!free && !this.railed(nx, nz) && this.clearance(nx, nz) > this.clearance(p.x, p.z)))) {
           p.x = nx;
           p.z = nz;
           this.wheelTurn += Math.hypot(mx, mz);
@@ -3643,7 +3617,7 @@ export class CampusScene {
     if (!this.seated) {
       // 계단에서는 단을 밟을 때마다 부드럽게 올라서요
       const p = this.avatar.position;
-      const y = this.surfaceY(p.x, p.z);
+      const y = this.onBridge(p) ? BRIDGE.y : this.surfaceY(p.x, p.z);
       p.y = this.stairSurfaceY(p.x, p.z) === null && Math.abs(p.y - y) < 0.05 ? y : p.y + (y - p.y) * Math.min(1, dt * 18);
     }
     // 엘리베이터 파란 동그라미에 올라서면 알림 (떠났다가 다시 오면 또 알림)
@@ -3652,7 +3626,8 @@ export class CampusScene {
     const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
     for (const lf of this.lifts) {
       const dLow = Math.hypot(ap.x - lf.low.x, ap.z - lf.low.z);
-      const dHigh = Math.hypot(ap.x - lf.high.x, ap.z - lf.high.z);
+      // 다리 지붕 위 승강기는 바로 아래 계단을 지날 때 반응하지 않아요
+      const dHigh = this.onBridge(ap) === this.onBridge(lf.high) ? Math.hypot(ap.x - lf.high.x, ap.z - lf.high.z) : Infinity;
       if (dLow > LIFT_REARM) lf.armed.up = true;
       if (dHigh > LIFT_REARM) lf.armed.down = true;
       // 다른 곳으로 가는 길에 지나칠 때는 멈추지 않아요
@@ -3715,12 +3690,6 @@ export class CampusScene {
     this.sun.target.position.copy(this.controls.target);
     this.sun.position.copy(this.controls.target).add(this.sunOffset);
 
-    if (!this.reduced) {
-      for (const g of this.memoGroup.children) {
-        const glow = g.children[1];
-        if (glow) glow.position.y = 1.1 + Math.sin(t * 1.6 + (glow.userData.bob as number)) * 0.1;
-      }
-    }
     if (this.markerLife > 0) {
       this.markerLife = Math.max(0, this.markerLife - dt * 0.9);
       (this.marker.material as THREE.MeshBasicMaterial).opacity = this.markerLife * 0.8;

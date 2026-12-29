@@ -235,7 +235,7 @@ export type FacadeContext = {
   walkways: Walkway[]; // 경사로
   leafy: [number, number, number, number, number][]; // 낙엽수 잎 덩어리: 가운데 x·y·z, 반지름, 세로 반지름
   needles: Needle[]; // 소나무 잎 덩어리
-  flats: { poly: Pt[]; y: number; step?: boolean }[]; // 높이가 일정한 바닥
+  flats: { poly: Pt[]; y: number | ((x: number, z: number) => number); step?: boolean }[]; // 높이가 정해진 바닥
   label: (text: string, at: THREE.Vector3) => void;
   table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자
 };
@@ -1097,20 +1097,12 @@ export function buildFacades(ctx: FacadeContext) {
     for (let k = 0; k < 9; k++) box(t, "#2648A8", 0.48, ty + 0.35 + k * 0.115, 0.15, 0.5, 0.07, 0.02);
     solid(t, 0.15, 0.95, -0.12, 0.15);
 
-    // 유리 다리
-    const by = ground(-43.6, 36) + 2.15;
-    cube("#3C4145", -42.7, by - 0.14, 36, 5.2, 0.14, 2.3);
-    cube("#A9BFC3", -42.7, by, 36, 5.2, 2.4, 2);
-    for (const [z, o] of [[37.05, 1], [34.95, -1]] as Pt[]) {
-      const g = frame([-45.3, z], [-40.1, z], [0, o]);
-      curtain(g, 0, g.len, by, by + 2.4, 0.02, 9, 4, ["#BFD3D6", "#D3E1E2", "#A9C2C6"], "#8E9A9D");
-    }
-    for (const h of [0.2, 0.4]) cube("#C4CACD", -42.7, by + 2.4 + h, 37, 5, 0.03, 0.03);
-
     // 동관: 짙은 금속판 지붕과 앞으로 나온 처마, 둥근 기둥, 유리 입구
     const ct = tops.convention;
     const c = polys.convention;
-    plate(dark, grow(c, 0.7), ct, ct + 0.3);
+    // 정문 쪽만 처마가 나오고 뒤쪽은 벽돌 벽 위에서 끝나요 (4141)
+    const [wide, trim] = [grow(c, 0.7), grow(c, 0.08)];
+    plate(dark, c.map((p, i) => (p[1] > 43 ? wide[i] : trim[i])), ct, ct + 0.3);
     const hang: Pt[] = [[-42.7, 44.6], [-31, 44.6], [-31.2, 47.6], [-33.2, 48.7], [-41.8, 48.5]];
     plate(dark, hang, P + 2.62, P + 4.5);
     skirt("#555B60", hang, P + 4.5, [[-42.6, 43], [-31, 43], [-31.6, 45.4], [-33.6, 45.8], [-42, 45.6]], ct);
@@ -1227,7 +1219,7 @@ export function buildFacades(ctx: FacadeContext) {
     flush("seongsim");
   }
 
-  buildAccessDetails({ ctx, put, flush, frame, box, post, disc, solid, door, curtain, sign, cube, ring });
+  buildAccessDetails({ ctx, put, flush, frame, box, post, disc, solid, door, curtain, sign, cube, ring, plate });
 }
 export type FacadeKit = {
   ctx: FacadeContext;
@@ -1243,4 +1235,5 @@ export type FacadeKit = {
   sign: (f: Frame, text: string, u: number, y: number, o: number, h: number, color: string) => void;
   cube: (hex: string, x: number, y: number, z: number, w: number, h: number, d: number) => void;
   ring: (id: string) => Pt[];
+  plate: (hex: string, poly: Pt[], y0: number, y1: number) => void;
 };

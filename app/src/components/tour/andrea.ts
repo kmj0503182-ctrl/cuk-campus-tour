@@ -316,9 +316,8 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     box(q, "#B9C6C8", mid, y + DOOR_H + 0.42, 0.45, half * 2 + 0.3, 0.04, 0.85);
     for (let k = 0; k < 7; k++) box(q, "#7E8688", mid - half + (k * half) / 3, y + DOOR_H + 0.33, 0.42, 0.05, 0.09, 0.8);
     ctx.label("컨벤션센터 뒷문 · 문 앞 계단 두 단", new THREE.Vector3(-34.4, y + 1.9, 31.6));
-    // 계단 위를 지나는 회색 돌길과 흰 난간
-    drape("#7E8285", -41.15, -39.75, 26.6, 34.6, 0.036);
-    for (let z = 27; z < 34.4; z += 0.9) {
+    // 회색 돌길(glass-bridge.ts) 옆 흰 난간
+    for (let z = 27; z < 30.6; z += 0.9) {
       const g = ground(-41, z + 0.45);
       cube("#A6A49B", -41.2, g - 0.2, z + 0.45, 0.2, 0.32, 0.92);
       for (const h of [0.34, 0.5, 0.72]) cube("#E6E5DF", -41.2, g + h, z + 0.45, 0.04, 0.035, 0.92);

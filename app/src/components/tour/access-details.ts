@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea } from "./andrea";
+import { buildGlassBridge } from "./glass-bridge";
 import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
 
@@ -282,9 +283,6 @@ export function buildAccessDetails(kit: FacadeKit) {
       for (let r = 0; r < 5; r++) for (const q of [-0.12, 0.12]) box(f, "#C79A5B", u + s + q, y + 0.16 + r * 0.29, 0.67, 0.15, 0.17, 0.02);
     }
     solid(f, u - 1.45, u + 1.45, 0, 0.6);
-    // 현관 양옆도 모서리까지 벽으로 이어 틈이 없게 (사용자 표시 2026-12-29)
-    for (const [a, b] of [[0, u - 1.45], [u + 1.45, f.len]]) box(f, "#8E8271", (a + b) / 2, y - 0.3, 0.1, b - a + 0.04, 1.85, 0.9);
-    solid(f, 0, f.len, 0, 0.55);
     // 나머지 면: 좁은 아치창 세 개씩
     p.forEach((a, i) => {
       const b = p[(i + 1) % p.length];
@@ -556,4 +554,5 @@ export function buildAccessDetails(kit: FacadeKit) {
   buildMariaHill(kit, tools);
   if (polys.church) buildPinewood(kit, tools);
   if (polys.andrea) buildAndrea(kit, tools);
+  if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);
 }
