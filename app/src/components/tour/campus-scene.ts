@@ -485,7 +485,13 @@ export class CampusScene {
     geo.rotateX(-Math.PI / 2);
     geo.translate(min[0] + W / 2, 0, min[1] + D / 2);
     const pos = geo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) pos.setY(i, terrainY(pos.getX(i), pos.getZ(i)));
+    // 중정 바닥은 언덕보다 낮을 수 있어요. 땅이 중정 안으로 솟지 않게 그 밑의 땅 면만 내려요(걷는 높이는 그대로)
+    const courts = BUILDINGS.flatMap((b) => (b.court ? [b.court as Pt[]] : []));
+    for (let i = 0; i < pos.count; i++) {
+      const [x, z] = [pos.getX(i), pos.getZ(i)];
+      const sunk = courts.some((c) => inside(c, x, z) || edgeDist(c, x, z) < 1.7);
+      pos.setY(i, terrainY(x, z) - (sunk ? 3 : 0));
+    }
     geo.computeVertexNormals();
     const tex = new THREE.TextureLoader().load(texture);
     tex.colorSpace = THREE.SRGBColorSpace;

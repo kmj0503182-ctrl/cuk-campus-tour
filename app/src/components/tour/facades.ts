@@ -441,11 +441,11 @@ export function buildFacades(ctx: FacadeContext) {
     return p[0][0] === last[0] && p[0][1] === last[1] ? p.slice(0, -1) : p;
   };
   // 다솔관 중정 (사진 "다솔관 중정"): 풀밭 사이로 휘어지는 보도블록 길, 둥글게 다듬은 관목, 소나무, 낮은 등.
-  // 바닥은 주출입구와 같은 3층 높이로 잡은 어림이고, 길 모양과 나무 자리도 어림이에요.
+  // 바닥은 메인 입구(2층) 문 앞과 같은 높이예요(사용자 확인, 2026-12-29). 길 모양과 나무 자리는 어림이에요.
   const dasolCourt = (top: number) => {
     const b = BUILDINGS.find((v) => v.id === "dasol");
     if (!b?.court) return;
-    const y = top - b.floors * ctx.floor;
+    const y = ground(-13.2, -15.9) + 0.36;
     plate("#7FA65A", b.court, y - 0.1, y + 0.03);
     const at = (pts: Pt[]) => new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     const band = (hex: string, c: THREE.CatmullRomCurve3, w: number, lift: number) => {
