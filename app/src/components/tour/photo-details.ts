@@ -174,10 +174,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
         trunk.translate(x, y + 0.5 * s, 14.15);
         put("#A9764F", trunk);
         for (const [ox, oy, r] of [[-0.1, 1.2, 0.62], [0.4, 1, 0.4], [-0.5, 0.95, 0.38]]) {
-          const g = new THREE.IcosahedronGeometry(r * s, 0);
-          g.scale(1.2, 0.55, 1);
-          g.translate(x + ox * s, y + oy * s + 0.1, 14.15);
-          put(ox > 0 ? "#6E8A45" : "#5D7D42", g);
+          ctx.needles.push({ at: [x + ox * s, y + oy * s + 0.1, 14.15], r: r * s * 1.1, ry: r * s * 0.55, yaw: x + ox, hex: ox > 0 ? "#6E8A45" : "#5D7D42", tree: 1200 + Math.round(-x) });
         }
       }
       block(g0 - 0.05, g1, 13.4, 14.4);

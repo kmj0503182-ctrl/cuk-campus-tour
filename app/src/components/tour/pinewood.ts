@@ -1,9 +1,9 @@
 // 성당 광장 뒤 솔숲: 광장 옆 보행로와 경사로, 바위 화단, 다솔길 차단기 안쪽 길 (사진 4138·4142·4144·4148)
 // 길이 이어지는 끝쪽과 나무 한 그루 한 그루의 자리는 사진에 나오지 않아 어림으로 잡았어요.
 import * as THREE from "three";
-import type { FacadeKit } from "./facades";
+import type { FacadeKit, Needle } from "./facades";
 import type { DetailTools } from "./photo-details";
-import { markLeaves, markSnow } from "./seasons";
+import { markEvergreen, markLeaves, markSnow } from "./seasons";
 
 type Pt = [number, number];
 
@@ -188,7 +188,6 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
   // ===== 나무: 소나무 사이사이에 낙엽수 =====
   const trunks: Item[] = [];
   const wraps: Item[] = [];
-  const needles: Item[] = [];
   const pitch = 2.35;
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 24; j++) {
@@ -208,7 +207,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       trunks.push({ at: v(tx, y + 1.2 * s, tz), size: v(s, 2.7 * s, s), yaw: 0, tilt: lean, hex: "#8A5A40" });
       wraps.push({ at: v(tx, y + 0.62 * s, tz), size: v(s, s, s), yaw: k, hex: "#C9A766" }); // 겨울 짚 싸개
       [[0, 2.65, 0, 0.88], [0.45, 2.25, 0.22, 0.6], [-0.42, 2.1, -0.26, 0.56]].forEach(([ox, oy, oz, r], c) => {
-        needles.push({ at: v(tx + ox * s, y + oy * s, tz + oz * s), size: v(r * 1.2 * s, r * 0.6 * s, r * 1.2 * s), yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3] });
+        ctx.needles.push({ at: [tx + ox * s, y + oy * s, tz + oz * s], r: r * 1.2 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: k });
       });
       ctx.post(tx, tz, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
     }
@@ -216,7 +215,6 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
   many(new THREE.IcosahedronGeometry(1, 0), shrubs);
   many(new THREE.CylinderGeometry(0.07, 0.12, 1, 6), trunks);
   many(new THREE.CylinderGeometry(0.135, 0.14, 0.26, 7), wraps, false);
-  many(new THREE.IcosahedronGeometry(1, 0), needles);
 }
 
 // 여러 곳에서 모은 낙엽수 잎 덩어리를 한 번에 그려요
@@ -231,5 +229,21 @@ export function buildLeafy(scene: THREE.Scene, list: [number, number, number, nu
   });
   mesh.castShadow = true;
   markLeaves(mesh, 1);
+  scene.add(mesh);
+}
+
+// 소나무 잎 덩어리도 모아서 한 번에. 봄·가을에는 계절 모듈이 색을 바꿔요
+export function buildNeedles(scene: THREE.Scene, list: Needle[]) {
+  if (!list.length) return;
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1), list.length);
+  const m = new THREE.Matrix4();
+  list.forEach(({ at, r, ry, yaw, hex }, i) => {
+    m.makeRotationY(yaw).scale(new THREE.Vector3(r, ry, r)).setPosition(...at);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, new THREE.Color(hex));
+  });
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  markEvergreen(mesh, list.map((n) => n.tree));
   scene.add(mesh);
 }

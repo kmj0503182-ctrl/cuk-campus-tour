@@ -6,6 +6,8 @@ import { BUILDINGS, type FacadeKind } from "../../lib/campus-data";
 import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
 
 type Pt = [number, number];
+// 소나무 잎 덩어리 하나: 가운데, 반지름(가로·세로), 방향, 색, 같은 나무끼리 같은 번호
+export type Needle = { at: [number, number, number]; r: number; ry: number; yaw: number; hex: string; tree: number };
 type Pane = [number, number, number, number];
 
 // 문 높이(칸). 캐릭터 키가 약 1.46칸이라 머리 위로 여유가 남게 잡았어요.
@@ -232,6 +234,7 @@ export type FacadeContext = {
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
   leafy: [number, number, number, number, number][]; // 낙엽수 잎 덩어리: 가운데 x·y·z, 반지름, 세로 반지름
+  needles: Needle[]; // 소나무 잎 덩어리
   flats: { poly: Pt[]; y: number; step?: boolean }[]; // 높이가 일정한 바닥
   label: (text: string, at: THREE.Vector3) => void;
   table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자
@@ -492,7 +495,7 @@ export function buildFacades(ctx: FacadeContext) {
       trunk.translate(x, y, z);
       put("#7A4E3A", trunk);
       const dx = -Math.sin(lean) * h;
-      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.72], [0.5, 0.8, 0.2, 0.52], [-0.45, 0.86, -0.25, 0.55]]) ball(i % 2 ? "#4F7A4A" : "#5A8550", x + dx * oy + ox * s, h * oy, z + oz * s, r * s, 0.5);
+      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.72], [0.5, 0.8, 0.2, 0.52], [-0.45, 0.86, -0.25, 0.55]]) ctx.needles.push({ at: [x + dx * oy + ox * s, y + h * oy, z + oz * s], r: r * s, ry: r * s * 0.5, yaw: i + ox, hex: i % 2 ? "#4F7A4A" : "#5A8550", tree: 1100 + i });
     });
     for (const [x, z] of [[-26.2, -26.2], [-22.9, -26.4], [-26.3, -29.8], [-23.4, -31]] as Pt[]) {
       cube("#3B3F42", x, y, z, 0.1, 0.36, 0.1);

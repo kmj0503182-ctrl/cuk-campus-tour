@@ -253,11 +253,8 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       wrap.translate(x, y, z);
       put("#D9BE7C", wrap);
       for (const [ox, oy, oz, r] of [[0, 1, 0, 0.95], [0.55, 0.8, 0.25, 0.7], [-0.5, 0.84, -0.3, 0.72], [0.1, 1.17, -0.1, 0.62]]) {
-        const c = new THREE.IcosahedronGeometry(r * s, 0);
-        c.scale(1.15, 0.5, 1.15);
-        c.rotateY(k + ox);
-        c.translate(x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s);
-        put(["#4F7A4A", "#5C8650", "#456E44"][(k + Math.round(oy * 9)) % 3], c);
+        const hex = ["#4F7A4A", "#5C8650", "#456E44"][(k + Math.round(oy * 9)) % 3];
+        ctx.needles.push({ at: [x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s], r: r * s * 1.15, ry: r * s * 0.5, yaw: k + ox, hex, tree: 1000 + k });
       }
       ctx.post(x, z, 0.42);
     };

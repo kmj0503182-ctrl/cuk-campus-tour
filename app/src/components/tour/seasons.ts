@@ -17,30 +17,37 @@ type Look = {
   lawnMix: number;
   snow: number;
   leaves: string[]; // 낙엽수. 비어 있으면 가지만 남아요
+  turn: boolean; // 소나무까지 꽃·단풍 색으로 바꿀지(봄·가을은 초록 나무가 거의 없게)
+  litter: number; // 풀밭에 떨어진 꽃잎·낙엽
 };
 
 export const LOOKS: Record<Season, Look> = {
   spring: {
     sky: "#CFE8F5", sun: "#FFF4E0", sunPower: 2.6, sunAt: [60, 90, 40], hemi: "#FFFFFF", hemiGround: "#A8D5A2", hemiPower: 1.6, lamp: 0.15, glow: 0,
-    lawn: "#A4CF7C", lawnMix: 0.35, snow: 0, leaves: ["#F5BFCE", "#A9CF86", "#F9D5DE", "#F0A9BE", "#93C47D", "#F7C9D5"],
+    lawn: "#A4CF7C", lawnMix: 0.35, snow: 0, leaves: ["#F5BFCE", "#F9D5DE", "#F0A9BE", "#F7C9D5", "#FBE3E9", "#F3B4C6"], turn: true, litter: 0.3,
   },
   summer: {
     sky: "#A6D8F4", sun: "#FFF6DC", sunPower: 2.9, sunAt: [45, 105, 30], hemi: "#FFFFFF", hemiGround: "#8CC487", hemiPower: 1.55, lamp: 0.15, glow: 0,
-    lawn: "#5FA24A", lawnMix: 0.45, snow: 0, leaves: ["#4F9A55", "#5FAE58", "#3F8A4B", "#74B65C", "#4C9348"],
+    lawn: "#5FA24A", lawnMix: 0.45, snow: 0, leaves: ["#4F9A55", "#5FAE58", "#3F8A4B", "#74B65C", "#4C9348"], turn: false, litter: 0,
   },
   autumn: {
     sky: "#D3E4EF", sun: "#FFE2B4", sunPower: 2.7, sunAt: [75, 66, 45], hemi: "#FFF6EA", hemiGround: "#CDB48A", hemiPower: 1.55, lamp: 0.15, glow: 0,
-    lawn: "#BFA24E", lawnMix: 0.62, snow: 0, leaves: ["#D9762B", "#E4A532", "#C2452E", "#B98236", "#E3BC4C", "#CF5A2C"],
+    lawn: "#BFA24E", lawnMix: 0.62, snow: 0, leaves: ["#D9762B", "#E4A532", "#C2452E", "#B98236", "#E3BC4C", "#CF5A2C"], turn: true, litter: 0.42,
   },
   winter: {
     sky: "#DCE5ED", sun: "#FFF1E0", sunPower: 2.1, sunAt: [75, 62, 45], hemi: "#F4F8FF", hemiGround: "#C9D3DE", hemiPower: 1.6, lamp: 1.3, glow: 0.3,
-    lawn: "#B39C6B", lawnMix: 0.8, snow: 1, leaves: [],
+    lawn: "#B39C6B", lawnMix: 0.8, snow: 1, leaves: [], turn: false, litter: 0,
   },
 };
 
 // 낙엽수 잎 덩어리로 표시해요. r = 잎 덩어리 한 개의 원래 반지름
 export const markLeaves = (mesh: THREE.InstancedMesh, r: number) => {
   mesh.userData.leaf = r;
+};
+// 늘 푸른 소나무로 표시해요. trees = 잎 덩어리마다 나무 번호, bloom = 봄·가을에 대신 보여 줄 둥근 잎
+export const markEvergreen = (mesh: THREE.InstancedMesh, trees: number[], bloom?: THREE.InstancedMesh) => {
+  mesh.userData.evergreen = trees;
+  mesh.userData.bloom = bloom;
 };
 // 눈이 쌓이는 재질로 표시해요. amount 0 = 풀빛 부분에만, 1 = 위를 보는 면 모두
 export const markSnow = <T extends THREE.Material>(m: T, amount: number) => {
@@ -61,6 +68,9 @@ varying vec3 vSeason;
 uniform vec3 uLawn;
 uniform float uLawnMix;
 uniform float uSnow;
+uniform float uLitter;
+uniform vec3 uLitterA;
+uniform vec3 uLitterB;
 uniform float uSnowAll;
 float seasonHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float seasonNoise(vec2 p) {
@@ -79,6 +89,12 @@ const FRAG_BODY = `
     float grass = smoothstep(0.18, 0.3, (sg - max(sc.r, sc.b)) / sg) * step(sc.b, sc.r * 1.25 + 0.01);
     float pale = smoothstep(0.13, 0.22, dot(sc, vec3(0.2126, 0.7152, 0.0722)));
     if (uSnowAll < 0.95) sc = mix(sc, uLawn, grass * pale * uLawnMix); // 나무는 잎 색을 따로 정해요
+    // 풀밭에 흩어진 꽃잎과 낙엽
+    vec2 lp = vSeason.xz * 4.2;
+    vec2 li = floor(lp);
+    vec2 lo = fract(lp) - vec2(0.3 + 0.4 * seasonHash(li + 3.1), 0.3 + 0.4 * seasonHash(li + 7.7));
+    float fallen = step(seasonHash(li), uLitter * (0.5 + seasonNoise(vSeason.xz * 0.4))) * (1.0 - smoothstep(0.24, 0.3, length(lo * vec2(1.0, 1.5))));
+    if (uSnowAll < 0.95) sc = mix(sc, mix(uLitterA, uLitterB, step(0.5, seasonHash(li + 13.3))), fallen * grass * pale * (1.0 - smoothstep(45.0, 80.0, length(vViewPosition))));
     float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
     float patchy = seasonNoise(vSeason.xz * 0.55) * 0.65 + seasonNoise(vSeason.xz * 1.9) * 0.35;
     float cover = smoothstep(0.3, 0.62, up) * max(uSnowAll, grass) * mix(smoothstep(0.24, 0.42, patchy), 1.0, uSnowAll * 0.75);
@@ -118,7 +134,7 @@ const BOX = new THREE.Vector3(34, 15, 34); // 꽃잎·눈이 날리는 칸(보�
 type Fall = { size: number; colors: string[]; speed: number; sway: number; wind: number; share: number; draw: (c: CanvasRenderingContext2D) => void };
 const FALLS: Partial<Record<Season, Fall>> = {
   spring: {
-    size: 0.26, colors: ["#F9C9D6", "#FFE6EC", "#F3AFC3"], speed: 0.75, sway: 0.9, wind: 0.5, share: 0.6,
+    size: 0.26, colors: ["#F9C9D6", "#FFE6EC", "#F3AFC3"], speed: 0.75, sway: 0.9, wind: 0.5, share: 1,
     draw: (c) => {
       c.beginPath();
       c.moveTo(32, 58);
@@ -130,7 +146,7 @@ const FALLS: Partial<Record<Season, Fall>> = {
     },
   },
   autumn: {
-    size: 0.36, colors: ["#D9762B", "#E4A532", "#B5402B", "#A9742F"], speed: 0.95, sway: 1.1, wind: 0.6, share: 0.4,
+    size: 0.36, colors: ["#D9762B", "#E4A532", "#B5402B", "#A9742F"], speed: 0.95, sway: 1.1, wind: 0.6, share: 0.85,
     draw: (c) => {
       c.beginPath();
       c.moveTo(8, 56);
@@ -159,7 +175,8 @@ const FALLS: Partial<Record<Season, Fall>> = {
 };
 
 export class Seasons {
-  private uniforms = { uLawn: { value: new THREE.Color() }, uLawnMix: { value: 0 }, uSnow: { value: 0 } };
+  private uniforms = { uLawn: { value: new THREE.Color() }, uLawnMix: { value: 0 }, uSnow: { value: 0 }, uLitter: { value: 0 }, uLitterA: { value: new THREE.Color() }, uLitterB: { value: new THREE.Color() } };
+  private pines: { mesh: THREE.InstancedMesh; trees: number[]; own: THREE.Color[]; bloom?: THREE.InstancedMesh }[] = [];
   private trees: { crown: THREE.InstancedMesh; bare: THREE.InstancedMesh }[] = [];
   private points: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private seeds: Float32Array;
@@ -170,7 +187,16 @@ export class Seasons {
   constructor(private scene: THREE.Scene, lowEnd: boolean, private still: boolean) {
     const crowns: THREE.InstancedMesh[] = [];
     scene.traverse((o) => {
-      if (o instanceof THREE.InstancedMesh && o.userData.leaf) crowns.push(o);
+      if (!(o instanceof THREE.InstancedMesh)) return;
+      if (o.userData.leaf) crowns.push(o);
+      const trees = o.userData.evergreen as number[] | undefined;
+      if (!trees) return;
+      const own = trees.map((_, i) => {
+        const c = new THREE.Color();
+        o.getColorAt(i, c);
+        return c;
+      });
+      this.pines.push({ mesh: o, trees, own, bloom: o.userData.bloom as THREE.InstancedMesh | undefined });
     });
     const bark = markSnow(new THREE.MeshStandardMaterial({ color: "#6F5A4B", flatShading: true, roughness: 0.9, side: THREE.DoubleSide }), 0.5);
     const m = new THREE.Matrix4();
@@ -227,6 +253,9 @@ export class Seasons {
     this.uniforms.uLawn.value.set(look.lawn);
     this.uniforms.uLawnMix.value = look.lawnMix;
     this.uniforms.uSnow.value = look.snow;
+    this.uniforms.uLitter.value = look.litter;
+    this.uniforms.uLitterA.value.set(look.leaves[0] ?? "#ffffff");
+    this.uniforms.uLitterB.value.set(look.leaves[2] ?? "#ffffff");
     const c = new THREE.Color();
     for (const { crown, bare } of this.trees) {
       const leafy = look.leaves.length > 0;
@@ -235,6 +264,20 @@ export class Seasons {
       if (!leafy) continue;
       for (let i = 0; i < crown.count; i++) crown.setColorAt(i, c.set(look.leaves[(i * 7 + (i >> 2)) % look.leaves.length]));
       crown.instanceColor!.needsUpdate = true;
+    }
+    for (const { mesh, trees, own, bloom } of this.pines) {
+      const hue = (tree: number, k: number) => look.leaves[(tree * 5 + (tree >> 3) + (k % 7 === 0 ? 1 : 0)) % look.leaves.length];
+      if (bloom) {
+        mesh.visible = !look.turn;
+        bloom.visible = look.turn;
+        if (!look.turn) continue;
+        for (let i = 0; i < bloom.count; i++) bloom.setColorAt(i, c.set(hue(i, 1)));
+        bloom.instanceColor!.needsUpdate = true;
+        continue;
+      }
+      // 열여섯 그루에 하나쯤은 소나무로 남겨요
+      trees.forEach((tree, i) => mesh.setColorAt(i, look.turn && tree % 16 !== 5 ? c.set(hue(tree, i)) : own[i]));
+      mesh.instanceColor!.needsUpdate = true;
     }
     this.fall = this.still ? null : FALLS[season] ?? null; // 움직임 줄이기를 켠 기기에서는 날리지 않아요
     this.points.visible = this.fall !== null;

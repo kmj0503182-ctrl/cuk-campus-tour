@@ -7,9 +7,9 @@ import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
-import { DOOR_H, buildFacades, photoFacade } from "./facades";
+import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
-import { buildLeafy, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
+import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
 import { CameraRig } from "./camera-rig";
@@ -327,6 +327,7 @@ export class CampusScene {
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
   private leafy: [number, number, number, number, number][] = []; // 낙엽수 잎 덩어리
+  private needles: Needle[] = []; // 소나무 잎 덩어리
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
@@ -442,6 +443,7 @@ export class CampusScene {
       walkways: this.walkways,
       flats: this.flats,
       leafy: this.leafy,
+      needles: this.needles,
       label: (text, at) => this.addLabel(text, at, "lift"),
       table: (x, z, yaw, lift, wood) => this.addTable(x, z, yaw, lift, wood),
     });
@@ -470,6 +472,7 @@ export class CampusScene {
     this.buildTrees();
     this.buildForest();
     buildLeafy(this.scene, this.leafy);
+    buildNeedles(this.scene, this.needles);
     this.buildAvatar();
     this.loadYellow();
     this.scene.add(this.memoGroup);

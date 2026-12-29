@@ -1,7 +1,7 @@
 // 정문에서 대운동장·콘서트홀로 이어지는 진리의길과 그 둘레 시설.
 // 길 중심선은 네이버 위성지도·거리뷰(2025-11, 2026-05)를 투어 좌표에 겹쳐 읽은 값이에요 (2026-12-24).
 import * as THREE from "three";
-import { markLeaves, markSnow } from "./seasons";
+import { markEvergreen, markLeaves, markSnow } from "./seasons";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HILL_GATE } from "./maria-hill";
 
@@ -416,6 +416,18 @@ export function buildRoads(ctx: RoadContext) {
       layers!.setColorAt(i * 2 + k, new THREE.Color(["#3F6B4A", "#4A7852", "#557F4E"][i % 3]));
     });
   });
+  // 원뿔 소나무는 봄·가을에 둥근 벚나무·단풍나무로 바뀌어요
+  if (layers) {
+    const bloom = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.15, 0), leaf, pines.length);
+    pines.forEach((t, i) => {
+      m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + 2.35 * t.s, t.z), q, new THREE.Vector3(t.s, t.s * 1.05, t.s));
+      bloom.setMatrixAt(i, m);
+      bloom.setColorAt(i, new THREE.Color("#ffffff"));
+    });
+    bloom.castShadow = true;
+    markEvergreen(layers, pines.flatMap((_, i) => [i, i]), bloom);
+    ctx.scene.add(bloom);
+  }
   const crowns = rounds.length ? new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.05, 0), leaf, rounds.length) : null;
   rounds.forEach((t, i) => {
     m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + 1.9 * t.s, t.z), q, new THREE.Vector3(t.s, t.s * 1.05, t.s));
