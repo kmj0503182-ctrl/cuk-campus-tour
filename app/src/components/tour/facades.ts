@@ -532,7 +532,7 @@ export function buildFacades(ctx: FacadeContext) {
     door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
     box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, 2.3, 0.4);
     box(f, "#CFC9BC", u + 1.95, y, 0.3, 0.42, 2.3, 0.4);
-    for (const s of [-1.95, 1.95]) solid(f, u + s - 0.21, u + s + 0.21, 0.1, 0.5);
+    for (const s of [-1.95, 1.95]) solid(f, u + s - 0.21, u + s + 0.21, 0.1, 0.44); // 문 앞 바닥에서 경사로로 돌아 나갈 틈을 남겨요
     const hood: Pt[] = [];
     for (let k = 0; k <= 10; k++) {
       const a = (k / 10) * Math.PI;

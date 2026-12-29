@@ -2,6 +2,7 @@
 // 길 중심선은 네이버 위성지도·거리뷰(2025-11, 2026-05)를 투어 좌표에 겹쳐 읽은 값이에요 (2026-12-24).
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { HILL_GATE } from "./maria-hill";
 
 type Pt = [number, number];
 
@@ -247,19 +248,24 @@ export function buildRoads(ctx: RoadContext) {
     lathe("#ECE9E1", [[0.17, 0], [0.19, 0.16], [0.13, 0.32], [0.001, 0.36]], x, y + 1.72, z - 0.03);
     for (const s of [-1, 1]) cube("#EFECE4", x + s * 0.12, y + 1.36, z + 0.17, 0.1, 0.3, 0.16);
     ctx.props.push([[x - 0.36, z - 0.36], [x + 0.36, z - 0.36], [x + 0.36, z + 0.36], [x - 0.36, z + 0.36]]);
-    // 나무 지붕을 얹은 벽돌 기둥 문
-    const [gx, gz] = [8.2, 19.6];
+    // 나무 지붕을 얹은 벽돌 기둥 문. 판석길이 가운데로 지나가요 (2026-12-29 사용자 확인: 길과 이어짐)
+    const { x: gx, z: gz, yaw: gyaw } = HILL_GATE;
     const gy = ground(gx, gz);
-    for (const sx of [-1, 1])
-      for (const sz of [-0.6, 0.6]) {
-        cube("#8E4A3A", gx + sx * 0.95, gy - 0.2, gz + sz, 0.34, 2.1, 0.34);
-        ctx.props.push([[gx + sx * 0.95 - 0.17, gz + sz - 0.17], [gx + sx * 0.95 + 0.17, gz + sz - 0.17], [gx + sx * 0.95 + 0.17, gz + sz + 0.17], [gx + sx * 0.95 - 0.17, gz + sz + 0.17]]);
+    const [gc, gs] = [Math.cos(gyaw), Math.sin(gyaw)];
+    const gAt = (u: number, v: number): Pt => [gx + u * gc + v * gs, gz - u * gs + v * gc];
+    const beam = (hex: string, u: number, v: number, by: number, w: number, h: number, d: number) => {
+      const [px, pz] = gAt(u, v);
+      cube(hex, px, by, pz, w, h, d, gyaw);
+    };
+    for (const u of [-0.95, 0.95])
+      for (const v of [-0.6, 0.6]) {
+        beam("#8E4A3A", u, v, gy - 0.2, 0.34, 2.1, 0.34);
+        ctx.props.push([gAt(u - 0.17, v - 0.17), gAt(u + 0.17, v - 0.17), gAt(u + 0.17, v + 0.17), gAt(u - 0.17, v + 0.17)]);
       }
-    for (let k = -3; k <= 3; k++) cube("#6B4A34", gx + k * 0.4, gy + 2.02, gz, 0.12, 0.12, 2);
-    for (const sz of [-0.6, 0.6]) cube("#5C3F2C", gx, gy + 1.9, gz + sz, 2.6, 0.14, 0.14);
-    for (let k = 0; k < 6; k++) cube("#B9B2A2", gx, ground(gx, 22 - k * 0.42) - 0.02, 22 - k * 0.42, 1, 0.07, 0.36);
+    for (let k = -3; k <= 3; k++) beam("#6B4A34", k * 0.4, 0, gy + 2.02, 0.12, 0.12, 2);
+    for (const v of [-0.6, 0.6]) beam("#5C3F2C", 0, v, gy + 1.9, 2.6, 0.14, 0.14);
     // 초록 안내판과 방향 표지
-    const [bx, bz] = [10.4, 21.2];
+    const [bx, bz] = [12.6, 21.2];
     const by = ground(bx, bz);
     cube("#2F6A55", bx, by, bz, 0.95, 1.5, 0.12);
     cube("#3C6FC0", bx, by + 1.5, bz, 1, 0.2, 0.14);

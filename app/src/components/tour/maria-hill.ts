@@ -13,6 +13,21 @@ const FLIGHTS: Pt[] = [[0.4, 1.1], [1.7, 2.05], [3.2, 3.85], [5.1, 6.05], [7.4, 
 
 export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [2, 2.5], [6, -3], [8, -5.6], [20.4, -5.6], [24, 3], [25, 11], [17, 12], [11, 4.6], [3, 10], [-5, 10.4]];
 
+// 판석길: 다솜길 들머리 → 언덕 → 아래 벽돌 기둥 문 (들머리 사진 4013·4014, 아래쪽은 사용자가 그려 준 길 2026-12-29)
+export const STONE_PATH: Pt[] = [[19.1, -2.9], [19.4, -0.6], [19.6, 2.4], [19.1, 5.7], [18.1, 8.6], [16.5, 11.6], [14.4, 14.5], [12.1, 17.2], [10.5, 19.4], [9.5, 21.9]];
+export const HILL_GATE = { x: 10.5, z: 19.4, yaw: -0.52 }; // 나무 지붕을 얹은 벽돌 기둥 문
+export const MARY_STATUE: Pt = [20.8, 12.2]; // 사진 4014에서 길 왼쪽 앞, 언덕 끝
+
+// 판석길 위와 성모상 앞이 트이게 나무를 심지 않는 곳
+export function hillPathClear(x: number, z: number) {
+  const near = (a: Pt, b: Pt, r: number) => {
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r;
+  };
+  return STONE_PATH.some((p, i) => i > 0 && near(STONE_PATH[i - 1], p, 2.4)) || near(MARY_STATUE, [19.8, 5], 2.5);
+}
+
 export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
   const { ctx, cube, put, flush } = kit;
   const { ground } = ctx;
@@ -171,7 +186,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
   // ===== 성모동산: 흙바닥과 낙엽, 푸른 판석길, 볏짚을 두른 소나무, 말뚝과 밧줄 =====
   {
     const patch = (hex: string, x: number, z: number, rx: number, rz: number, lift: number, seed: number) => {
-      const g = new THREE.RingGeometry(0.001, 1, 20, 6);
+      const g = new THREE.RingGeometry(0.001, 1, 28, 10);
       g.rotateX(-Math.PI / 2);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -186,6 +201,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     patch("#B9A586", 17.2, 1.2, 2.6, 2.2, 0.065, 2.2);
     patch("#A67F55", 21.2, 8, 2.6, 3, 0.06, 3.1);
     patch("#B9A586", 13.4, 6.2, 2.4, 1.6, 0.06, 4.4);
+    patch("#A8895F", 20.4, 10.8, 2.5, 3, 0.055, 5.2);
 
     const stones = pattern(256, (c) => {
       c.fillStyle = "#B7A68A";
@@ -207,8 +223,8 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
           c.fill();
         }
     });
-    const line = new THREE.CatmullRomCurve3(([[19.1, -2.9], [19.3, -0.6], [20, 2.6], [20.6, 5.4], [21, 8.2]] as Pt[]).map(([x, z]) => new THREE.Vector3(x, 0, z)));
-    const n = 32;
+    const line = new THREE.CatmullRomCurve3(STONE_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const n = 90;
     const g = new THREE.PlaneGeometry(1, 1, 4, n);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -217,7 +233,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       const d = line.getTangentAt(row / n);
       const o = ((i % 5) / 4 - 0.5) * 1.3;
       const [x, z] = [p.x - d.z * o, p.z + d.x * o];
-      pos.setXYZ(i, x, ground(x, z) + 0.085, z);
+      pos.setXYZ(i, x, ground(x, z) + 0.11, z);
       g.attributes.uv.setXY(i, o / 1.6, (row / n) * (line.getLength() / 1.6));
     }
     paved(stones, 1, g, false);
@@ -245,7 +261,63 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       }
       ctx.post(x, z, 0.42);
     };
-    ([[17.9, 3.6, 1], [17.3, 5.7, 1.1], [18.5, 7.4, 0.95], [16.4, 7.7, 1.05], [18.9, 9.6, 1], [22.2, 5.2, 1], [22.9, 7.4, 1.1], [22.3, 9.8, 0.95], [21.4, 3.2, 0.9], [15.6, 5, 0.95], [11.3, 5, 1]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
+    ([[16.9, 4, 1], [16.3, 6.4, 1.1], [15, 8.7, 1.05], [13.4, 10.6, 0.95], [22.6, 5, 1], [23.4, 7.4, 1.1], [23.9, 9.9, 0.95], [21.9, 2.6, 0.9], [14.3, 5, 0.95], [11.3, 5, 1], [19.2, 15.3, 1.1], [22.3, 15.4, 1.05]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
+
+    // 성모상 (사진 4014): 둥근 후광, 가슴의 성심, 앞으로 모은 두 손, 곧게 떨어지는 옷자락. 낮은 흙 둔덕 위에서 들머리 쪽을 봐요
+    {
+      const [mx, mz] = MARY_STATUE;
+      const gy = ground(mx, mz);
+      const mound = new THREE.SphereGeometry(1.9, 18, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+      mound.scale(1, 0.2, 1);
+      mound.translate(mx, gy - 0.02, mz);
+      put("#A8895F", mound);
+      const stone = "#F6F5F0";
+      const shade = "#D6D4CC";
+      const [white, pale] = [stone, shade].map((color) => new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.32, roughness: 0.85, flatShading: true }));
+      const yaw = Math.atan2(STONE_PATH[1][0] - mx, STONE_PATH[1][1] - mz); // 앞 = +z
+      const add = (hex: string, g: THREE.BufferGeometry, x: number, y: number, z: number) => {
+        g.translate(x, y, z);
+        g.rotateY(yaw);
+        g.translate(mx, gy + 0.3, mz);
+        if (hex !== stone && hex !== shade) return put(hex, g);
+        const flat = g.index ? g.toNonIndexed() : g;
+        flat.computeVertexNormals();
+        // 나무 그늘에서도 흰 돌로 보이게 살짝 밝혀요
+        const mesh = new THREE.Mesh(flat, hex === stone ? white : pale);
+        mesh.castShadow = true;
+        ctx.scene.add(mesh);
+      };
+      add("#BDB9AF", new THREE.BoxGeometry(0.62, 0.3, 0.5), 0, 0.12, 0);
+      const robe = new THREE.LatheGeometry([[0.001, 0], [0.27, 0], [0.265, 0.5], [0.25, 0.9], [0.22, 1.12], [0.12, 1.24], [0.001, 1.26]].map(([r, h]) => new THREE.Vector2(r, h)), 14);
+      robe.scale(1, 1, 0.72);
+      add(stone, robe, 0, 0.27, 0);
+      for (const s of [-1, 1]) {
+        add(shade, new THREE.BoxGeometry(0.05, 0.98, 0.2), s * 0.26, 0.86, -0.02); // 망토 자락
+        const arm = new THREE.BoxGeometry(0.09, 0.3, 0.1);
+        arm.rotateZ(s * 0.75);
+        add(shade, arm, s * 0.13, 1.06, 0.2);
+      }
+      add(stone, new THREE.BoxGeometry(0.22, 0.06, 0.12), 0, 0.95, 0.24);
+      const heart = new THREE.IcosahedronGeometry(0.06, 0);
+      add(shade, heart, 0, 1.3, 0.18);
+      const halo = new THREE.CylinderGeometry(0.235, 0.235, 0.05, 22);
+      halo.rotateX(Math.PI / 2);
+      add(shade, halo, 0, 1.68, -0.05);
+      const rim = new THREE.TorusGeometry(0.225, 0.025, 6, 22);
+      add(stone, rim, 0, 1.68, -0.02);
+      const head = new THREE.IcosahedronGeometry(0.125, 1);
+      head.scale(0.88, 1.12, 0.95);
+      add(stone, head, 0, 1.63, 0.06);
+      // 발치를 두른 관목
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * Math.PI * 2;
+        const b = new THREE.IcosahedronGeometry(0.3 + rand(k * 5) * 0.08, 0);
+        b.scale(1.2, 0.8, 1);
+        add(["#5F7F45", "#6F8648", "#577540"][k % 3], b, Math.sin(a) * 0.85, 0.1, Math.cos(a) * 0.72);
+      }
+      ctx.post(mx, mz, 1.95);
+      ctx.label("성모상", new THREE.Vector3(mx, gy + 2.9, mz));
+    }
 
     // 진리의길 가장자리의 흰 말뚝과 밧줄
     const fence: Pt[] = [[21, 0.7], [22.7, 3.4], [25.1, 7.2], [27.1, 10.6]];

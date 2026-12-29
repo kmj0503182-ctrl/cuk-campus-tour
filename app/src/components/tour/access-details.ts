@@ -135,6 +135,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     // 경사로와 양쪽 난간
     const from = -35.2;
     block(rx + h, rx + h + 0.16, z0, from);
+    block(rx - h - 0.17, rx - h - 0.15, end, from + 0.1); // 광장 쪽 옆벽. 얇아서 길찾기 격자가 건너뛰지 않게 따로 막아요
     const to = z1 - 0.35;
     walkways.push({ pts: [[rx, from], [rx, to]], half: h, lift: 0.03, liftTo: L });
     const m = 12;
