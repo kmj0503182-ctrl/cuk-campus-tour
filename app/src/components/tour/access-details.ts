@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
+import { buildAndrea } from "./andrea";
 import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
 
@@ -281,6 +282,9 @@ export function buildAccessDetails(kit: FacadeKit) {
       for (let r = 0; r < 5; r++) for (const q of [-0.12, 0.12]) box(f, "#C79A5B", u + s + q, y + 0.16 + r * 0.29, 0.67, 0.15, 0.17, 0.02);
     }
     solid(f, u - 1.45, u + 1.45, 0, 0.6);
+    // 현관 양옆도 모서리까지 벽으로 이어 틈이 없게 (사용자 표시 2026-12-29)
+    for (const [a, b] of [[0, u - 1.45], [u + 1.45, f.len]]) box(f, "#8E8271", (a + b) / 2, y - 0.3, 0.1, b - a + 0.04, 1.85, 0.9);
+    solid(f, 0, f.len, 0, 0.55);
     // 나머지 면: 좁은 아치창 세 개씩
     p.forEach((a, i) => {
       const b = p[(i + 1) % p.length];
@@ -393,32 +397,19 @@ export function buildAccessDetails(kit: FacadeKit) {
 
   // ===== 믿음의길: 안드레아관 나무 데크와 니콜스관 앞 화단 =====
   if (polys.andrea) {
-    const [x0, x1, z0, z1] = [-32.6, -18.6, 13.35, 14.75];
+    const [x0, x1, z0, z1] = [-32.6, -21.6, 13.35, 14.75];
     drape("#8E4B3B", x0, x1, z0, z1, 0.05);
     for (let k = 1; k < 7; k++) drape("#6F382C", x0, x1, z0 + k * 0.2, z0 + k * 0.2 + 0.025, 0.056);
     drape("#D3D0C8", x0, x1, z0 - 0.1, z0, 0.052);
     platforms.push({ poly: rect(x0, x1, z0, z1), lift: 0.05 });
     drape("#8F9193", -38.6, -16.2, 10.85, z0 - 0.1, 0.03);
-    // V자 기둥
-    for (const x of [-30.6, -26.8, -23]) {
-      const g = ground(x, 13.7);
-      for (const s of [-1, 1]) {
-        const leg = new THREE.BoxGeometry(0.3, 1.75, 0.3);
-        leg.rotateZ(-s * 0.32);
-        leg.translate(x + s * 0.36, g + 0.8, 13.72);
-        put("#D5D4CF", leg);
-      }
-      cube("#D5D4CF", x, g, 13.72, 0.62, 0.35, 0.34);
-      block(x - 0.32, x + 0.32, 13.55, 13.89);
-    }
-    cube("#3F4347", (x0 + x1) / 2, ground(x1, 14) + 1.5, 14.1, x1 - x0, 0.18, 1.3);
     const f = frame([-33, 14.6], [-18.7, 14.8], [0, -1]);
     const u = f.u(-28.7, 14.6);
     const y = ground(-28.7, 14.2) + 0.05;
     door(f, u, y - 0.12, 0.24, 1.7, 4);
     sign(f, "안드레아관", u, ground(x1, 14) + 1.59, 1.17, 0.17, "#F0D9A0");
     // 길 쪽 난간과 줄무늬 콘크리트 블록
-    for (const [a, b] of [[-32.4, -31.1], [-22.2, -20.4]] as Pt[]) {
+    for (const [a, b] of [[-32.4, -31.1]] as Pt[]) {
       for (const h of [0.28, 0.42]) cube("#B7BDC1", (a + b) / 2, ground(b, 13.2) + h, 13.22, b - a, 0.04, 0.04);
       for (let k = 0; k <= 4; k++) cube("#B7BDC1", a + ((b - a) * k) / 4, ground(a + ((b - a) * k) / 4, 13.2), 13.22, 0.04, 0.46, 0.04);
       block(a, b, 13.16, 13.28);
@@ -564,4 +555,5 @@ export function buildAccessDetails(kit: FacadeKit) {
   buildPhotoDetails(kit, tools);
   buildMariaHill(kit, tools);
   if (polys.church) buildPinewood(kit, tools);
+  if (polys.andrea) buildAndrea(kit, tools);
 }

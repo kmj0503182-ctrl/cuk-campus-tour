@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BRICK_STAIRS } from "../../lib/campus-data";
 import type { FacadeKit } from "./facades";
 import type { DetailTools } from "./photo-details";
+import { SNOW_SOIL, markSnow } from "./seasons";
 
 type Pt = [number, number];
 const HALF = 0.9; // 벽돌 계단 반폭(담 안쪽 면까지)
@@ -185,6 +186,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
 
   // ===== 성모동산: 흙바닥과 낙엽, 푸른 판석길, 볏짚을 두른 소나무, 말뚝과 밧줄 =====
   {
+    // 흙바닥은 겨울에 잔디처럼 눈으로 덮여요
     const patch = (hex: string, x: number, z: number, rx: number, rz: number, lift: number, seed: number) => {
       const g = new THREE.RingGeometry(0.001, 1, 28, 10);
       g.rotateX(-Math.PI / 2);
@@ -195,7 +197,10 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         const [px, pz] = [x + pos.getX(i) * rx * k, z + pos.getZ(i) * rz * k];
         pos.setXYZ(i, px, ground(px, pz) + lift, pz);
       }
-      put(hex, g);
+      g.computeVertexNormals();
+      const dirt = new THREE.Mesh(g, markSnow(new THREE.MeshStandardMaterial({ color: hex, roughness: 1, side: THREE.DoubleSide }), SNOW_SOIL));
+      dirt.receiveShadow = true;
+      ctx.scene.add(dirt);
     };
     patch("#A8895F", 17.4, 5.6, 3.6, 5.2, 0.05, 1);
     patch("#B9A586", 17.2, 1.2, 2.6, 2.2, 0.065, 2.2);

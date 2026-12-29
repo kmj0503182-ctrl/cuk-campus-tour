@@ -36,7 +36,7 @@ export const LOOKS: Record<Season, Look> = {
   },
   winter: {
     sky: "#DCE5ED", sun: "#FFF1E0", sunPower: 2.1, sunAt: [75, 62, 45], hemi: "#F4F8FF", hemiGround: "#C9D3DE", hemiPower: 1.6, lamp: 1.3, glow: 0.3,
-    lawn: "#B39C6B", lawnMix: 0.8, snow: 1, leaves: [], turn: false, litter: 0,
+    lawn: "#8F9A84", lawnMix: 0.45, snow: 1, leaves: [], turn: false, litter: 0,
   },
 };
 
@@ -50,6 +50,7 @@ export const markEvergreen = (mesh: THREE.InstancedMesh, trees: number[], bloom?
   mesh.userData.bloom = bloom;
 };
 // 눈이 쌓이는 재질로 표시해요. amount 0 = 풀빛 부분에만, 1 = 위를 보는 면 모두
+export const SNOW_SOIL = 0.01; // 흙바닥: 색과 상관없이 땅처럼 눈이 덮여요
 export const markSnow = <T extends THREE.Material>(m: T, amount: number) => {
   m.userData.snow = amount;
   return m;
@@ -88,17 +89,23 @@ const FRAG_BODY = `
     float sg = max(sc.g, 0.0001);
     float grass = smoothstep(0.18, 0.3, (sg - max(sc.r, sc.b)) / sg) * step(sc.b, sc.r * 1.25 + 0.01);
     float pale = smoothstep(0.13, 0.22, dot(sc, vec3(0.2126, 0.7152, 0.0722)));
-    if (uSnowAll < 0.95) sc = mix(sc, uLawn, grass * pale * uLawnMix); // 나무는 잎 색을 따로 정해요
+    float soil = 1.0 - step(0.02, uSnowAll); // 땅과 시설물. 지붕과 나무는 계절에 물들지 않아요
+    float turf = smoothstep(0.0, 0.05, (sg - max(sc.r, sc.b)) / sg) * step(sc.b, sg); // 풀밭과 옅은 풀빛 가장자리
+    float cream = smoothstep(0.42, 0.62, min(sc.r, min(sc.g, sc.b))); // 밝은 바닥
+    sc = mix(sc, uLawn, grass * pale * uLawnMix * soil);
     // 풀밭에 흩어진 꽃잎과 낙엽
     vec2 lp = vSeason.xz * 4.2;
     vec2 li = floor(lp);
     vec2 lo = fract(lp) - vec2(0.3 + 0.4 * seasonHash(li + 3.1), 0.3 + 0.4 * seasonHash(li + 7.7));
     float fallen = step(seasonHash(li), uLitter * (0.5 + seasonNoise(vSeason.xz * 0.4))) * (1.0 - smoothstep(0.24, 0.3, length(lo * vec2(1.0, 1.5))));
-    if (uSnowAll < 0.95) sc = mix(sc, mix(uLitterA, uLitterB, step(0.5, seasonHash(li + 13.3))), fallen * grass * pale * (1.0 - smoothstep(45.0, 80.0, length(vViewPosition))));
+    sc = mix(sc, mix(uLitterA, uLitterB, step(0.5, seasonHash(li + 13.3))), soil * fallen * grass * pale * (1.0 - smoothstep(45.0, 80.0, length(vViewPosition))));
     float up = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
     float patchy = seasonNoise(vSeason.xz * 0.55) * 0.65 + seasonNoise(vSeason.xz * 1.9) * 0.35;
-    float cover = smoothstep(0.3, 0.62, up) * max(uSnowAll, grass) * mix(smoothstep(0.24, 0.42, patchy), 1.0, uSnowAll * 0.75);
-    diffuseColor.rgb = mix(sc, vec3(0.9, 0.93, 0.96), cover * uSnow * 0.94);
+    // 땅은 얼룩 없이 고르게 덮어요(노란 급경사로와 아스팔트는 그대로). 지붕은 살짝 얼룩지게
+    float cover = soil > 0.5
+      ? smoothstep(0.05, 0.3, up) * max(max(turf, cream), step(0.005, uSnowAll))
+      : smoothstep(0.3, 0.62, up) * uSnowAll * mix(smoothstep(0.24, 0.42, patchy), 1.0, uSnowAll * 0.75);
+    diffuseColor.rgb = mix(sc, vec3(0.94, 0.965, 1.0), cover * uSnow * 0.97);
   }
 `;
 

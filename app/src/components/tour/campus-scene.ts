@@ -9,6 +9,8 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
+import { ANDREA_GAP, DECK_BENCHES, andreaClear } from "./andrea";
+import { SeasonEvents } from "./season-events";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
@@ -81,6 +83,18 @@ const ENTRY_R = 0.8; // 실내로 들어가는 초록 동그라미의 반지름
 const dormDoor = (x: number, z: number) => x > -62.5 && x < -56 && z > 18.5 && z < 23; // 스테파노기숙사 입구 앞에는 나무를 심지 않아요
 const LIFT_R = 0.9; // 엘리베이터 파란 동그라미의 반지름. 이 안에 들어서야 탈지 물어요
 const LIFT_REARM = LIFT_R + 0.6; // 이만큼 벗어났다가 다시 오면 또 물어요
+
+// 윤곽에서 x가 edge보다 큰 쪽(side 1)이나 작은 쪽(side -1)만 남겨요
+function clipX(poly: Pt[], edge: number, side: number): Pt[] {
+  const out: Pt[] = [];
+  poly.forEach((a, i) => {
+    const b = poly[(i + 1) % poly.length];
+    const [ka, kb] = [(a[0] - edge) * side >= 0, (b[0] - edge) * side >= 0];
+    if (ka) out.push(a);
+    if (ka !== kb) out.push([edge, a[1] + ((b[1] - a[1]) * (edge - a[0])) / (b[0] - a[0])]);
+  });
+  return out;
+}
 
 function storey(b: Building) {
   return (b.floorHeight ?? FLOOR_HEIGHT_M) / GEO.unitMeters;
@@ -326,6 +340,7 @@ export class CampusScene {
   private flats: { poly: Pt[]; y: number; step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
+  private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
   private leafy: [number, number, number, number, number][] = []; // 낙엽수 잎 덩어리
   private needles: Needle[] = []; // 소나무 잎 덩어리
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
@@ -465,6 +480,7 @@ export class CampusScene {
         !this.flats.some((f) => inside(f.poly, x, z) || edgeDist(f.poly, x, z) < 1) &&
         !(inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1) &&
         !inside(SMOKING_CLEAR, x, z) &&
+        !andreaClear(x, z) &&
         !hillPathClear(x, z),
       yellow: [[-2, 21], [-6, 18], [-9, 16.5], [36, 11.5], [39, 9.5], [19, 0], [15, -4.5], [-26, 50], [-22, 50], [-25.5, 44], [-20, 44], [42, -26], [38, -27]],
     });
@@ -483,6 +499,7 @@ export class CampusScene {
     );
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker);
+    this.events = new SeasonEvents(this.scene, (x, z) => this.surfaceY(x, z), (text, at) => this.addLabel(text, at, "lift"), this.reduced);
     this.seasons = new Seasons(this.scene, lowEnd, this.reduced);
     this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.memoGroup, this.marker]);
     this.seasons.patch();
@@ -666,11 +683,12 @@ export class CampusScene {
     wall: string,
     roof: string,
     windows = true,
-    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt; court?: Pt[] } = {},
+    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt; court?: Pt[]; span?: [number | null, number | null]; open?: boolean } = {},
   ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
-    const base = Math.min(...ys) - 0.4;
-    const top = (style.baseAt ? terrainY(...style.baseAt) : Math.max(...ys)) + height;
+    // span: 건물의 한 토막만 세울 때의 바닥·꼭대기 높이. open: 아래로 지나갈 수 있는 토막
+    const base = style.span?.[0] ?? Math.min(...ys) - 0.4;
+    const top = style.span?.[1] ?? (style.baseAt ? terrainY(...style.baseAt) : Math.max(...ys)) + height;
     const shape = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
     if (style.court) {
       // 안쪽 벽이 중정을 보게, 바깥 윤곽과 반대로 도는 순서로 넣어요
@@ -702,8 +720,8 @@ export class CampusScene {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     this.scene.add(mesh);
-    this.solids.push(poly);
-    if (windows) this.addCornice(poly, top, roof);
+    if (!style.open) this.solids.push(poly);
+    if (windows && !style.span?.[1]) this.addCornice(poly, top, roof);
     if (style.court) this.addCornice(style.court, top, roof, true);
     return { mesh, top };
   }
@@ -761,9 +779,17 @@ export class CampusScene {
     const group = new THREE.Group();
     const fh = storey(b);
     const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt, court: b.court };
-    const { mesh, top } = this.extrude(poly, (b.bodyFloors ?? b.floors) * fh, b.wall, b.roof, true, look);
+    // 안드레아관은 가운데 아래가 뚫려 있어, 위 토막과 양쪽 아래 토막으로 나눠 세워요 (사진 4213~4219)
+    const gapY = b.id === "andrea" ? Math.max(...poly.map(([x, z]) => terrainY(x, z))) + ANDREA_GAP.floors * fh : null;
+    const { mesh, top } = this.extrude(poly, (b.bodyFloors ?? b.floors) * fh, b.wall, b.roof, true, gapY === null ? look : { ...look, span: [gapY, null], open: true });
     this.scene.remove(mesh);
     group.add(mesh);
+    if (gapY !== null)
+      for (const [edge, side] of [[ANDREA_GAP.x[0], -1], [ANDREA_GAP.x[1], 1]]) {
+        const part = this.extrude(clipX(poly, edge, side), 0, b.wall, b.roof, true, { ...look, span: [null, gapY] });
+        this.scene.remove(part.mesh);
+        group.add(part.mesh);
+      }
     const ground = top - (b.bodyFloors ?? b.floors) * fh;
     let blockTop = top;
     for (const k of b.blocks ?? []) {
@@ -2982,14 +3008,14 @@ export class CampusScene {
 
   private buildPlaza() {
     // 예수성심광장: 벤치와 등불
-    for (const [x, z, yaw] of [[-57, 9.1, 0], [-53, 9.1, 0], [-49, 9.1, 0], [-47.2, 12.4, -Math.PI / 2]]) this.addBench(x, z, yaw);
+    for (const [x, z, yaw] of [[-57, 9.1, 0], [-53, 9.1, 0], [-49, 9.1, 0], [-47.2, 12.4, -Math.PI / 2], ...DECK_BENCHES]) this.addBench(x, z, yaw);
     for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-58.7, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
 
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !(pinewoodClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(pinewoodClear(x, z) || andreaClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -3020,6 +3046,7 @@ export class CampusScene {
       (x > 3 && x < 42.8 && z > -29.6 && z < -26.6) || // 지혜의길 차도
       (x > -19.9 && x < -16.4 && z > -14 && z < -9) || // 밤비노관 3층 진입로
       (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
+      andreaClear(x, z) || // 안드레아 마루광장과 김수환관 쪽 마당
       pinewoodClear(x, z) || // 성당 광장 뒤 솔숲과 보행로
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
       dormDoor(x, z) ||
@@ -3072,6 +3099,7 @@ export class CampusScene {
     const { clientWidth: w, clientHeight: h } = this.container;
     this.camera.updateMatrixWorld();
     const near = this.placeLabels
+      .filter((l) => !l.userData.off)
       .map((l) => ({ l, d: Math.hypot(l.position.x - p.x, (l.position.y - p.y - 2) * 1.5, l.position.z - p.z) }))
       .filter(({ l, d }) => d < (l.visible ? PLACE_LABEL_RANGE + 1.5 : PLACE_LABEL_RANGE))
       .sort((a, b) => a.d - b.d);
@@ -3194,6 +3222,17 @@ export class CampusScene {
     for (const m of this.sideMats) m.emissiveIntensity = look.glow;
     this.lampMat.emissiveIntensity = look.lamp;
     this.seasons.set(season);
+    this.events?.set(season);
+    this.walkGrid = null;
+    // 볼거리가 놓일 자리에 서 있었으면 옆으로 비켜 서요
+    const e = this.events?.hit(this.avatar.position.x, this.avatar.position.z, 0.3);
+    if (e) {
+      const p = this.avatar.position;
+      const a = Math.atan2(p.z - e.at[1], p.x - e.at[0]);
+      p.x = e.at[0] + Math.cos(a) * (e.r + 0.5);
+      p.z = e.at[1] + Math.sin(a) * (e.r + 0.5);
+      this.target = null;
+    }
   }
 
   focusBuilding(id: string) {
@@ -3506,7 +3545,7 @@ export class CampusScene {
   private blocked(x: number, z: number) {
     const { min, max } = GEO.ground;
     if (x < min[0] + 1 || x > max[0] - 1 || z < min[1] + 1 || z > max[1] - 1) return true;
-    if (this.atPost(x, z) || this.railed(x, z)) return true;
+    if (this.atPost(x, z) || this.railed(x, z) || this.events?.hit(x, z)) return true;
     const hit = (p: Pt[], gap: number) => this.near(p, x, z, gap) && (inside(p, x, z) || edgeDist(p, x, z) < gap);
     return this.solids.some((p) => hit(p, 0.45)) || this.props.some((p) => hit(p, 0.3));
   }
@@ -3677,6 +3716,7 @@ export class CampusScene {
     }
 
     this.seasons.update(dt, this.controls.target);
+    this.events?.update(t);
     // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
     const turning = !this.fp && this.controls.moving;
     this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced, turning);

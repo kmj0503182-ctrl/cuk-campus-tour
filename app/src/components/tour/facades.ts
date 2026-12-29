@@ -980,14 +980,8 @@ export function buildFacades(ctx: FacadeContext) {
     flush("nichols");
   }
 
-  // ===== 안드레아관 (4029): 1층 흰 기둥 줄 =====
+  // ===== 안드레아관: 옥탑과 글자. 1층은 andrea.ts =====
   if (polys.andrea) {
-    const f = frame([-33.06, 14.55], [-18, 14.85], [0, -1]);
-    const n = 10;
-    const by = Math.min(g0(f, 0.5), g0(f, f.len - 0.5));
-    box(f, "#4A4543", f.len / 2, by - 0.2, 0.02, f.len - 0.6, F + 0.35, 0.05);
-    for (let k = 0; k <= n; k++) box(f, "#EFEEEA", 0.4 + ((f.len - 0.8) * k) / n, by - 0.2, 0.1, 0.24, F + 0.45, 0.24);
-    box(f, "#EFEEEA", f.len / 2, by + F + 0.1, 0.12, f.len - 0.4, 0.16, 0.3);
     // 둥근 끝 위 옥탑(4015·4016)과 정문 쪽 글자(4050)
     const top = tops.andrea;
     const drum = new THREE.CylinderGeometry(1.7, 1.7, 1.2, 20);
@@ -1093,14 +1087,6 @@ export function buildFacades(ctx: FacadeContext) {
       sign(h, "스테파노기숙사", hu, hy + DOOR_H + 0.27, 1.62, 0.26, "#2B2F33");
       const [lx, lz] = h.world(hu, 1.2);
       ctx.label("김수환관 4층 출입구 · 스테파노기숙사 입구", new THREE.Vector3(lx, hy + 2.7, lz));
-    }
-    // 컨벤션센터 뒤쪽 4층 엘리베이터 출입구 (사용자 표시 2026-12-29, 문 모양은 어림)
-    {
-      const q = frame([-37.3, 33.2], [-33.3, 32.7], [0, -1]);
-      const qu = q.u(-35.5, 32.97);
-      const qy = g0(q, qu);
-      door(q, qu, qy, 0.06, 1.8, 2, "#8C979B");
-      box(q, dark, qu, qy + DOOR_H + 0.1, 0.4, 2.4, 0.16, 0.8);
     }
     // 파란 안내판
     const t = frame([-46.4, 47.5], [-45.4, 47.5], [0, 1]);
