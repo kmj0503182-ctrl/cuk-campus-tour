@@ -2667,16 +2667,21 @@ export class CampusScene {
   }
 
   // 다른 높이로 가야 하면 그 방향의 가장 가까운 엘리베이터까지 걸어가고, 도착하면 알림 (타고 나면 다음 엘리베이터로 이어서)
-  private routeTo(dest: THREE.Vector3) {
+  private routeTo(dest: THREE.Vector3, rode = false) {
     this.standUp(); // 앉은 채로 길을 찾으면 탁자에 막혀요
     dest = this.freeSpot(dest);
     const ap = this.avatar.position;
     const here = this.level(ap);
     const want = this.level(dest);
-    if (here === want || !this.lifts.length) {
-      this.pending = null;
-      this.walkPath(this.findPath(ap, dest));
-      return;
+    if (here === want || !this.lifts.length || rode) {
+      const path = this.findPath(ap, dest);
+      const { found } = this.lastPath;
+      if (here === want || !this.lifts.length || found) {
+        if (!found && !rode && this.onWheels && this.liftDetour(dest)) return;
+        this.pending = null;
+        this.walkPath(path);
+        return;
+      }
     }
     const up = want > here;
     const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -2704,6 +2709,28 @@ export class CampusScene {
     }
     this.pending = dest.clone();
     this.walkPath(this.findPath(ap, (up ? pick.low : this.upperDoor(pick, ap)).clone()));
+  }
+
+  // 휠체어: 높이는 같아도 계단으로만 이어진 곳은 엘리베이터 한 번으로 돌아가는 길을 찾아 안내해요
+  private liftDetour(dest: THREE.Vector3): boolean {
+    const ap = this.avatar.position;
+    let best = Infinity;
+    let go: THREE.Vector3[] | null = null;
+    for (const lf of this.lifts) {
+      for (const up of [true, false]) {
+        const path = this.findPath(ap, (up ? lf.low : this.upperDoor(lf, ap)).clone());
+        const walk = this.lastPath;
+        if (!walk.found || walk.length >= best) continue;
+        this.findPath(up ? this.upperDoor(lf, dest) : lf.low, dest);
+        if (!this.lastPath.found || walk.length + this.lastPath.length >= best) continue;
+        best = walk.length + this.lastPath.length;
+        go = path;
+      }
+    }
+    if (!go) return false;
+    this.pending = dest.clone();
+    this.walkPath(go);
+    return true;
   }
 
   // 위층 문이 둘이면 p에서 가까운 쪽. 휠체어는 문 앞에 단이 없는 옆문을 써요
@@ -2816,7 +2843,7 @@ export class CampusScene {
     if (this.pending) {
       const p = this.pending;
       this.pending = null;
-      this.routeTo(p);
+      this.routeTo(p, true);
     }
   }
 

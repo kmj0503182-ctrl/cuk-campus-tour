@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import type { DetailTools } from "./photo-details";
 import { DOOR_H } from "./facades";
+import { SNOW_SOIL, markSnow } from "./seasons";
 
 type Pt = [number, number];
 
@@ -292,6 +293,60 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     const [lx, lz] = at(150, 6.4);
     ctx.label("안드레아관 김수환관 쪽 경사로", new THREE.Vector3(lx, ground(lx, lz) + 1.7, lz));
     flush("andrea");
+  }
+
+  // ===== 마당과 마루광장 사이 화단 (4222·4141·4217): 낮은 턱과 회색 난간 안에 소나무·전나무·덤불 =====
+  {
+    const west: Pt[] = [[25.1, -32.1], [27.2, -32.3], [28.4, -32.85], [34.3, -32.85]]; // [z, x]
+    const east: Pt[] = [[25.1, -31.05], [30.5, -31.05], [33.5, -29.7], [34.3, -29.7]];
+    const step = 0.92;
+    const soil = markSnow(new THREE.MeshStandardMaterial({ color: "#8A6E4C", roughness: 1 }), SNOW_SOIL);
+    for (let z = 25.1; z < 34.2; z += step) {
+      const c = z + step / 2;
+      const [a, b] = [edgeAt(west, c), edgeAt(east, c)];
+      const bed = new THREE.Mesh(sheet(a, b, z, z + step + 0.01, 0.1, 0.5), soil);
+      bed.receiveShadow = true;
+      ctx.scene.add(bed);
+      block(a - 0.05, b, z, z + step);
+    }
+    const edge = (e: Pt[], from: number, to: number) => {
+      for (let i = 1; i < e.length; i++) {
+        const [z0, z1] = [Math.max(from, e[i - 1][0]), Math.min(to, e[i][0])];
+        if (z1 <= z0) continue;
+        const f = frame([edgeAt(e, z0), z0], [edgeAt(e, z1), z1], [1, 0]);
+        const n = Math.max(1, Math.round(f.len / 0.75));
+        const w = f.len / n;
+        for (let k = 0; k < n; k++) {
+          const y = ground(...f.world((k + 0.5) * w, 0));
+          box(f, "#B7B4AB", (k + 0.5) * w, y - 0.15, 0, w + 0.02, 0.32, 0.18);
+          for (const h of [0.32, 0.46, 0.6, 0.76]) box(f, "#AEB7BD", (k + 0.5) * w, y + h, 0, w + 0.02, 0.03, 0.03);
+          for (const u of k ? [k * w] : [0.03, f.len - 0.03]) box(f, "#98A3AA", u, y + 0.15, 0, 0.045, 0.62, 0.045);
+        }
+      }
+    };
+    edge(west, 25.6, 32.7);
+    edge(east, 25.1, 33.45);
+    // 전나무: 위로 갈수록 좁아지는 잎 네 층
+    const fir = (x: number, z: number, s: number, k: number) => {
+      const y = ground(x, z);
+      const trunk = new THREE.CylinderGeometry(0.05 * s, 0.09 * s, 1.2 * s, 6);
+      trunk.translate(x, y + 0.5 * s, z);
+      put("#6E5442", trunk);
+      [[0.75, 0.62], [1.25, 0.5], [1.72, 0.36], [2.12, 0.21]].forEach(([h, r], c) =>
+        ctx.needles.push({ at: [x, y + h * s, z], r: r * s, ry: 0.42 * s, yaw: k + c, hex: ["#355C42", "#3B6446"][(k + c) % 2], tree: 1360 + k }),
+      );
+      ctx.post(x, z, ctx.tree(0.1 * s, 2.3 * s, 0.6 * s, 0.9 * s));
+    };
+    pine(-31.75, 28.1, 1.15, 31);
+    fir(-31.6, 26.5, 1.15, 1);
+    fir(-32.2, 29.9, 1, 2);
+    fir(-31.1, 32.7, 1.05, 3);
+    maple(-31.6, 31.2, 1.05);
+    maple(-31.45, 27.2, 1);
+    [[-31.75, 25.8], [-32, 27.5], [-31.4, 28.9], [-32.4, 28.9], [-31.5, 30.3], [-32.45, 30.8], [-32.4, 31.7], [-31.9, 32.3], [-30.4, 32.9], [-30.8, 31.9]].forEach(([x, z], k) => bush(x, z, 0.27 + rand(k + 60) * 0.1, ["#5F7F4A", "#7A7448", "#6A7F48"][k % 3]));
+    // 마루광장 쪽 난간 앞 네모난 회색 상자 (4217)
+    cube("#A9ABA9", -30.7, ground(-30.7, 32.9) - 0.1, 32.15, 0.5, 0.62, 0.4);
+    flush(null);
   }
 
   // ===== 컨벤션센터 뒷문 (4225): 벽돌 벽, 철제 유리 차양, 문 앞 두 단 =====

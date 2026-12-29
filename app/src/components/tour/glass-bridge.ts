@@ -141,15 +141,17 @@ export function buildGlassBridge(kit: FacadeKit, t: DetailTools) {
     const eave = y + 1.72; // 컨벤션센터 지붕보다 낮게
     plate(dark, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo, eave);
     block(x0, x1, z0, z1);
-    const s = frame([x0, z0], [x0, z1], [-1, 0]);
-    // 돌길에서 바로 들어가는 유리 여닫이문. 컨벤션센터 안으로 이어져요
-    const du = s.u(x0, 34.1);
-    box(s, "#D5D8D8", du, y - 0.05, 0.02, 1.2, 1.69, 0.05);
+    // 붉은 마당을 바라보는 유리 여닫이문 (사용자 표시). 턱 없이 컨벤션센터 안으로 이어져요
+    const s = frame([x0, z0], [x1, z0], [0, -1]);
+    const du = s.len / 2;
+    const dy = ground((x0 + x1) / 2, z0 - 0.3);
+    box(s, "#D5D8D8", du, dy, 0.02, 1.36, DOOR_H + 0.08, 0.05);
     for (const k of [-1, 1]) {
-      box(s, "#8FA9B0", du + k * 0.28, y + 0.02, 0.05, 0.5, 1.54, 0.02);
-      box(s, "#1F4E9E", du + k * 0.28, y + 0.72, 0.065, 0.5, 0.07, 0.01);
-      box(s, "#5B6063", du + k * 0.06, y + 0.5, 0.08, 0.03, 0.5, 0.04);
+      box(s, "#8FA9B0", du + k * 0.32, dy + 0.05, 0.05, 0.58, DOOR_H - 0.05, 0.02);
+      box(s, "#1F4E9E", du + k * 0.32, dy + 0.78, 0.065, 0.58, 0.07, 0.01);
+      box(s, "#5B6063", du + k * 0.07, dy + 0.55, 0.08, 0.03, 0.55, 0.04);
     }
+    for (const h of [0.02, 1.3]) for (const k of [-1, 1]) box(s, band, du + k * 0.79, dy + h, 0.02, 0.16, 0.15, 0.03);
     const r = 1.55;
     const half = (x1 - x0) / 2 + 0.3;
     const cut = Math.sqrt(r * r - half * half);
