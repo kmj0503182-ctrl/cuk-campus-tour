@@ -157,8 +157,14 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       cube("#DDD5BF", c, y - 0.2, 8.15, 0.81, 0.62, 0.26);
       for (const h of [0.58, 0.72]) cube("#B9C0C4", c, y + h, 8.15, 0.81, 0.03, 0.03);
       cube("#B9C0C4", c, y + 0.4, 8.15, 0.035, 0.34, 0.035);
-      rock(c + 0.1, 7.55, 0.24 + rand(c) * 0.12, Math.round(c * 2), 0.12);
     }
+    // 옹벽 위로 두 단 쌓인 바위. 성당 쪽으로 갈수록 낮아져요 (파노라마 4139)
+    for (let x = -58.4; x < w1 - 0.3; x += 0.78) {
+      const s = x < -54 ? 0.75 : 1;
+      rock(x, 7.5, (0.38 + rand(x) * 0.12) * s, Math.round(x * 3), 0.1);
+      rock(x + 0.4, 6.95, (0.4 + rand(x * 5) * 0.14) * s, Math.round(x * 3) + 1, 0.42 * s);
+    }
+    block(-58.9, w1, 6.6, 7.95);
     block(w0, w1, 7.9, 8.3);
     drape("#7F9A62", -46, x0 - 0.65, -8.6, 7.4, 0.03);
     const pine = (x: number, z: number, s: number) => {
@@ -176,7 +182,43 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       ctx.post(x, z, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
     };
     for (const [x, z, s] of [[-41.4, 6.1, 1], [-43.2, 5.2, 1.15], [-41, 3.4, 1.1], [-44.6, 2.9, 1], [-42.6, 1.4, 1.2], [-41.1, -0.6, 1], [-44, -1.4, 1.1], [-42.3, -3.3, 1.05], [-41.2, -5.6, 1.1], [-44.2, -5.2, 1]]) pine(x, z, s);
+    // 광장 뒤 솔숲은 성당 쪽까지 이어져요 (파노라마 4139)
+    drape("#7F9A62", -59, -46, -1.6, 7.4, 0.03);
+    for (const [x, z, s] of [[-46.6, 5.4, 1.15], [-48.4, 3.6, 1.2], [-49.8, 5.3, 1.05], [-50.6, 1.6, 1.2], [-53.6, 4.6, 1.1], [-54.6, 1.8, 1.15], [-56.2, 5, 0.95], [-47.4, 0.6, 1.1], [-57.6, 2.6, 0.95]]) pine(x, z, s);
+    // 계단 오른쪽 모퉁이의 큰 바위 (파노라마 4139)
+    drape("#8B7F5C", -35.7, -32.9, 9.55, 10.55, 0.045);
+    for (let k = 0; k < 6; k++) {
+      const x = -35.35 + k * 0.45;
+      rock(x, 10.2, 0.3 + rand(k + 3) * 0.1, k);
+      if (k > 1) rock(x + 0.15, 9.8, 0.36 + rand(k + 9) * 0.12, k + 1, 0.22);
+    }
+    for (let x = -35.7; x < -32.95; x += 0.55) cube("#C9CBC9", x + 0.275, ground(x + 0.275, 10.6) - 0.1, 10.6, 0.56, 0.2, 0.1);
+    block(-35.75, -32.9, 9.5, 10.65);
     ctx.label("니콜스관 옆 돌계단 · 휠체어 진입 불가", new THREE.Vector3(cx, ground(cx, 8) + 1.9, 8));
+    // 안드레아관 앞 모퉁이: 흰 연석, 큰 바위, 키 작은 소나무 (파노라마 4139)
+    if (polys.andrea) {
+      const [g0, g1] = [-38, -33.2];
+      drape("#A08A58", g0, g1, 13.5, 14.4, 0.05);
+      for (let x = g0; x < g1 - 0.01; x += 0.6) {
+        cube("#DADBD8", x + 0.3, ground(x + 0.3, 13.45) - 0.1, 13.45, 0.61, 0.22, 0.1);
+        rock(x + 0.3, 13.8, 0.27 + rand(x) * 0.09, Math.round(x * 5));
+      }
+      cube("#DADBD8", g0, ground(g0, 13.95) - 0.1, 13.95, 0.1, 0.22, 1);
+      for (const [x, s] of [[-37, 0.62], [-35.6, 0.75], [-34.2, 0.66]] as Pt[]) {
+        const y = ground(x, 14.15);
+        const trunk = new THREE.CylinderGeometry(0.05, 0.09, 1.1 * s, 6);
+        trunk.rotateZ(0.18);
+        trunk.translate(x, y + 0.5 * s, 14.15);
+        put("#A9764F", trunk);
+        for (const [ox, oy, r] of [[-0.1, 1.2, 0.62], [0.4, 1, 0.4], [-0.5, 0.95, 0.38]]) {
+          const g = new THREE.IcosahedronGeometry(r * s, 0);
+          g.scale(1.2, 0.55, 1);
+          g.translate(x + ox * s, y + oy * s + 0.1, 14.15);
+          put(ox > 0 ? "#6E8A45" : "#5D7D42", g);
+        }
+      }
+      block(g0 - 0.05, g1, 13.4, 14.4);
+    }
     flush(null);
 
     // 믿음의길 뒤편 마당 쪽 문: 흰 틀에 얇은 차양 (4184)

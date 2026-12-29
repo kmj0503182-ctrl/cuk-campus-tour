@@ -744,9 +744,17 @@ export class CampusScene {
     }
     if (b.dome) {
       const r = Math.min(sx, sz) * 0.46;
-      const dome = new THREE.Mesh(new THREE.ConeGeometry(r, r * 0.75, 8), mat(b.roof));
+      // 낮고 넓은 팔각 지붕 위에 작은 지붕이 하나 더 얹혀요 (2026-12-28 파노라마)
+      const rh = r * 0.42;
+      const dome = new THREE.Mesh(new THREE.ConeGeometry(r, rh, 8), mat(b.roof));
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.3, r * 0.11, 8), mat(b.roof));
+      cap.rotation.y = Math.PI / 8;
+      cap.position.set(cx, top + rh + r * 0.03, cz);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.24, r * 0.24, r * 0.14, 8), mat("#6E6A5C"));
+      neck.position.set(cx, top + rh - r * 0.08, cz);
+      group.add(cap, neck);
       dome.rotation.y = Math.PI / 8;
-      dome.position.set(cx, top + r * 0.37, cz);
+      dome.position.set(cx, top + rh / 2, cz);
       dome.castShadow = true;
       group.add(dome);
       const cross = new THREE.Group();
@@ -754,9 +762,9 @@ export class CampusScene {
       const hbar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.18), mat("#F2E6C9"));
       hbar.position.y = 0.3;
       cross.add(v, hbar);
-      cross.position.set(cx, top + r * 0.75 + 0.8, cz);
+      cross.position.set(cx, top + rh + r * 0.07 + 0.8, cz);
       group.add(cross);
-      labelY = top + r * 0.75 + 1.6;
+      labelY = top + rh + r * 0.07 + 1.6;
     }
     group.traverse((o) => {
       o.userData.buildingId = b.id;
@@ -2912,6 +2920,7 @@ export class CampusScene {
       (x > 3 && x < 42.8 && z > -29.6 && z < -26.6) || // 지혜의길 차도
       (x > -19.9 && x < -16.4 && z > -14 && z < -9) || // 밤비노관 3층 진입로
       (x > -46 && x < -36 && z > -10 && z < 10.6) || // 니콜스관 서쪽 돌계단과 벽돌길
+      (x > -59 && x < -45 && z > -2 && z < 8) || // 성당 광장 뒤 솔숲
       Math.hypot(x - 67.5, z + 37) < 4 || // 콘서트홀 정문 앞
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
