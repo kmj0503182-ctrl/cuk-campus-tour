@@ -64,6 +64,7 @@ const TAN = "#CDB088";
 const NAVY = "#0B0B3B";
 const PINK = "#F6CFDB";
 const BURGUNDY = "#8E1B26";
+const THREAD = "#E4E4E8"; // 은빛 실
 const BRASS = "#C2A35A";
 const BIO = "DEPARTMENT OF MEDICAL AND BIOLOGICAL SCIENCES";
 
@@ -1414,6 +1415,32 @@ export const VARSITY: Record<VarsityId, Varsity> = {
       catholic(ctx, { fill: BLACK, line: BURGUNDY });
       at(ctx, 0, 232, () => shape(ctx, "bioGear", 0.84, BURGUNDY));
       line(ctx, "script", "Department of Biological Engineering", 0, 414, 380, BURGUNDY);
+    },
+  },
+
+  // 약학과: 온통 검은 잠바에 은빛 자수. 뱀이 감은 히기에이아의 그릇과 월계수
+  pharmacy: {
+    ...plain,
+    sleeve: "#1A1A1D",
+    rib: { bg: BLACK, line: BLACK, count: 2 },
+    button: { fill: "#1B1B1E", line: "#4A4A50" },
+    pocket: { kind: "line", tilt: 0.2, color: "#8A8A90" },
+    chest: bigC({ fill: "#34343A", line: THREAD }),
+    back: (ctx) => {
+      arcWord(ctx, "CATHOLIC", 50, 430, 60, { fill: "#4A4A50", line: THREAD });
+      arcWord(ctx, "UNIVERSITY OF KOREA", 83, 397, 18, { fill: "#2A2A2E", line: THREAD });
+      at(ctx, 0, 258, () => {
+        for (const s of [1, -1]) {
+          ctx.save();
+          ctx.scale(s * 0.86, 0.86);
+          shape(ctx, "pharmLaurel", 1, THREAD);
+          ctx.restore();
+        }
+        shape(ctx, "pharmCup", 0.86, THREAD);
+        // 그릇 받침: 사진에서 가려진 오른쪽까지 이어 그렸어요
+        fill(ctx, "M10,38H18V52C24,57 42,57 56,60V64H-28V60C-14,57 4,57 10,52Z", THREAD);
+      });
+      line(ctx, "script", "College of Pharmacy", 0, 432, 220, THREAD);
     },
   },
 

@@ -39,7 +39,8 @@ export type VarsityId =
   | "intl-business"
   | "food"
   | "sociology"
-  | "music";
+  | "music"
+  | "pharmacy";
 export type OutfitId = "school" | VarsityId;
 export type Department = { name: string; outfit?: VarsityId };
 
@@ -127,7 +128,7 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
   },
   {
     name: "약학대학",
-    departments: [{ name: "약학과" }],
+    departments: [{ name: "약학과", outfit: "pharmacy" }],
   },
 ];
 
