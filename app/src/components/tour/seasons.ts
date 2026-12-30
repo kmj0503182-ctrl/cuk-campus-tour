@@ -239,7 +239,7 @@ export class Seasons {
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) {
-        if (done.has(m) || !(m instanceof THREE.MeshStandardMaterial) || (m.userData.snow === undefined && !m.vertexColors)) continue;
+        if (done.has(m) || !(m instanceof THREE.MeshStandardMaterial) || (m.userData.snow === undefined && !m.vertexColors) || m.userData.ownColor) continue;
         done.add(m);
         const before = m.onBeforeCompile;
         const key = m.customProgramCacheKey();

@@ -3415,13 +3415,12 @@ export class CampusScene {
     this.seasons.set(season);
     this.events?.set(season);
     this.walkGrid = null;
+    this.midGrid.clear();
     // 볼거리가 놓일 자리에 서 있었으면 옆으로 비켜 서요
     const e = this.events?.hit(this.avatar.position.x, this.avatar.position.z, 0.3);
     if (e) {
       const p = this.avatar.position;
-      const a = Math.atan2(p.z - e.at[1], p.x - e.at[0]);
-      p.x = e.at[0] + Math.cos(a) * (e.r + 0.5);
-      p.z = e.at[1] + Math.sin(a) * (e.r + 0.5);
+      [p.x, p.z] = this.events!.aside(e, p.x, p.z);
       this.target = null;
     }
   }

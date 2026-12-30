@@ -2,8 +2,10 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "../../lib/season";
+import { nativity } from "./nativity";
 
-type SeasonEvent = { season: Season; at: [number, number]; r: number; label?: string; labelY?: number; size?: number; build: (g: THREE.Group) => THREE.MeshStandardMaterial[] };
+// half가 있으면 둥근 자리(r) 대신 네모난 자리(가로·세로 절반)를 막아요
+type SeasonEvent = { season: Season; at: [number, number]; r: number; half?: [number, number]; label?: string; labelY?: number; size?: number; lift?: number; build: (g: THREE.Group) => THREE.MeshStandardMaterial[] };
 
 // 성당 현관 옆 크리스마스 트리(사진 4137, 사용자 표시): 눈 얹힌 가지, 장식, 두 무리로 번갈아 깜빡이는 전구, 별, 선물 상자
 function christmasTree(group: THREE.Group) {
@@ -108,12 +110,22 @@ function snowman(group: THREE.Group) {
   return [];
 }
 
+const NATIVITY_AT: [number, number] = [-40.44, 47.18];
+
 export const EVENTS: SeasonEvent[] = [
   { season: "winter", at: [-62.85, 13.2], r: 0.62, size: 0.58, label: "겨울의 가톨릭대: 크리스마스 트리", labelY: 3.1, build: christmasTree },
   // 사진 4137에서 트리 옆과 현관 반대쪽에 서 있던 눈사람
   { season: "winter", at: [-62.7, 14.4], r: 0.3, build: snowman },
   { season: "winter", at: [-62.6, 7.9], r: 0.3, build: snowman },
+  // 컨벤션센터 정문 처마 아래, 신데렐라 계단 쪽 기둥 옆 (사진 4229·4230·4233)
+  { season: "winter", at: NATIVITY_AT, r: 1, half: [0.87, 0.73], size: 0.29, lift: 0.035, label: "겨울의 가톨릭대: 구유", labelY: 1.75, build: nativity },
 ];
+
+// 볼거리 가장자리까지의 거리. 안쪽이면 0보다 작거나 같아요
+const reach = (e: SeasonEvent, x: number, z: number) => {
+  const [dx, dz] = [Math.abs(e.at[0] - x), Math.abs(e.at[1] - z)];
+  return e.half ? Math.hypot(Math.max(0, dx - e.half[0]), Math.max(0, dz - e.half[1])) : Math.hypot(dx, dz) - e.r;
+};
 
 export class SeasonEvents {
   private list: { e: SeasonEvent; group: THREE.Group; bulbs: THREE.MeshStandardMaterial[]; label?: THREE.Object3D }[];
@@ -125,7 +137,7 @@ export class SeasonEvents {
       const [x, z] = e.at;
       const y = surface(x, z);
       const bulbs = e.build(group);
-      group.position.set(x, y, z);
+      group.position.set(x, y + (e.lift ?? 0), z); // lift: 길 포장이 땅보다 높은 곳
       group.scale.setScalar(e.size ?? 1);
       group.visible = false;
       scene.add(group);
@@ -143,7 +155,14 @@ export class SeasonEvents {
 
   // 지금 계절의 볼거리에 부딪히는지. 부딪히면 그 볼거리를 돌려줘요
   hit(x: number, z: number, gap = 0.2) {
-    return EVENTS.find((e) => e.season === this.season && Math.hypot(e.at[0] - x, e.at[1] - z) < e.r + gap);
+    return EVENTS.find((e) => e.season === this.season && reach(e, x, z) < gap);
+  }
+
+  // 볼거리 자리에 서 있었을 때 비켜설 곳. 네모난 볼거리는 앞(+z)으로 나와요
+  aside(e: SeasonEvent, x: number, z: number): [number, number] {
+    if (e.half) return [x, e.at[1] + e.half[1] + 0.5];
+    const a = Math.atan2(z - e.at[1], x - e.at[0]);
+    return [e.at[0] + Math.cos(a) * (e.r + 0.5), e.at[1] + Math.sin(a) * (e.r + 0.5)];
   }
 
   update(time: number) {

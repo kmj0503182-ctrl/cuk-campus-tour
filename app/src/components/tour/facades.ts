@@ -1411,7 +1411,7 @@ export function buildFacades(ctx: FacadeContext) {
     curtain(d, 1.6, d.len - 0.2, P - 0.1, P + 2.6, 0.04, 9, 3, ["#5D6D70", "#6D7F82", "#52615F"], "#A7AEB0");
     box(d, "#A9533D", 0.75, P - 0.2, 0.05, 1.6, 2.8, 0.1);
     door(d, d.u(-38.5, 46.3), P + 0.02, 0.07, 2.6, 4, "#A7AEB0");
-    for (const x of [-41.4, -35.6, -32.4]) {
+    for (const x of [-41.65, -35.6, -32.4]) {
       const [u, o] = [d.u(x, 46.3), 1.55];
       post(d, "#E9E7E1", u, P - 0.2, o, 0.27, 2.9, 16);
       solid(d, u - 0.25, u + 0.25, o - 0.25, o + 0.25);
