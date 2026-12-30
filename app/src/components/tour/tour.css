@@ -708,7 +708,10 @@
 .ct-tools button svg { flex: none; }
 .ct-tools button[data-on="true"] { background: var(--ct-navy); color: #fff; }
 .ct-tools button:disabled { opacity: 0.5; cursor: default; }
-@media (max-height: 480px) { .ct-tools { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 620px) {
+  .ct-tools { grid-template-columns: 1fr 1fr; max-width: calc(100vw - 24px); gap: 6px; }
+  .ct-tools button { padding-inline: 10px; gap: 7px; font-size: min(0.95rem, 4.6vw); }
+}
 
 /* 휠체어로 노란 길에 있을 때 */
 .ct-caution {

@@ -28,6 +28,7 @@ import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
 import { INSIDE } from "@/lib/inside";
+import { useSeasonMusic } from "./season-music";
 import { useViewSettings, ViewDialog } from "./view-settings";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "contact" | "view" | "character" | "varsity" | null;
@@ -123,6 +124,7 @@ export function TourApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [view, changeView] = useViewSettings();
+  const [music, toggleMusic] = useSeasonMusic(season, () => setToast("음악을 틀 수 없어요. 잠시 뒤 다시 눌러 주세요"));
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
   const cardHeadingRef = useRef<HTMLHeadingElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
@@ -560,6 +562,17 @@ export function TourApp() {
                 >
                   <Icon kind="eye" />
                   <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
+                </button>
+                <button
+                  type="button"
+                  data-on={music}
+                  onClick={() => {
+                    toggleMusic();
+                    backToStage();
+                  }}
+                >
+                  <Icon kind="music" />
+                  <span>{music ? "음악 끄기" : "음악 켜기"}</span>
                 </button>
                 {FALLING[season] && (
                   <button
@@ -1174,7 +1187,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>꾸미기·설정</dt>
-          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요. 흩날리는 꽃잎·낙엽·눈도 끌 수 있어요.</dd>
+          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요. 계절 음악과 흩날리는 꽃잎·낙엽·눈도 켜고 꺼요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose}>

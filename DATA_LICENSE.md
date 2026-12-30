@@ -60,6 +60,10 @@ OpenStreetMap 데이터를 좌표 변환하고 다듬은 파생 데이터베이�
 - 도현(Do Hyeon): 우아한형제들, SIL Open Font License 1.1. 구글 폰트에서 불러옵니다.
 - 과잠 글자: Yesteryear, Playball, Kaushan Script, Poppins, Crimson Text, Bebas Neue, Archivo Black, Patrick Hand, Ma Shan Zheng, LXGW WenKai TC, Pinyon Script, Cookie. SIL Open Font License 1.1(https://openfontlicense.org/).
 
+## 계절 음악
+
+- `app/src/assets/bgm`: 봄·여름·가을·겨울 배경음악 네 곡. 사용자가 Suno(https://suno.com/)로 만들어 제공했습니다. 이용 범위는 만들 때의 Suno 요금제 약관을 따릅니다.
+
 ## 그 밖의 자료
 
 - 과잠 속 세계지도: Natural Earth, 퍼블릭 도메인(https://www.naturalearthdata.com/).
