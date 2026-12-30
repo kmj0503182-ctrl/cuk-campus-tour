@@ -41,6 +41,46 @@ const arc = (cx: number, cy: number, r: number, from: number, to: number): Px[] 
   });
 const row = (x: number, ys: number[], yaw: number) => ys.map((y) => ({ at: [x, y] as Px, yaw }));
 
+// 밤비노관 쉼;여. 옆방 쉼;남은 사이 벽(x = 285)을 기준으로 좌우만 뒤집은 같은 방이에요 (사용자 확인, 2026-12-30)
+const LOUNGE: Pick<IndoorPlan, "walls" | "blocks"> & { beds: NonNullable<IndoorPlan["beds"]> } = {
+  walls: [
+    { from: [5, 5], to: [55, 5] },
+    { from: [55, 5], to: [285, 5], look: "glass" }, // 창문
+    { from: [5, 5], to: [5, 500] },
+    // 유리 미닫이문
+    { from: [5, 500], to: [75, 500] },
+    { from: [75, 500], to: [205, 500], doors: [[122, 182]], look: "glass" },
+    { from: [205, 500], to: [285, 500] },
+  ],
+  blocks: [
+    { area: [10, 9, 30, 20], height: 1.15, color: "#F2F0EA" }, // 벽 기둥
+    // 왼쪽 칸막이 네 자리: 문 쪽 판과 통로 쪽 판
+    ...[115, 220, 325, 430].flatMap((y) => [
+      { area: [10, y - 3, 105, y] as [number, number, number, number], height: 1.05, color: "#E3E1DA", faint: true },
+      { area: [102, y - 35, 105, y - 3] as [number, number, number, number], height: 1.05, color: "#D3D1CA" },
+    ]),
+    // 오른쪽 안쪽 한 자리
+    { area: [185, 222, 280, 225], height: 1.05, color: "#E3E1DA", faint: true },
+    { area: [185, 190, 188, 222], height: 1.05, color: "#D3D1CA" },
+  ],
+  beds: [...[115, 220, 325, 430].map((y) => ({ at: [56, y - 24] as Px, head: 1 as const })), { at: [234, 201], head: -1 }],
+};
+const flip = (x: number) => 570 - x;
+const LOUNGE_MIRROR: typeof LOUNGE = {
+  // 벽은 왼쪽에서 오른쪽으로 적어야 해서 양 끝을 바꿔요
+  walls: LOUNGE.walls.map((w) => {
+    const upright = w.from[0] === w.to[0];
+    return {
+      ...w,
+      from: [flip(upright ? w.from[0] : w.to[0]), w.from[1]],
+      to: [flip(upright ? w.to[0] : w.from[0]), w.to[1]],
+      doors: w.doors?.map(([a, b]): [number, number] => [flip(b), flip(a)]),
+    };
+  }),
+  blocks: LOUNGE.blocks.map((b) => ({ ...b, area: [flip(b.area[2]), b.area[1], flip(b.area[0]), b.area[3]] })),
+  beds: LOUNGE.beds.map((b) => ({ at: [flip(b.at[0]), b.at[1]], head: b.head === 1 ? -1 : 1 })),
+};
+
 export const INDOOR_PLANS: Record<string, IndoorPlan> = {
   library: {
     id: "library-2f",
@@ -139,51 +179,22 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     building: "bambino",
     title: "밤비노관 3층 휴게실",
     floorName: "3층 휴게실",
-    size: [480, 600],
+    size: [570, 600],
     scale: 0.02,
     start: [152, 548],
-    exit: [0, 580, 480, 600],
+    exit: [0, 580, 570, 600],
     exitName: "복도 · 나가기",
     floor: { base: "#CFCBCB", line: "#C5C1C1" },
-    walls: [
-      // 쉼;여
-      { from: [5, 5], to: [55, 5] },
-      { from: [55, 5], to: [285, 5], look: "glass" }, // 창문
-      { from: [5, 5], to: [5, 500] },
-      { from: [285, 5], to: [285, 500] },
-      // 유리 미닫이문
-      { from: [5, 500], to: [75, 500] },
-      { from: [75, 500], to: [205, 500], doors: [[122, 182]], look: "glass" },
-      { from: [205, 500], to: [285, 500] },
-      // 옆방 쉼;남. 안쪽 자료가 없어 들어갈 수 없는 방으로 둬요
-      { from: [285, 5], to: [475, 5] },
-      { from: [475, 5], to: [475, 500] },
-      { from: [285, 500], to: [335, 500] },
-      { from: [335, 500], to: [430, 500], look: "glass" },
-      { from: [430, 500], to: [475, 500] },
-    ],
+    walls: [...LOUNGE.walls, { from: [285, 5], to: [285, 500] }, ...LOUNGE_MIRROR.walls],
     rooms: [
-      { id: "lounge", name: "쉼;여 (BA308)", area: [0, 0, 285, 500], labelAt: [152, 262], goTo: [152, 262], note: "장애학생도 이용할 수 있어요. 가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
-      { id: "hall", name: "휴게실 앞 복도", area: [0, 500, 480, 600], labelAt: [260, 540], goTo: [152, 548], note: "유리 미닫이문이에요. 문패에는 '쉼;여 (Female student Lounge)', BA308이라고 적혀 있어요. 문 옆에 카드 단말기와 열림 단추가 있어요. 오른쪽 옆방은 쉼;남이에요." },
-      { id: "men", name: "쉼;남", area: [285, 0, 480, 500], labelAt: [380, 262], note: "" },
+      { id: "lounge", name: "쉼;여 (BA308)", area: [0, 0, 285, 500], labelAt: [152, 262], goTo: [152, 262], note: "입구 단차가 없어 장애학생도 이용할 수 있어요. 가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
+      { id: "hall", name: "휴게실 앞 복도", area: [0, 500, 570, 600], labelAt: [285, 545], goTo: [152, 548], note: "유리 미닫이문이에요. 문패에는 '쉼;여 (Female student Lounge)', BA308이라고 적혀 있어요. 문 옆에 카드 단말기와 열림 단추가 있어요. 오른쪽 옆방은 쉼;남이에요." },
+      { id: "men", name: "쉼;남", area: [285, 0, 570, 500], labelAt: [418, 262], goTo: [418, 262], note: "가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
     ],
     spots: [],
-    blocks: [
-      { area: [10, 9, 30, 20], height: 1.15, color: "#F2F0EA" }, // 벽 기둥
-      // 왼쪽 칸막이 네 자리: 문 쪽 판과 통로 쪽 판
-      ...[115, 220, 325, 430].flatMap((y) => [
-        { area: [10, y - 3, 105, y] as [number, number, number, number], height: 1.05, color: "#E3E1DA", faint: true },
-        { area: [102, y - 35, 105, y - 3] as [number, number, number, number], height: 1.05, color: "#D3D1CA" },
-      ]),
-      // 오른쪽 안쪽 한 자리
-      { area: [185, 222, 280, 225], height: 1.05, color: "#E3E1DA", faint: true },
-      { area: [185, 190, 188, 222], height: 1.05, color: "#D3D1CA" },
-    ],
+    blocks: [...LOUNGE.blocks, ...LOUNGE_MIRROR.blocks],
     narrow: [],
-    beds: [
-      ...[115, 220, 325, 430].map((y) => ({ at: [56, y - 24] as Px, head: 1 as const })),
-      { at: [234, 201], head: -1 },
-    ],
+    beds: [...LOUNGE.beds, ...LOUNGE_MIRROR.beds],
     tables: [],
     strokes: [],
     chairs: [],

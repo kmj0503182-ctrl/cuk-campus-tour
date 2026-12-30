@@ -453,8 +453,9 @@ export class IndoorScene {
       this.leftBed = -1;
     }
     if (this.path.length) return;
-    const near = this.beds.findIndex((b) => gap(b.box) < 0.6);
-    if (near >= 0) this.lieOn(near);
+    // 벽 너머 옆방 침대가 먼저 잡히지 않게 가장 가까운 침대를 골라요
+    const near = this.beds.reduce((best, b, i) => (gap(b.box) < gap(this.beds[best].box) ? i : best), 0);
+    if (this.beds.length && gap(this.beds[near].box) < 0.6) this.lieOn(near);
   }
 
   private lieOn(i: number) {

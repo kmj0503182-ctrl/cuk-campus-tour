@@ -20,6 +20,8 @@ const PATH_HALF = 0.75;
 
 // 판석길: 다솜길 들머리 → 언덕 → 아래 벽돌 기둥 문 (들머리 사진 4013·4014, 아래쪽은 사용자가 그려 준 길 2026-12-29)
 export const STONE_PATH: Pt[] = [[19.1, -2.9], [19.4, -0.6], [19.6, 2.4], [19.1, 5.7], [18.1, 8.6], [16.5, 11.6], [14.4, 14.5], [12.1, 17.2], [10.5, 19.4], [9.5, 21.9]];
+// 그중 언덕을 내려가는 돌계단 구간(들머리에서 잰 거리), 반폭, 한 단 높이. 단 수는 땅 높이에 맞춘 어림이에요
+const HILL_STAIRS = { from: 5.7, to: 19.3, half: 0.75, rise: 0.1 };
 export const HILL_GATE = { x: 10.5, z: 19.4, yaw: -0.52 }; // 나무 지붕을 얹은 벽돌 기둥 문
 export const MARY_STATUE: Pt = [20.8, 12.2]; // 사진 4014에서 길 왼쪽 앞, 언덕 끝
 
@@ -279,19 +281,82 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         }
     });
     const line = new THREE.CatmullRomCurve3(STONE_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
-    const n = 90;
-    const g = new THREE.PlaneGeometry(1, 1, 4, n);
-    const pos = g.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const row = Math.floor(i / 5);
-      const p = line.getPointAt(row / n);
-      const d = line.getTangentAt(row / n);
-      const o = ((i % 5) / 4 - 0.5) * 1.3;
-      const [x, z] = [p.x - d.z * o, p.z + d.x * o];
-      pos.setXYZ(i, x, ground(x, z) + 0.11, z);
-      g.attributes.uv.setXY(i, o / 1.6, (row / n) * (line.getLength() / 1.6));
+    line.arcLengthDivisions = 400;
+    const total = line.getLength();
+    // 들머리에서 s만큼 간 자리에서 옆으로 off만큼 떨어진 점
+    const at = (s: number, off: number): Pt => {
+      const u = Math.min(1, Math.max(0, s / total));
+      const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
+      return [p.x - d.z * off, p.z + d.x * off];
+    };
+    const stairLevel = (s: number) => Math.max(...[-1, 0, 1].map((k) => ground(...at(s, k * HILL_STAIRS.half)))) + 0.08;
+    // 평평한 양 끝은 판석길. 계단과 만나는 쪽은 계단 높이에 맞춰 옆 기울기를 펴요
+    for (const [s0, s1, end] of [[0, HILL_STAIRS.from, HILL_STAIRS.from], [HILL_STAIRS.to, total, HILL_STAIRS.to]]) {
+      const flat = stairLevel(end);
+      const surface = (s: number, x: number, z: number, lift: number) => {
+        const k = Math.max(0, 1 - Math.abs(s - end) / 2.2);
+        return ground(x, z) + lift + (flat - ground(x, z) - lift) * k * k * (3 - 2 * k);
+      };
+      const n = Math.ceil((s1 - s0) / 0.3);
+      const g = new THREE.PlaneGeometry(1, 1, 6, n);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const s = s0 + ((s1 - s0) * Math.floor(i / 7)) / n;
+        const c = i % 7;
+        const o = (Math.min(4, Math.max(0, c - 1)) / 4 - 0.5) * 2 * HILL_STAIRS.half;
+        const [x, z] = at(s, o);
+        // 맨 바깥 줄은 옆면이라 땅속까지 내려요
+        pos.setXYZ(i, x, c === 0 || c === 6 ? ground(x, z) - 0.05 : surface(s, x, z, 0.11), z);
+        g.attributes.uv.setXY(i, (o + (c === 0 ? -0.1 : c === 6 ? 0.1 : 0)) / 1.6, s / 1.6);
+      }
+      paved(stones, 1, g, false);
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [s0 + ((s1 - s0) * k) / n, s0 + ((s1 - s0) * (k + 1)) / n];
+        if (Math.min(Math.abs(a - end), Math.abs(b - end)) > 2.2) continue;
+        const h = HILL_STAIRS.half;
+        // 걷는 높이는 땅에서 이어져, 휠체어도 평평한 판석길에는 턱 없이 오르내려요
+        // 계단 가까이에서 땅보다 솟은 옆면은 휠체어가 넘지 못하는 턱이에요
+        for (const o of [-h, h]) {
+          const [x, z] = at((a + b) / 2, o);
+          const y = (px: number, pz: number) => surface((a + b) / 2, px, pz, 0);
+          const inner = o - Math.sign(o) * 0.2;
+          if (y(x, z) - ground(x, z) > 0.05) ctx.flats.push({ poly: [at(a, inner), at(b, inner), at(b, o), at(a, o)], y, step: true });
+        }
+        ctx.flats.push({ poly: [at(a, -h), at(b, -h), at(b, h), at(a, h)], y: (x, z) => surface((a + b) / 2, x, z, 0) });
+      }
     }
-    paved(stones, 1, g, false);
+    // 언덕을 내려가는 구간은 돌계단 (사용자 확인, 2026-12-30). 땅이 한 단만큼 낮아질 때마다 한 단씩 내려가요
+    {
+      const { from, to, half, rise } = HILL_STAIRS;
+      const [top, low] = [stairLevel(from), stairLevel(to)];
+      const n = Math.round((top - low) / rise);
+      const edges = [from];
+      for (let k = 1, s = from; k < n; k++) {
+        while (s < to && stairLevel(s) > top - ((top - low) * k) / n) s += 0.02;
+        edges.push(Math.max(s, edges[k - 1] + 0.2));
+      }
+      edges.push(to);
+      const slab = (hex: string, poly: Pt[], y0: number, y1: number) => {
+        const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2);
+        g.translate(0, y0, 0);
+        put(hex, g);
+      };
+      const strip = (s0: number, s1: number, a: number, b: number): Pt[] => [at(s0, a), at((s0 + s1) / 2, a), at(s1, a), at(s1, b), at((s0 + s1) / 2, b), at(s0, b)];
+      const tone = ["#6F7F8A", "#7C8A93", "#657580", "#87929A"];
+      for (let k = 0; k < n; k++) {
+        const [s0, s1] = [edges[k], edges[k + 1]];
+        const y = top - ((top - low) * k) / n;
+        slab("#8C8069", strip(s0, s1, -half, half), y - 0.7, y - 0.015);
+        // 한 단은 크기가 다른 돌 두세 장
+        const cuts = k % 2 ? [-half, -0.05 + (rand(k) - 0.5) * 0.4, half] : [-half, -0.28 + (rand(k) - 0.5) * 0.2, 0.26 + (rand(k + 9) - 0.5) * 0.2, half];
+        for (let c = 0; c + 1 < cuts.length; c++) slab(tone[(k * 3 + c * 2 + (k % 3)) % 4], strip(s0 + 0.015, s1 + 0.03, cuts[c] + 0.015, cuts[c + 1] - 0.015), y - 0.075, y);
+        slab("#A9B2B7", strip(s1 - 0.02, s1 + 0.032, -half + 0.015, half - 0.015), y - 0.03, y + 0.004); // 닳아서 밝은 단 끝
+        ctx.flats.push({ poly: strip(s0, s1, -half, half), y, step: true });
+      }
+      const [lx, lz] = at((from + to) / 2, 0);
+      ctx.label("성모동산 돌계단", new THREE.Vector3(lx, ground(lx, lz) + 1.6, lz));
+    }
 
     const pine = (x: number, z: number, s: number, k: number) => {
       const y = ground(x, z);
