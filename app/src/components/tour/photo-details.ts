@@ -234,7 +234,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       put("#8E6A42", rail);
     }
     block(x0 + 0.2, x1 - 0.2, z0 - 0.13, z0 - 0.05);
-    for (const x of [-32.6, -28.4, -24.2, -20.6]) bollard(x, z1 + 0.22);
+    for (const x of [-32.6, -28.4, -24.2, -20.6]) bollard(x, z1 - 0.12); // 보도 바로 옆은 골목 옹벽이에요
     flush(null);
   }
 

@@ -660,10 +660,11 @@
 /* 펼침 메뉴: 캐릭터·옷·시점·화면 설정 */
 .ct-menu-wrap { position: relative; }
 @media (min-width: 621px) { .ct-menu-btn { min-width: 9.6rem; } }
+.ct-menu-name { white-space: nowrap; }
 .ct-menu-btn[aria-expanded="true"] { background: var(--ct-navy); color: #fff; }
 /* 휴대폰: 네 칸 한 줄, 아이콘 아래 짧은 이름 */
 @media (max-width: 620px) {
-  .ct-dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; width: calc(100vw - 24px); max-width: 380px; }
+  .ct-dock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(max-content, 1.4fr); gap: 0; width: calc(100vw - 24px); max-width: 380px; }
   .ct-dock-btn { flex-direction: column; gap: 2px; width: 100%; min-width: 0; min-height: 54px; padding: 5px 2px; font-size: min(0.92rem, 4.4vw); line-height: 1.25; }
   .ct-long { display: none; }
   .ct-dock .ct-count { position: absolute; top: 2px; left: calc(50% + 5px); min-width: 18px; padding: 0 5px; font-size: 0.72rem; }
@@ -800,9 +801,15 @@
 /* 1인칭일 때는 휴대폰 아래쪽을 이동 막대에 내줘요 */
 @media (pointer: coarse) and (max-width: 899px) {
   .ct-root[data-view="first"] :is(.ct-write-btn, .ct-map-btn, .ct-legend) { display: none; }
-  .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: 1fr 1fr; width: 9.4rem; margin: 0 12px 0 auto; }
+  .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: minmax(4.4rem, 1fr) max-content; width: max-content; margin: 0 12px 0 auto; }
   .ct-root[data-view="third"] .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 316px); }
   .ct-root[data-card="open"] .ct-stick { visibility: hidden; }
+}
+/* 아주 좁은 휴대폰의 1인칭: 이동 막대와 겹치지 않게 이름을 두 줄로 */
+@media (pointer: coarse) and (max-width: 380px) {
+  .ct-root[data-view="first"] .ct-dock { grid-template-columns: max-content max-content; }
+  .ct-root[data-view="first"] .ct-dock-btn { padding-inline: 6px; }
+  .ct-root[data-view="first"] .ct-menu-name { width: 4.6em; white-space: normal; text-align: center; word-break: keep-all; }
 }
 /* 가로로 눕힌 휴대폰 */
 @media (max-height: 480px) {

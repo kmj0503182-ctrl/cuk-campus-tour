@@ -20,9 +20,10 @@ import type { Season } from "../../lib/season";
 import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
-import { SeeThrough } from "./see-through";
+import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
+import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
@@ -325,6 +326,9 @@ export class CampusScene {
   private outfit: OutfitId | null = null; // 학잠이나 과잠
   private meLabel!: CSS2DObject;
   private labelList: CSS2DObject[] = []; // 늘 보이는 건물 이름
+  private sight = new THREE.Ray();
+  private walls = new TriGrid(); // 이름표를 가리는 건물 벽과 지붕
+  private quiet = false; // 건물을 눌러 정보 창을 띄운 채 걸어가는 중. 도착해도 엘리베이터·실내를 묻지 않아요
   private placeLabels: CSS2DObject[] = []; // 가까이 가면 보이는 하늘색 이름표
   private placeLabelTimer = 0;
   private fit: LabelFit;
@@ -440,7 +444,8 @@ export class CampusScene {
 
     this.buildGround();
     for (const b of BUILDINGS) this.buildBuilding(b);
-    for (const poly of GEO.context) this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false);
+    for (const poly of GEO.context) this.walls.add(this.extrude(poly, 3 * FLOOR, "#E6E2DA", "#D2CCC1", false).mesh);
+    this.walls.build();
     this.buildCornices();
     this.buildGate();
     for (const cfg of ELEVATORS) this.buildElevator(cfg);
@@ -566,6 +571,7 @@ export class CampusScene {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, vertexColors: true }));
+    cutGround(geo, LANE_CUTS); // 비르투스관 북쪽 골목과 돌계단은 땅보다 낮아요
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
@@ -884,12 +890,15 @@ export class CampusScene {
     });
     this.pickables.push(group);
     this.scene.add(group);
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh) this.walls.add(o, b.id);
+    });
     const kind = b.id === MEMO_BUILDING ? "memo" : "building";
     const label = b.id === MEMO_BUILDING ? `${b.shortName} · 응원 메모` : b.shortName;
     // 중정이 있으면 이름표가 중정을 덮지 않게 남쪽 지붕 위에 둬요
     const south = (p: Pt[]) => Math.max(...p.map(([, z]) => z));
     const lz = b.court ? (south(b.court) + south(poly)) / 2 : cz;
-    this.addLabel(label, new THREE.Vector3(cx, labelY + (b.court ? 0.6 : 1.6), lz), kind);
+    this.addLabel(label, new THREE.Vector3(cx, labelY + (b.court ? 0.6 : 1.6), lz), kind).userData.of = b.id;
   }
 
   private gatePanelTexture(withName: boolean) {
@@ -2876,10 +2885,7 @@ export class CampusScene {
     this.avatar.rotation.y = spot.yaw;
     this.lookYaw = spot.yaw;
     // 엘리베이터나 벤치 옆에서 시작하면 바로 묻거나 앉지 않고, 한 번 멀어진 뒤부터 반응해요
-    for (const lf of this.lifts) {
-      lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > LIFT_REARM, down: [lf.high, lf.side].every((e) => !e || Math.hypot(x - e.x, z - e.z) > LIFT_REARM) };
-    }
-    for (const e of this.entries) e.armed = Math.hypot(x - e.x, z - e.z) > ENTRY_R + 0.6;
+    this.disarm(x, z);
     this.leftBench = this.benches.findIndex((b) => Math.hypot(x - b.x, z - b.z) < 1.05);
     const y = this.avatar.position.y;
     const far = this.camera.aspect < 0.8 ? 1.4 : 1;
@@ -2887,6 +2893,25 @@ export class CampusScene {
     this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
     this.controls.sync();
     return true;
+  }
+
+  // 그 자리에 이미 닿아 있는 동그라미는 한 번 멀어질 때까지 묻지 않아요
+  private disarm(x: number, z: number) {
+    for (const lf of this.lifts) {
+      lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > LIFT_REARM, down: [lf.high, lf.side].every((e) => !e || Math.hypot(x - e.x, z - e.z) > LIFT_REARM) };
+    }
+    for (const e of this.entries) e.armed = Math.hypot(x - e.x, z - e.z) > ENTRY_R + 0.6;
+  }
+
+  // 동그라미 위에 선 채로 그 동그라미를 다시 누르면 바로 물어요
+  private askAgain(p: THREE.Vector3) {
+    const ap = this.avatar.position;
+    const on = (e: { x: number; z: number } | undefined, r: number) => !!e && Math.hypot(ap.x - e.x, ap.z - e.z) < r && Math.hypot(p.x - e.x, p.z - e.z) < r;
+    for (const lf of this.lifts) {
+      if (on(lf.low, LIFT_R)) lf.armed.up = true;
+      if (on(lf.high, LIFT_R) || on(lf.side, LIFT_R)) lf.armed.down = true;
+    }
+    for (const e of this.entries) if (on(e, ENTRY_R)) e.armed = true;
   }
 
   getPosition() {
@@ -3240,6 +3265,20 @@ export class CampusScene {
     return obj;
   }
 
+  // 다른 건물 벽이나 언덕 뒤에 있는 이름표인지. 자기 건물에 가린 건물 이름은 그대로 두고, 두 번 이어서 같을 때만 바꿔 깜빡이지 않게 해요
+  private checkBehind(l: CSS2DObject, range: number) {
+    const data = l.userData as { of?: string; behind?: boolean; next?: boolean };
+    const eye = this.camera.position;
+    const p = this.avatar.position;
+    if (data.of === undefined && Math.hypot(l.position.x - p.x, l.position.z - p.z) > range) return;
+    const dir = l.position.clone().sub(eye);
+    const far = dir.length() - 1; // 벽에 바로 붙은 이름표
+    this.sight.set(eye, dir.normalize());
+    const now = far > 0 && (this.walls.hit(this.sight, far, -Infinity, { skip: data.of, open: (at) => this.seeThrough.hides(at) }) || this.seeThrough.hill(this.sight, far));
+    if (now === data.next || data.behind === undefined) data.behind = now;
+    data.next = now;
+  }
+
   // 캐릭터에서 가까운 순서로 최대 세 개. 서로 겹치면 더 가까운 것만 남겨요
   private updatePlaceLabels(dt: number) {
     this.placeLabelTimer -= dt;
@@ -3248,8 +3287,10 @@ export class CampusScene {
     const p = this.avatar.position;
     const { clientWidth: w, clientHeight: h } = this.container;
     this.camera.updateMatrixWorld();
+    for (const l of this.labelList) if (l.visible) this.checkBehind(l, Infinity);
+    for (const l of this.placeLabels) this.checkBehind(l, PLACE_LABEL_RANGE + 1.5);
     const near = this.placeLabels
-      .filter((l) => !l.userData.off)
+      .filter((l) => !l.userData.off && !l.userData.behind)
       .map((l) => ({ l, d: Math.hypot(l.position.x - p.x, (l.position.y - p.y - 2) * 1.5, l.position.z - p.z) }))
       .filter(({ l, d }) => d < (l.visible ? PLACE_LABEL_RANGE + 1.5 : PLACE_LABEL_RANGE))
       .sort((a, b) => a.d - b.d);
@@ -3308,8 +3349,8 @@ export class CampusScene {
           const dx = this.fit.shift(x0, size[0]);
           const x = x0 + dx;
           const gap = was ? 8 : 4; // 경계에서 오르락내리락하지 않게
-          let crowded = false;
-          for (let i = 0; i < taken.length; i++) {
+          let crowded = !!l.userData.behind;
+          for (let i = 0; !crowded && i < taken.length; i++) {
             const o = taken[i];
             const g = o.name ? (shown ? 0 : 6) : gap;
             if (x + size[0] + g > o.x0 && x - size[0] - g < o.x1 && y - up + size[1] + g > o.y0 && y - up - size[1] - g < o.y1) {
@@ -3394,8 +3435,11 @@ export class CampusScene {
     if (!b) return;
     const p = id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b);
     this.target = null;
+    this.queue = [];
+    this.pending = null;
     this.standUp(false);
     this.avatar.position.copy(p);
+    this.disarm(p.x, p.z); // 안내창 위에 엘리베이터 창이 겹쳐 뜨지 않게
     const poly = GEO.buildings[id];
     const [cx, cz] = poly ? centroid(poly) : gateMid;
     this.avatar.rotation.y = Math.atan2(cx - p.x, cz - p.z);
@@ -3501,6 +3545,7 @@ export class CampusScene {
     if (!this.fp && this.controls.pinched) return;
     const moved = Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y);
     if (moved > 8 || performance.now() - this.down.t > 600) return;
+    this.quiet = false;
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.ray.setFromCamera(this.pointer, this.camera);
@@ -3552,6 +3597,7 @@ export class CampusScene {
       if (id) {
         const b = BUILDINGS.find((x) => x.id === id);
         if (b) this.routeTo(id === MEMO_BUILDING ? this.plazaPoint() : frontPoint(b));
+        this.quiet = true;
         this.cb.onBuilding(id);
         return;
       }
@@ -3560,6 +3606,7 @@ export class CampusScene {
           this.notice(STEEP_HILL.notice);
           return;
         }
+        this.askAgain(h.point);
         this.routeTo(h.point.clone());
         return;
       }
@@ -3677,6 +3724,7 @@ export class CampusScene {
     if (this.seated) {
       // 앉아 있는 동안에는 움직이지 않아요
     } else if (this.pushing) {
+      this.quiet = false;
       this.target = null;
       if (this.fp) {
         // 1인칭에서는 왼쪽·오른쪽 화살표로 고개를 돌려요
@@ -3762,6 +3810,7 @@ export class CampusScene {
     const ap = this.avatar.position;
     const lvNow = this.level(ap);
     const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
+    const hush = this.quiet && !this.pending; // 엘리베이터를 타야 갈 수 있을 때는 물어요
     for (const lf of this.lifts) {
       const dLow = Math.hypot(ap.x - lf.low.x, ap.z - lf.low.z);
       // 다리 지붕 위 승강기는 바로 아래 계단을 지날 때 반응하지 않아요
@@ -3773,6 +3822,7 @@ export class CampusScene {
       const passing = (e: THREE.Vector3) => goal !== null && Math.hypot(goal.x - e.x, goal.z - e.z) > LIFT_REARM;
       if (lf.armed.up && !passing(lf.low) && dLow < LIFT_R && lvNow === lf.cfg.lowLevel) {
         lf.armed.up = false;
+        if (hush) continue;
         this.target = null;
         this.queue = [];
         this.cb.onElevator(lf.cfg.id, "up");
@@ -3781,6 +3831,7 @@ export class CampusScene {
       const atHigh = (dHigh < LIFT_R && !passing(lf.high)) || (lf.side && dSide < lf.cfg.side!.r && !(goal && Math.hypot(goal.x - lf.side.x, goal.z - lf.side.z) > lf.cfg.side!.r + 0.2));
       if (lf.armed.down && atHigh && lvNow === lf.cfg.lowLevel + (lf.cfg.sameLevel ? 0 : 1)) {
         lf.armed.down = false;
+        if (hush) continue;
         this.target = null;
         this.queue = [];
         this.cb.onElevator(lf.cfg.id, "down");
@@ -3793,6 +3844,7 @@ export class CampusScene {
       if (d > ENTRY_R + 0.6) e.armed = true;
       if (!e.armed || d > ENTRY_R || (goal !== null && Math.hypot(goal.x - e.x, goal.z - e.z) > ENTRY_R + 0.6)) continue;
       e.armed = false;
+      if (hush) continue;
       this.target = null;
       this.queue = [];
       this.cb.onEnter(e.id);

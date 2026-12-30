@@ -524,10 +524,10 @@ export function TourApp() {
                 aria-controls="ct-menu"
                 onClick={() => setMenuOpen((v) => !v)}
               >
-                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span><span className="ct-long">꾸미기·</span>설정</span>}
+                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span className="ct-menu-name">꾸미기 및 설정</span>}
               </button>
               {/* 하나를 고르면 접혀요 */}
-              <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기와 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
+              <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기 및 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
                 <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
                   <Icon kind="character" />
                   <span>캐릭터</span>
@@ -1146,7 +1146,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
           <dd>급한 경사로예요. 휠체어는 엘리베이터 길로 안내해요.</dd>
         </div>
         <div>
-          <dt>꾸미기·설정</dt>
+          <dt>꾸미기 및 설정</dt>
           <dd>캐릭터, 옷, 1인칭, 계절 음악, 꽃잎·낙엽·눈 날림, 글씨 크기를 바꿔요.</dd>
         </div>
       </dl>

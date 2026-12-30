@@ -22,14 +22,15 @@ const BODY = `
 
 // 삼각형을 바닥 격자 칸에 나눠 담아, 선이 지나가는 칸만 검사해요(휴대폰에서도 가볍게)
 const CELL = 4;
-class TriGrid {
+export class TriGrid {
   private data: number[] = [];
+  private owners: string[] = []; // 삼각형마다 어느 건물 것인지
   private tris = new Float32Array(0);
   private cells = new Map<number, number[]>();
   private stamp = new Int32Array(0);
   private turn = 0;
 
-  add(mesh: THREE.Mesh) {
+  add(mesh: THREE.Mesh, owner = "") {
     mesh.updateWorldMatrix(true, false);
     const { index, attributes } = mesh.geometry as THREE.BufferGeometry;
     const pos = attributes.position;
@@ -57,6 +58,7 @@ class TriGrid {
           this.data.length -= 9; // 캠퍼스 밖 넓은 녹지 판
           continue;
         }
+        this.owners.push(owner);
         for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++)
           for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) {
             const key = (a + 512) * 1024 + b + 512;
@@ -74,8 +76,8 @@ class TriGrid {
     this.stamp = new Int32Array(this.tris.length / 9);
   }
 
-  // 선이 minY보다 높은 곳에서 무언가에 막히는지
-  hit(ray: THREE.Ray, far: number, minY: number) {
+  // 선이 minY보다 높은 곳에서 무언가에 막히는지. label: 이름표를 볼 때. 보이는 앞면만 치고, skip 건물과 비쳐 보이는(open) 자리는 막지 않아요
+  hit(ray: THREE.Ray, far: number, minY: number, label?: { skip?: string; open: (at: THREE.Vector3) => boolean }) {
     const { origin: o, direction: d } = ray;
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
@@ -89,12 +91,13 @@ class TriGrid {
       for (const id of this.cells.get(key) ?? []) {
         if (this.stamp[id] === this.turn) continue;
         this.stamp[id] = this.turn;
+        if (label?.skip !== undefined && this.owners[id] === label.skip) continue;
         const t = this.tris;
         const i = id * 9;
         a.set(t[i], t[i + 1], t[i + 2]);
         b.set(t[i + 3], t[i + 4], t[i + 5]);
         c.set(t[i + 6], t[i + 7], t[i + 8]);
-        if (ray.intersectTriangle(a, b, c, false, at) && at.distanceTo(o) < far && at.y > minY) return true;
+        if (ray.intersectTriangle(a, b, c, !!label, at) && at.distanceTo(o) < far && at.y > minY && !label?.open(at)) return true;
       }
       return false;
     };
@@ -270,6 +273,11 @@ export class SeeThrough {
       if (tris.hit(this.ray, far, feet.y + FOOT) && ++hits === 2) return true;
     }
     return false;
+  }
+
+  // 언덕이 이름표를 가리는지
+  hill(ray: THREE.Ray, far: number) {
+    return this.groups[1].tris.hit(ray, far, -Infinity, { open: (at) => this.hides(at, true) });
   }
 
   // 비쳐 보이는 곳은 눌러도 뒤에 보이는 것이 눌리게 해요
