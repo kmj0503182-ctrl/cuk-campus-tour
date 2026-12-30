@@ -188,8 +188,8 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     walls: [...LOUNGE.walls, { from: [285, 5], to: [285, 500] }, ...LOUNGE_MIRROR.walls],
     rooms: [
       { id: "lounge", name: "쉼;여 (BA308)", area: [0, 0, 285, 500], labelAt: [152, 262], goTo: [152, 262], note: "입구 단차가 없어 장애학생도 이용할 수 있어요. 가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
-      { id: "hall", name: "휴게실 앞 복도", area: [0, 500, 570, 600], labelAt: [285, 545], goTo: [152, 548], note: "유리 미닫이문이에요. 문패에는 '쉼;여 (Female student Lounge)', BA308이라고 적혀 있어요. 문 옆에 카드 단말기와 열림 단추가 있어요. 오른쪽 옆방 쉼;남은 좌우가 뒤집힌 같은 모양이에요." },
-      { id: "men", name: "쉼;남", area: [285, 0, 570, 500], labelAt: [418, 262], goTo: [418, 262], note: "쉼;여와 좌우가 뒤집힌 같은 모양이에요. 가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
+      { id: "hall", name: "휴게실 앞 복도", area: [0, 500, 570, 600], labelAt: [285, 545], goTo: [152, 548], note: "유리 미닫이문이에요. 문패에는 '쉼;여 (Female student Lounge)', BA308이라고 적혀 있어요. 문 옆에 카드 단말기와 열림 단추가 있어요. 오른쪽 옆방은 쉼;남이에요." },
+      { id: "men", name: "쉼;남", area: [285, 0, 570, 500], labelAt: [418, 262], goTo: [418, 262], note: "가운데 통로 양옆 칸막이 안에 간이 침대가 있어요. 침대에 가까이 가면 누울 수 있어요." },
     ],
     spots: [],
     blocks: [...LOUNGE.blocks, ...LOUNGE_MIRROR.blocks],
