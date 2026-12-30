@@ -531,8 +531,8 @@ export function buildFacades(ctx: FacadeContext) {
     const f = frame(p[1], p[2], [0, 1]);
     const u = f.u(LIBRARY_DOOR.x, -40);
     const y = g0(f, u) + LIBRARY_DOOR.lift;
-    box(f, "#DAD8D4", u, y - 0.7, 0.05, 6, top - 0.2 - y + 0.7, 0.2);
-    curtain(f, u - 2.6, u + 2.6, y + 2.75, top - 0.35, 0.17, 8, 4, ["#5E8583", "#6E9693", "#557A7A", "#7DA39E"], "#3C4A4C");
+    box(f, "#DAD8D4", u, y - 0.7, 0.05, 6, 5.2 + 0.7, 0.2);
+    curtain(f, u - 2.6, u + 2.6, y + 2.75, y + 5, 0.17, 8, 5, ["#5E8583", "#6E9693", "#557A7A", "#7DA39E"], "#3C4A4C");
     door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
     box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, 2.3, 0.4);
     box(f, "#CFC9BC", u + 1.95, y, 0.3, 0.42, 2.3, 0.4);

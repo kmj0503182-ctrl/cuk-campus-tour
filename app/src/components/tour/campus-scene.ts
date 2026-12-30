@@ -682,7 +682,7 @@ export class CampusScene {
     wall: string,
     roof: string,
     windows = true,
-    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt; court?: Pt[]; span?: [number | null, number | null]; open?: boolean; rows?: number } = {},
+    style: { facade?: FacadeKind; brick?: boolean; fh?: number; roofTop?: string; panels?: boolean; baseAt?: Pt; court?: Pt[]; span?: [number | null, number | null]; open?: boolean; rows?: number; even?: boolean } = {},
   ) {
     const ys = poly.map(([x, z]) => terrainY(x, z));
     // span: 건물의 한 토막만 세울 때의 바닥·꼭대기 높이. open: 아래로 지나갈 수 있는 토막
@@ -696,13 +696,14 @@ export class CampusScene {
       shape.holes.push(new THREE.Path(hole));
     }
     // 창은 실제 층수만큼만. 언덕 아래로 더 내려가는 벽은 창 없는 기초로 둬요 (층수보다 창 줄이 많아 보이지 않게)
-    const foot = windows && style.rows ? Math.max(base, top - style.rows * (style.fh ?? FLOOR)) : base;
+    // even: 창 줄을 가장 낮은 지면까지 고르게 나눠요
+    const fh = style.even && style.rows ? (top - Math.min(...ys)) / style.rows : (style.fh ?? FLOOR);
+    const foot = windows && style.rows ? Math.max(base, top - style.rows * fh) : base;
     const geo = new THREE.ExtrudeGeometry(shape, { depth: top - foot, bevelEnabled: false });
     geo.rotateX(-Math.PI / 2);
     let side: THREE.Material;
     if (windows) {
       const t = this.facadeTextures(wall, style.facade, style.brick);
-      const fh = style.fh ?? FLOOR;
       const m = new THREE.MeshStandardMaterial({
         map: this.placedTexture(t.map, top - foot, fh),
         emissive: "#FFC56B",
@@ -788,7 +789,7 @@ export class CampusScene {
     if (!poly) return;
     const group = new THREE.Group();
     const fh = storey(b);
-    const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt, court: b.court, rows: (b.bodyFloors ?? b.floors) + (b.floorsBelow ?? 0) };
+    const look = { facade: b.facade, brick: b.brick, fh, roofTop: b.roofTop, panels: b.roofPanels, baseAt: b.baseAt, court: b.court, rows: (b.bodyFloors ?? b.floors) + (b.floorsBelow ?? 0), even: b.evenRows };
     // 안드레아관은 가운데 아래가 뚫려 있어, 위 토막과 양쪽 아래 토막으로 나눠 세워요 (사진 4213~4219)
     const gapY = b.id === "andrea" ? Math.max(...poly.map(([x, z]) => terrainY(x, z))) + ANDREA_GAP.floors * fh : null;
     const { mesh, top } = this.extrude(poly, (b.bodyFloors ?? b.floors) * fh, b.wall, b.roof, true, gapY === null ? look : { ...look, span: [gapY, null], open: true });
@@ -1702,7 +1703,7 @@ export class CampusScene {
       const nh = nTop - bottom;
       const nt = this.facadeTextures(nic.wall, nic.facade, nic.brick);
       const nMap = nt.map.clone();
-      nMap.repeat.set((e1 - e0) / 1.5, nh / storey(nic));
+      nMap.repeat.set((e1 - e0) / 1.5, (nh * nic.floors) / (nTop - Math.min(...nicPoly.map(([x, z]) => terrainY(x, z))))); // 본체와 같은 창 줄 높이
       const nGlow = nt.glow.clone();
       nMap.offset.y = Math.ceil(nMap.repeat.y) - nMap.repeat.y; // 층 경계를 지붕에 맞춰요
       nGlow.repeat.copy(nMap.repeat);

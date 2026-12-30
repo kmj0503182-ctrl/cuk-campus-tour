@@ -18,6 +18,7 @@ export type Building = {
   floorsBelow?: number; // 높은 쪽 지면보다 아래에 있는 층 (언덕에 걸친 건물)
   wingFloors?: number; // 별관(wings) 층수(높은 쪽 지면 위). 없으면 floors
   floorHeight?: number; // 층고(m). 없으면 FLOOR_HEIGHT_M
+  evenRows?: boolean; // 건물 높이는 그대로 두고, 창 줄을 층수만큼만 벽 전체에 고르게 나눠요(언덕에 걸쳐 벽이 층수보다 긴 건물)
   tower?: number; // 높은 탑 부분 층수(높은 쪽 지면 위). 나머지 부분은 floors
   dome?: boolean;
   bodyFloors?: number; // 윤곽 전체를 올리는 층수(탑이 따로 있을 때). 없으면 floors
@@ -474,8 +475,8 @@ export const BUILDINGS: Building[] = [
       "점형블록·점자 안내판: 1층 출입구(학생지원팀 쪽)",
       "강의실 휠체어 좌석: 적정",
     ],
-    floors: 2, // 4층 출입구가 높은 쪽 지면에 닿아 4~5층, 아래 1~3층
-    floorsBelow: 3,
+    floors: 5,
+    evenRows: true,
     front: [-12.4, 10.9],
     facade: "frame",
     wall: "#F0EFEA",
@@ -493,10 +494,8 @@ export const BUILDINGS: Building[] = [
       "주출입구 점형블록: 있음 (3층)",
       "3층 입구의 고르지 못한 바닥은 보강됐어요 / 계단 난간은 있지만 점자 안내판은 없어요",
     ],
-    floors: 1, // 3층 출입구 통로가 높은 쪽 지면
-    floorsBelow: 2,
-    baseAt: [-18.1, -12.5],
-    floorHeight: 5.4, // 1층 마당과 3층 통로의 높이차에 맞춘 어림값
+    floors: 3,
+    evenRows: true,
     heightNote: "옥상 출입 가능(흡연 구역)",
     front: [-18.1, -11.6], // 3층 출입구로 이어지는 통로 위 (사진 4154, 2026-12-29)
     wall: "#F1F0EB",
@@ -654,9 +653,8 @@ export const BUILDINGS: Building[] = [
       "장애인 화장실: L224 옆",
       "열람실·서가·자료검색실 휠체어 이용: 적정 / 점형블록·점자 안내판: 미설치",
     ],
-    floors: 4, // 정문 계단 위가 2층
-    floorsBelow: 1,
-    baseAt: [31, -39.45],
+    floors: 5,
+    evenRows: true,
     front: [29.8, -36.8],
     facade: "stone",
     wall: "#D9D6D2",
