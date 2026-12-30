@@ -6,6 +6,7 @@ import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
 import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { CameraRig } from "./camera-rig";
+import { buildDesks, buildSign } from "./indoor-furniture";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 
@@ -124,6 +125,8 @@ export class IndoorScene {
     window.addEventListener("blur", this.onBlur);
     this.resizeObs = new ResizeObserver(() => this.resize());
     this.resizeObs.observe(container);
+    const info = container.parentElement?.querySelector(".ct-indoor-info");
+    if (info) this.resizeObs.observe(info);
     this.resize();
     this.renderer.setAnimationLoop(this.tick);
   }
@@ -183,7 +186,9 @@ export class IndoorScene {
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
+      const m = o.material as THREE.MeshStandardMaterial;
+      if (m.map !== this.tile) m.map?.dispose();
+      m.dispose();
     });
     this.tile.dispose();
     this.renderer.dispose();
@@ -231,16 +236,19 @@ export class IndoorScene {
     return { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
   }
 
-  // 책장 벽에 꽂힌 책. 세로로 뻗은 벽만 써요
-  private books(b: Box, side: 1 | -1) {
+  // 책장에 꽂힌 책. across는 가로로 뻗은 책장
+  private books(b: Box, side: 1 | -1, across = false) {
     const colors = ["#8C3B2E", "#2F4F6F", "#D8C9A8", "#4C6B4F", "#B98A3C", "#5B4A6B", "#E9E2D2"].map((c) => new THREE.Color(c));
-    const per = Math.floor((b.z2 - b.z1 - 0.1) / 0.13);
+    const per = Math.floor((across ? b.x2 - b.x1 - 0.1 : b.z2 - b.z1 - 0.1) / 0.13);
     if (per < 1) return;
     const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 1, 0.1), new THREE.MeshStandardMaterial({ roughness: 0.9 }), per * 3);
     const m = new THREE.Matrix4();
     for (let i = 0; i < per * 3; i++) {
       const tall = 0.2 + ((i * 7) % 5) * 0.018;
-      m.makeScale(1, tall, 1).setPosition((side > 0 ? b.x2 : b.x1) + side * 0.03, 0.08 + (i % 3) * 0.36 + tall / 2, b.z1 + 0.12 + Math.floor(i / 3) * 0.13);
+      const y = 0.08 + (i % 3) * 0.36 + tall / 2;
+      const t = 0.12 + Math.floor(i / 3) * 0.13;
+      if (across) m.makeRotationY(Math.PI / 2).scale(new THREE.Vector3(1, tall, 1)).setPosition(b.x1 + t, y, (side > 0 ? b.z2 : b.z1) + side * 0.03);
+      else m.makeScale(1, tall, 1).setPosition((side > 0 ? b.x2 : b.x1) + side * 0.03, y, b.z1 + t);
       mesh.setMatrixAt(i, m);
       mesh.setColorAt(i, colors[(i * 5 + Math.floor(i / 4)) % colors.length]);
     }
@@ -255,7 +263,7 @@ export class IndoorScene {
   }
 
   private buildWalls() {
-    for (const r of this.plan.rooms) if (!r.goTo) this.slab(r.area, "#D5D3CF", 0.01); // 들어갈 수 없는 방
+    for (const r of this.plan.rooms) if (!r.goTo || r.floor) this.slab(r.area, r.goTo ? r.floor! : "#D5D3CF", 0.01); // 회색은 들어갈 수 없는 방
     const half = 6; // 통로 바닥 띠의 절반 두께(그림 픽셀)
     for (const w of this.plan.walls) {
       const across = w.from[1] === w.to[1];
@@ -271,9 +279,10 @@ export class IndoorScene {
         if (w.look === "glass") {
           const m = this.block(box, WALL_H, "#A9D3E6").material as THREE.MeshStandardMaterial;
           Object.assign(m, { transparent: true, opacity: 0.38, depthWrite: false, roughness: 0.2 });
-        } else this.block(box, WALL_H, w.look === "books" ? "#6A452D" : "#FBFAF7");
+        } else if (w.look === "window") this.windows(box, across);
+        else this.block(box, WALL_H, w.look === "books" ? "#6A452D" : "#FBFAF7");
         if (w.look === "books" && w.shelfSide) this.books(box, w.shelfSide);
-        const cap = w.look === "glass" ? "#7F8C95" : w.look === "books" ? "#8A5C3C" : "#557B6C";
+        const cap = w.look === "glass" ? "#7F8C95" : w.look === "books" ? "#8A5C3C" : w.look === "window" ? "#24282C" : "#557B6C";
         this.block({ x1: box.x1 - 0.02, x2: box.x2 + 0.02, z1: box.z1 - 0.02, z2: box.z2 + 0.02 }, 0.06, cap, WALL_H);
         this.solids.push(box);
         from = e;
@@ -282,6 +291,17 @@ export class IndoorScene {
         list?.forEach(([s, e]) => this.slab(across ? [s, fixed - half, e, fixed + half] : [fixed - half, s, fixed + half, e], color, 0.02));
       strip(w.doors, "#A9C3DF");
     }
+  }
+
+  // 창문 벽: 낮은 벽 위에 검은 창틀과 유리
+  private windows(b: Box, across: boolean) {
+    this.block(b, 0.4, "#FBFAF7");
+    const g = this.block(b, WALL_H - 0.4, "#BFE0EE", 0.4).material as THREE.MeshStandardMaterial;
+    Object.assign(g, { transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.2 });
+    const len = across ? b.x2 - b.x1 : b.z2 - b.z1;
+    const n = Math.max(1, Math.round(len / 1.3));
+    const at = (t: number) => (across ? { x1: b.x1 + t - 0.03, x2: b.x1 + t + 0.03, z1: b.z1, z2: b.z2 } : { x1: b.x1, x2: b.x2, z1: b.z1 + t - 0.03, z2: b.z1 + t + 0.03 });
+    for (let i = 0; i <= n; i++) this.block(at((len * i) / n), WALL_H - 0.4, "#24282C", 0.4);
   }
 
   // 간이 침대: 낮은 철제 다리, 남색 매트, 통로 쪽 베개. 긴 쪽이 칸막이를 따라 가로로 놓여요
@@ -336,19 +356,25 @@ export class IndoorScene {
     const wood = "#C79A6B";
     for (const b of this.plan.blocks) {
       const box = this.box(b.area);
-      const m = this.block(box, b.height, b.color);
+      const m = this.block(box, b.height - (b.bottom ?? 0), b.color, b.bottom);
       if (b.faint) Object.assign(m.material, { transparent: true, opacity: 0.4, depthWrite: false });
       this.solids.push(box);
     }
     if (this.wheels) for (const n of this.plan.narrow) this.solids.push(this.box(n));
     for (const s of this.plan.spots) if (s.kind === "lift") this.lift(this.at(s.at), s.facing ?? 1);
-    for (const [x1, y1, x2, y2] of this.plan.tables) {
-      const a = this.at([x1, y1]);
-      const b = this.at([x2, y2]);
-      const box = { x1: a.x, z1: a.z, x2: b.x, z2: b.z };
-      this.block(box, 0.74, wood);
+    if (this.plan.desks) this.solids.push(...buildDesks(this.scene, this.plan.desks, (area) => this.box(area)));
+    for (const s of this.plan.shelves ?? []) {
+      const box = this.box(s.area);
+      this.block(box, WALL_H, "#6A452D");
+      this.block({ x1: box.x1 - 0.02, x2: box.x2 + 0.02, z1: box.z1 - 0.04, z2: box.z2 + 0.04 }, 0.06, "#8A5C3C", WALL_H);
+      this.books(box, s.face, true);
       this.solids.push(box);
     }
+    for (const s of this.plan.signs ?? []) {
+      const [a, b] = [this.at(s.from), this.at(s.to)];
+      buildSign(this.scene, s.text, (a.x + b.x) / 2, WALL_H + 0.08, a.z + 0.13, b.x - a.x, 0.42);
+    }
+    if (this.plan.stools) this.stools();
     const r = 0.38;
     for (const line of this.plan.strokes) {
       const pts = line.map((p) => this.at(p));
@@ -379,6 +405,38 @@ export class IndoorScene {
       this.block({ x1: bx - 0.04, x2: bx + 0.04, z1: box.z1, z2: box.z2 }, 0.42, "#4A6F9C", 0.45);
       this.solids.push(box);
     }
+  }
+
+  // 글자 모양 책상 둘레의 둥근 의자. 배치도처럼 책상 양쪽에 붙여 놓아요
+  private stools() {
+    const near = 0.52;
+    const lines = this.plan.strokes.map((l) => l.map((p) => this.at(p)));
+    const gap = (x: number, z: number) =>
+      Math.min(...lines.flatMap((l) => l.slice(1).map((q, i) => {
+        const p = l[i];
+        const [dx, dz] = [q.x - p.x, q.z - p.z];
+        const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(x - p.x - dx * t, z - p.z - dz * t);
+      })));
+    const spots: V2[] = [];
+    for (const l of lines) {
+      l.slice(1).forEach((q, i) => {
+        const p = l[i];
+        const len = Math.hypot(q.x - p.x, q.z - p.z);
+        const n = Math.max(1, Math.round(len / 0.8));
+        for (let k = 0; k < n; k++) {
+          for (const s of [-1, 1]) {
+            const t = (k + 0.5) / n;
+            const x = p.x + (q.x - p.x) * t - ((q.z - p.z) / len) * s * near;
+            const z = p.z + (q.z - p.z) * t + ((q.x - p.x) / len) * s * near;
+            if (gap(x, z) > near - 0.03 && spots.every((o) => Math.hypot(o.x - x, o.z - z) > 0.62)) spots.push({ x, z });
+          }
+        }
+      });
+    }
+    const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.17, 0.15, 0.45, 12), new THREE.MeshStandardMaterial({ color: "#EFE9DD", roughness: 0.9 }), spots.length);
+    spots.forEach((p, i) => mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(p.x, 0.225, p.z)));
+    this.scene.add(mesh);
   }
 
   // 엘리베이터: 흰 벽에 금색 문
@@ -598,6 +656,9 @@ export class IndoorScene {
     this.renderer.setSize(w, h);
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
+    // 휴대폰에서는 아래 안내 창에 캐릭터가 가리지 않게 화면을 위로 올려요
+    const info = w < h ? (this.container.parentElement?.querySelector<HTMLElement>(".ct-indoor-info")?.offsetHeight ?? 0) : 0;
+    this.camera.setViewOffset(w, h, 0, Math.round(info * 0.45), w, h);
     this.camera.updateProjectionMatrix();
   }
 

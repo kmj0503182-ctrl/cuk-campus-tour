@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BUILDINGS, type FacadeKind } from "../../lib/campus-data";
 import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
+import { GROVE_FLOOR, GROVE_PINES, LOT, LOT_DRIVE, LOT_WALK, SIDE_DOOR_Y, SIDE_PATH, lotDriveY, sidePathY } from "./library-side";
 
 type Pt = [number, number];
 // 소나무 잎 덩어리 하나: 가운데, 반지름(가로·세로), 방향, 색, 같은 나무끼리 같은 번호
@@ -284,6 +285,12 @@ export function buildFacades(ctx: FacadeContext) {
     signs = [];
     ctx.scene.add(group);
     if (!id) return; // 건물이 아닌 시설
+    if (id === "lot") {
+      // 걸을 수 있는 바닥: 누르면 땅처럼 걸어가요
+      group.traverse((o) => (o.userData.lot = true));
+      ctx.pickables.push(group);
+      return;
+    }
     group.traverse((o) => {
       o.userData.buildingId = id;
     });
@@ -893,6 +900,42 @@ export function buildFacades(ctx: FacadeContext) {
       const by = g0(b, b.len / 2);
       for (const [u, w] of [[2.78, 0.28], [3.46, 0.3], [4.42, 0.22], [5.2, 0.22], [5.75, 0.3]]) box(b, brick, u, by + 1.3, 0.03, w, top - by - 1.5, 0.07);
     }
+    // 2층 쪽문 (시설조사 사진 3-1-1의 8·9): 횡단보도에서 내려온 길 끝. 벽돌 위층 아래로 들어간 은색 틀 유리문이에요
+    {
+      const n = frame([19.52, -14.09], [21.79, -14.04], [0, -1]);
+      const [ul, ur] = [n.u(21.95, -14.1), n.u(17.9, -14.1)]; // 밖에서 볼 때 왼쪽 끝과 오른쪽 끝
+      const ud = n.u(20.1, -14.1);
+      const O = 1;
+      const y = SIDE_DOOR_Y;
+      const eave = y + DOOR_H + 0.35;
+      const w = ur - ul;
+      const c = (ul + ur) / 2;
+      box(n, "#7E3527", c, y - 1.2, 0.05, w, eave - y + 1.2, 0.08); // 그늘진 안쪽 벽
+      box(n, brick, c, eave, O / 2, w, top - eave - 0.05, O);
+      box(n, "#5A5651", c, top - 0.06, O / 2, w + 0.1, 0.12, O + 0.1);
+      box(n, "#4C4E50", c, eave - 0.04, O / 2, w - 0.04, 0.04, O - 0.04);
+      if (top - eave > 0.9) curtain(n, ul + 0.35, ur - 0.35, eave + 0.45, Math.min(top - 0.35, eave + 1.1), O + 0.02, 6, 1, ["#C6D3D6", "#AFC0C4", "#D7DFE0"], "#23282C");
+      for (const u of [ul + 0.1, ur - 0.1]) {
+        box(n, brick, u, y - 1.2, O / 2, 0.2, eave - y + 1.2, O);
+        solid(n, u - 0.1, u + 0.1, 0, O);
+      }
+      box(n, "#ABA9A2", c, y - 1.2, (O + 0.15) / 2, w - 0.4, 1.2, O + 0.15);
+      ctx.flats.push({ poly: [n.world(ul + 0.2, 0), n.world(ur - 0.2, 0), n.world(ur - 0.2, O + 0.15), n.world(ul + 0.2, O + 0.15)], y });
+      door(n, ud, y, 0.08, 1.5, 3, "#C5CACD", null);
+      curtain(n, ud + 1.05, ud + 1.5, y + 0.75, y + 1.5, 0.1, 1, 1, ["#3F4E57"], "#23282C");
+      // 길 끝 양쪽의 낮은 벽돌담. 왼쪽 담 위에는 난간이 이어져요
+      const wall = (u0: number, u1: number, o: number, rail: boolean) => {
+        box(n, brick, (u0 + u1) / 2, y - 1.2, o, u1 - u0, 1.45, 0.16);
+        solid(n, u0, u1, o - 0.08, o + 0.08);
+        if (!rail) return;
+        box(n, "#C8CDD0", (u0 + u1) / 2, y + 0.55, o, u1 - u0, 0.04, 0.04);
+        for (let u = u0 + 0.04; u <= u1; u += 0.2) box(n, "#C8CDD0", u, y + 0.25, o, 0.03, 0.3, 0.03);
+      };
+      wall(ul + 0.2, n.u(20.85, -15.1), O + 0.1, true);
+      wall(n.u(18.85, -15.1), ur - 0.2, O + 0.1, false);
+      const [lx, lz] = n.world(ud, 1.6);
+      ctx.label("학생미래인재관 2층 쪽문 · 내리막 끝 유리문", new THREE.Vector3(lx, y + 2.7, lz));
+    }
     // 동쪽 벽 위 이름 (4011)
     const e = frame(p[5], p[6], [0, 1]);
     const n = frame(p[4], p[5], [0, 1]);
@@ -900,25 +943,124 @@ export function buildFacades(ctx: FacadeContext) {
     flush("sophie");
   }
 
-  // ===== 첨단학과클러스터 (3996·3997): 벽돌 단층, 짙은 지붕선, 굴뚝 =====
+  // 쪽문으로 내려가는 길: 왼쪽 스테인리스 난간, 오른쪽 경계석 (3994, 시설조사 사진 3-1-1의 8·9)
+  {
+    const [a, b] = SIDE_PATH;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const [dx, dz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const side = (t: number, o: number): Pt => [a[0] + dx * t + dz * o, a[1] + dz * t - dx * o]; // o가 양수면 동쪽
+    const n = 22;
+    const lay = (x: number, z: number) => sidePathY(x, z, ground);
+    const HALF = 0.88;
+    for (let k = 0; k < n; k++) {
+      const [t0, t1] = [1 + ((len - 1) * k) / n, 1 + ((len - 1) * (k + 1)) / n];
+      const bar = (hex: string, o: number, y: number, h: number, d: number) => {
+        const [p, q] = [side(t0, o), side(t1, o)];
+        const [yp, yq] = [lay(...p) + y, lay(...q) + y];
+        const g = new THREE.BoxGeometry(d, h, Math.hypot(q[0] - p[0], yq - yp, q[1] - p[1]) + 0.02);
+        g.applyMatrix4(new THREE.Matrix4().lookAt(new THREE.Vector3(q[0], yq, q[1]), new THREE.Vector3(p[0], yp, p[1]), new THREE.Vector3(0, 1, 0)));
+        g.translate((p[0] + q[0]) / 2, (yp + yq) / 2, (p[1] + q[1]) / 2);
+        put(hex, g);
+      };
+      bar("#C8CDD0", 0.95, 0.36, 0.045, 0.045);
+      bar("#BDBAB1", -0.92, 0.04, 0.1, 0.1);
+      const [px, pz] = side(t0, 0.95);
+      cube("#C8CDD0", px, lay(px, pz) - 0.05, pz, 0.035, 0.42, 0.035);
+    }
+    // 길 바닥: 급경사 표시 그대로 노란색이고, 땅보다 높은 옆면은 회색 옹벽이에요
+    {
+      const top: number[] = [];
+      const wall: number[] = [];
+      const m = 28;
+      const rows = 4;
+      const end = len + 0.5;
+      const at = (i: number, j: number) => {
+        const [x, z] = side((end * i) / m, -HALF + (2 * HALF * j) / rows);
+        return [x, lay(x, z) + 0.05, z];
+      };
+      const face = (to: number[], a: number[], b: number[], c: number[], d: number[]) => to.push(...a, ...b, ...c, ...a, ...c, ...d);
+      const foot = ([x, , z]: number[]) => [x, ground(x, z) - 0.3, z];
+      for (let i = 0; i < m; i++) {
+        for (let j = 0; j < rows; j++) face(top, at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j));
+        for (const j of [0, rows]) {
+          const [a, b] = [at(i, j), at(i + 1, j)];
+          face(wall, a, b, foot(b), foot(a));
+          face(wall, b, a, foot(a), foot(b)); // 양쪽에서 보이게 두 면
+        }
+      }
+      for (const [hex, list] of [["#F2C531", top], ["#B7B4AB", wall]] as const) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(list, 3));
+        put(hex, g);
+      }
+      ctx.flats.push({ poly: [side(0, -HALF), side(0, HALF), side(end, HALF), side(end, -HALF)], y: lay });
+    }
+    ctx.props.push([side(1, 0.92), side(len, 0.92), side(len, 0.98), side(1, 0.98)]);
+    flush("lot");
+  }
+  // 숲 바닥: 윤곽을 잘게 잘라 땅을 따라 깔아요
+  for (const poly of GROVE_FLOOR) {
+    const cut = (z: number) => {
+      const xs: number[] = [];
+      poly.forEach(([ax, az], i) => {
+        const [bx, bz] = poly[(i + 1) % poly.length];
+        if (az > z !== bz > z) xs.push(ax + ((bx - ax) * (z - az)) / (bz - az));
+      });
+      return [Math.min(...xs), Math.max(...xs)];
+    };
+    const zs = poly.map((q) => q[1]);
+    const [z0, z1] = [Math.min(...zs) + 0.01, Math.max(...zs) - 0.01];
+    const rows = Math.round((z1 - z0) / 0.45);
+    const cols = 36;
+    const at = (r: number, c: number) => {
+      const z = z0 + ((z1 - z0) * r) / rows;
+      const [x0, x1] = cut(z);
+      const x = x0 + ((x1 - x0) * c) / cols;
+      return [x, ground(x, z) + 0.05, z];
+    };
+    const arr: number[] = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) arr.push(...at(r, c), ...at(r + 1, c), ...at(r + 1, c + 1), ...at(r, c), ...at(r + 1, c + 1), ...at(r, c + 1));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3));
+    put("#8E9A5C", g);
+  }
+  flush("lot");
+  // 숲의 소나무와 전나무
+  GROVE_PINES.forEach(([x, z, s], i) => {
+    const y = ground(x, z);
+    const trunk = new THREE.CylinderGeometry(0.08 * s, 0.16 * s, 2.6 * s, 6);
+    trunk.translate(x, y + 1.3 * s, z);
+    put("#7A5641", trunk);
+    const hex = ["#4F7A4A", "#5A8550", "#456F48"][i % 3];
+    for (const [h, r, ry] of [[1.55, 1.05, 0.55], [2.3, 0.8, 0.5], [2.95, 0.5, 0.5]]) ctx.needles.push({ at: [x, y + h * s, z], r: r * s, ry: ry * s, yaw: i + h, hex, tree: 1300 + i });
+    ctx.post(x, z, ctx.tree(0.16 * s, 1.55 * s, 1.05 * s, 0.55 * s));
+  });
+  flush(null);
+
+  // ===== 첨단학과클러스터 (3996·3997, 시설조사 사진 3-1-1의 16~20): 벽돌 단층, 짙은 지붕선, 굴뚝, 1m쯤 높은 주차장 =====
   if (polys.cluster) {
     const p = ring("cluster");
     const top = tops.cluster;
     const f = frame(p[1], p[2], [0, -1]);
-    const du = f.u(-4, -27.3);
-    const dy = ground(-4, -28.3) + 0.3;
-    door(f, du, dy, 0.05, 1.5, 2, "#33373D");
-    box(f, "#C9C7C0", du, dy - 0.8, 0.32, 1.9, 0.8, 0.56);
-    solid(f, du - 0.95, du + 0.95, 0, 0.6);
-    box(f, "#23272C", du, dy + DOOR_H + 0.12, 0.45, 2.3, 0.1, 1);
-    for (const c of [f.u(-6.6, -27.4), f.u(-0.9, -27.2), f.u(1.2, -27.2)]) {
-      const by = Math.max(g0(f, c), dy) + 0.55;
-      if (by + 0.9 > top) continue;
-      curtain(f, c - 0.6, c + 0.6, by, by + 0.85, 0.04, 2, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
-      box(f, "#D9CFC2", c, by - 0.1, 0.08, 1.3, 0.08, 0.12);
+    const Y = LOT.y;
+    const D = Y + 0.14; // 문 앞 타일 바닥
+    const dx = -2.6; // 문 가운데
+    const du = f.u(dx, -27.3);
+    door(f, du, D, 0.05, 1.5, 2, "#33373D");
+    // 앞으로 내려온 검은 차양과 벽의 이름
+    slab(f, "#23272C", [[du - 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.26], [du - 1.1, D + DOOR_H + 0.26]], 0, 0.85);
+    if (top - D - DOOR_H > 0.55) sign(f, "첨단학과클러스터", du + 0.2, D + DOOR_H + 0.44, 0.05, 0.26, "#F1ECE0");
+    for (const c of [f.u(-6.9, -27.4), f.u(-5, -27.3), f.u(-0.3, -27.2), f.u(1.5, -27.2)]) {
+      curtain(f, c - 0.55, c + 0.55, Y + 0.6, Y + 1.4, 0.04, 2, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
+      box(f, "#D9CFC2", c, Y + 0.5, 0.08, 1.2, 0.08, 0.12);
     }
     const s = frame(p[4], p[5], [1, 0]);
     curtain(s, s.len * 0.3, s.len * 0.7, top - 1.35, top - 0.5, 0.04, 3, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
+    // 계단을 올라오면 보이는 움푹한 벽돌 처마 자리 (17·18번)
+    const r = frame(p[3], p[4], [0, -1]);
+    const ru = r.u(3.4, -25.3);
+    box(r, "#3A2A26", ru, Y, 0.02, 1.2, 1.75, 0.05);
+    box(r, "#EDE9E0", ru, Y + 1.7, 0.03, 1.2, 0.08, 0.06);
     const chimney = new THREE.BoxGeometry(0.8, 1.1, 0.8);
     chimney.translate(0.4, top + 0.5, -25.2);
     put("#9A4331", chimney);
@@ -926,6 +1068,98 @@ export function buildFacades(ctx: FacadeContext) {
     cap.translate(0.4, top + 1.1, -25.2);
     put("#4C4A46", cap);
     flush("cluster");
+
+    // --- 돋운 주차장 ---
+    const low = 10.6;
+    const quad = (x0: number, x1: number, z0: number, z1: number): Pt[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+    const [[lx0, lx1], [lz0]] = [LOT.x, LOT.z];
+    const [[gx0, gx1], [gz0, gz1]] = [LOT_DRIVE.x, LOT_DRIVE.z];
+    const [[wx0, wx1], [wz0, wz1]] = [LOT_WALK.x, LOT_WALK.z];
+    const wallZ = (x: number) => -27.47 + ((x + 8.07) / 10.61) * 0.35;
+    plate("#B7B4AB", [[lx0, lz0], [lx1, lz0], [lx1, wallZ(lx1)], [lx0, wallZ(lx0)]], low, Y - 0.04);
+    plate("#7B7F87", [[lx0 + 0.12, lz0 + 0.12], [lx1, lz0 + 0.12], [lx1, wallZ(lx1)], [lx0 + 0.12, wallZ(lx0)]], Y - 0.04, Y);
+    // 벽을 따라가는 붉은 길과 계단 위 돌바닥
+    plate("#B7B4AB", [[wx0, wz0], [wx1, wz0], [wx1, -25.36], [2.72, -25.36], [2.55, wz1], [wx0, wallZ(wx0)]], low, Y);
+    plate("#8E5A54", [[wx0, wz0 + 0.1], [2, wz0 + 0.1], [2, -27.14], [wx0, wallZ(wx0)]], Y, Y + 0.012);
+    // 올라오는 찻길. 급경사라 캠퍼스맵처럼 노란색이에요
+    {
+      const g = new THREE.PlaneGeometry(1, 1, 14, 3);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = gx0 + (pos.getX(i) + 0.5) * (gx1 - gx0);
+        const z = gz0 + (0.5 - pos.getY(i)) * (gz1 - gz0);
+        pos.setXYZ(i, x, lotDriveY(x, ground, z) + 0.005, z);
+      }
+      put("#F2C531", g);
+      const m = 12;
+      for (let k = 0; k < m; k++) {
+        const x = gx0 + ((gx1 - gx0) * (k + 0.5)) / m;
+        const y = lotDriveY(x, ground, gz0);
+        if (y - ground(x, gz0) > 0.04) cube("#B7B4AB", x, low, gz0 - 0.06, (gx1 - gx0) / m, y + 0.05 - low, 0.12);
+      }
+    }
+    // 문 앞: 타일 바닥, 길 쪽으로 낮은 단, 반대쪽으로 난간 있는 경사로 (16번)
+    const tile = "#E3DACB";
+    const [tx0, tx1] = [dx - 0.95, dx + 0.85];
+    const tz = -28.55;
+    const rx = tx0 - 1.75;
+    plate(tile, [[tx0, tz], [tx1, tz], [tx1, wallZ(tx1)], [tx0, wallZ(tx0)]], Y, D);
+    cube(tile, tx1 + 0.09, Y, (tz + -27.3) / 2, 0.18, 0.07, -27.3 - tz);
+    slab(frame([rx, tz], [tx0, tz], [0, 1]), tile, [[0, Y], [tx0 - rx, Y], [tx0 - rx, D], [0, Y + 0.01]], 0, 0.95);
+    ctx.flats.push(
+      { poly: quad(tx1, tx1 + 0.18, tz, -27.2), y: Y + 0.07, step: true },
+      { poly: quad(tx0, tx1, tz, -27.2), y: D },
+      { poly: quad(rx, tx0, tz, -27.2), y: (x) => Y + 0.14 * Math.max(0, Math.min(1, (x - rx) / (tx0 - rx))) },
+    );
+    const rail = (a: Pt, b: Pt, y: number, h = 0.36) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const fr = frame(a, b, [-(b[1] - a[1]), b[0] - a[0]]);
+      const n = Math.max(1, Math.round(len / 0.28));
+      for (let k = 0; k <= n; k++) box(fr, "#C8CDD0", (len * k) / n, y, 0, 0.035, h, 0.035);
+      for (const v of [h * 0.72, h]) box(fr, "#D5D9DB", len / 2, y + v, 0, len, 0.035, 0.035);
+      solid(fr, 0, len, -0.03, 0.03);
+    };
+    rail([rx + 0.05, tz], [tx1, tz], D - 0.02);
+    // 난간: 벽 쪽 길과 찻길 사이, 계단 위 바깥쪽, 주차장 북쪽과 서쪽
+    rail([lx1 + 0.05, wz0 + 0.04], [wx1 - 0.04, wz0 + 0.04], Y);
+    rail([wx1 - 0.04, wz0 + 0.04], [wx1 - 0.04, -26.95], Y);
+    rail([lx0 + 0.06, lz0 + 0.06], [lx1, lz0 + 0.06], Y);
+    rail([lx0 + 0.06, lz0 + 0.06], [lx0 + 0.06, -27.5], Y);
+    rail([lx1, lz0 + 0.06], [lx1, gz0 - 0.06], Y);
+    ctx.props.push(quad(gx0, gx1 - 0.7, gz0 - 0.12, gz0));
+    // 길가 산울타리와 난간 앞 나무 화분 (19번)
+    const bush = (x: number, z: number, y: number, w: number, h: number, d: number) => cube(["#66804A", "#5C7544"][Math.round(x * 3) & 1], x, y, z, w, h, d);
+    for (let x = gx0 + 0.4; x < gx1 - 0.9; x += 0.55) bush(x, gz0 - 0.36, ground(x, gz0 - 0.4) - 0.1, 0.56, 0.62 + (gx1 - x) * 0.05, 0.42);
+    ctx.props.push(quad(gx0 + 0.1, gx1 - 0.8, gz0 - 0.58, gz0 - 0.12));
+    for (const x of [2.6, 3.25]) {
+      cube("#5B4A3C", x, Y, wz0 + 0.18, 0.56, 0.16, 0.18);
+      bush(x, wz0 + 0.18, Y + 0.16, 0.54, 0.2, 0.2);
+    }
+    // 벽 앞 둥근 관목 (16번)
+    for (const [x, rr] of [[-5.7, 0.24], [-6.3, 0.27], [-7, 0.24]]) {
+      const g = new THREE.IcosahedronGeometry(rr, 1);
+      g.translate(x, Y + rr * 0.9, -27.62);
+      put("#6F8A4B", g);
+    }
+    // 주차 구획선과 세워 둔 차: 나무 쪽 한 줄
+    const bay = 0.92;
+    for (let k = 0; k <= 7; k++) cube("#F2F2EE", lx0 + 0.3 + k * bay, Y, lz0 + 0.95, 0.05, 0.012, 1.5);
+    const cars: [number, string][] = [[0, "#4B5563"], [1, "#E8EAEF"], [3, "#D1D5DB"], [4, "#F3F4F6"], [6, "#3F4A5A"]];
+    for (const [k, hex] of cars) {
+      const [x, z] = [lx0 + 0.3 + (k + 0.5) * bay, lz0 + 0.98];
+      cube(hex, x, Y + 0.1, z, 0.62, 0.3, 1.35);
+      cube("#DCE4EE", x, Y + 0.4, z - 0.05, 0.54, 0.22, 0.75);
+      for (const [ox, oz] of [[-0.28, -0.42], [0.28, -0.42], [-0.28, 0.42], [0.28, 0.42]]) cube("#2B2E33", x + ox, Y, z + oz, 0.1, 0.2, 0.22);
+      ctx.props.push(quad(x - 0.32, x + 0.32, z - 0.7, z + 0.7));
+    }
+    ctx.flats.push(
+      { poly: [[wx0, wz0], [wx1, wz0], [wx1, -25.3], [2.4, -25.3], [2.4, -27], [wx0, -27]], y: Y },
+      { poly: quad(lx0, lx1, lz0, -27), y: Y },
+      { poly: quad(gx0, gx1, gz0, gz1), y: (x, z) => lotDriveY(x, ground, z) },
+    );
+    ctx.label("첨단학과클러스터 앞 주차장 · 1m쯤 높아요", new THREE.Vector3(-5.6, Y + 2, -29.6));
+    ctx.label("첨단학과클러스터 출입구 · 문 앞 경사로", new THREE.Vector3(dx, D + 2.6, -28));
+    flush("lot");
   }
 
   // ===== 정진석 약학관 (3981·3982): 모서리 벽돌 기둥, 푸른 유리벽, 콘크리트 단과 계단 =====

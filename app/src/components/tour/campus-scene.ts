@@ -23,6 +23,7 @@ import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
+import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
@@ -1280,7 +1281,8 @@ export class CampusScene {
       cone.rotateX(Math.PI / 2);
       cone.rotateY(Math.atan2(ex - sx, ez - sz));
       cone.scale(1, 0.25, 1);
-      cone.translate(x, terrainY(x, z) + 0.12, z);
+      cone.rotateZ(-Math.atan2(CLUSTER_LOT.y - terrainY(sx, sz), sx - ex)); // 오르막에 눕혀요
+      cone.translate(x, lotDriveY(x, terrainY, z) + 0.14, z);
       put("#FFFFFF", cone);
     }
     this.addLabel(STEEP_DRIVE.label, new THREE.Vector3((sx + ex) / 2, terrainY((sx + ex) / 2, sz) + 2, sz), "lift");
@@ -2193,6 +2195,8 @@ export class CampusScene {
   }
 
   private isYellow(x: number, z: number) {
+    const lot = lotSteep(x, z);
+    if (lot !== null) return lot;
     if (onSteepRoad(x, z)) return true;
     if (!this.yellow) return false;
     const { min, max } = GEO.ground;
@@ -3177,7 +3181,7 @@ export class CampusScene {
       inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || // 대운동장 주차장
       inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
-    const list = GEO.trees.filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
+    const list = [...GEO.trees, ...GROVE_TREES].filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
     const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), mat("#8A5E3C"), list.length);
     const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 0), markSnow(mat("#ffffff"), 1), list.length);
     const greens = ["#7FBF8E", "#9ACD8A", "#6FAE84", "#B4D98F", "#F2B8A0"];

@@ -9,6 +9,14 @@ export type IndoorRoom = {
   labelAt: Px;
   goTo?: Px; // 바로가기 단추로 걸어갈 자리. 없으면 들어갈 수 없는 방
   note: string;
+  floor?: string; // 방 바닥 색(없으면 건물 바닥 타일)
+};
+
+// 책상과 의자 한 벌. seats: 의자가 놓인 쪽과 수(w·e·n·s는 그림의 왼쪽·오른쪽·위·아래)
+export type IndoorDesk = {
+  area: [number, number, number, number];
+  look: "study" | "square" | "hall" | "pc";
+  seats: ["w" | "e" | "n" | "s", number][];
 };
 
 export type IndoorPlan = {
@@ -23,13 +31,16 @@ export type IndoorPlan = {
   exitName: string;
   floor: { base: string; line: string }; // 바닥 타일 색과 줄눈 색
   // doors·guessed: 벽 방향 좌표로 비우는 구간. look: glass 유리벽, books 책장(shelfSide 쪽 면에 책이 보임)
-  walls: { from: Px; to: Px; doors?: [number, number][]; guessed?: [number, number][]; look?: "glass" | "books"; shelfSide?: 1 | -1 }[];
-  blocks: { area: [number, number, number, number]; height: number; color: string; faint?: boolean }[]; // 기둥, 안내데스크, 게이트 기둥처럼 네모난 것. faint: 뒤에 있는 것이 보이게 비쳐요
+  walls: { from: Px; to: Px; doors?: [number, number][]; guessed?: [number, number][]; look?: "glass" | "books" | "window"; shelfSide?: 1 | -1 }[];
+  blocks: { area: [number, number, number, number]; height: number; bottom?: number; color: string; faint?: boolean }[]; // 기둥, 안내데스크, 게이트 기둥처럼 네모난 것. height: 윗면 높이, bottom: 떠 있는 것의 아랫면 높이. faint: 뒤에 있는 것이 보이게 비쳐요
   narrow: [number, number, number, number][]; // 휠체어로는 지나지 않는 좁은 게이트
   rooms: IndoorRoom[];
   spots: { kind: "lift" | "toilet" | "exit" | "aed" | "gate"; at: Px; name: string; facing?: 1 | -1 }[]; // facing: 엘리베이터 문이 보는 쪽(1은 그림 아래쪽)
   beds?: { at: Px; head: 1 | -1; look?: "wave" }[]; // look: wave는 사진 4261의 청록색 물결 모양 긴 의자. 간이 침대 가운데(긴 쪽이 가로). head: 베개가 있는 쪽(-1 왼쪽, 1 오른쪽)
-  tables: [number, number, number, number][];
+  desks?: IndoorDesk[];
+  shelves?: { area: [number, number, number, number]; face: 1 | -1 }[]; // 가로로 놓인 책장. face: 책이 보이는 쪽(1은 그림 아래쪽)
+  signs?: { text: string; from: Px; to: Px }[]; // 벽 위 글자판
+  stools?: boolean; // 글자 모양 책상 둘레의 둥근 의자
   strokes: Px[][]; // 글자 모양 책상의 가운데 선
   chairs: { at: Px; yaw: number }[];
 };
@@ -39,6 +50,21 @@ const arc = (cx: number, cy: number, r: number, from: number, to: number): Px[] 
     const a = ((from + ((to - from) * i) / 8) * Math.PI) / 180;
     return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
   });
+// 제1자유열람실: 가운데 통로 양옆으로 놓인 긴 책상. 문 앞은 비워요 (누리집 공간 사진)
+const STUDY_DESKS: IndoorDesk[] = Array.from({ length: 20 }, (_, i) => 18 + i * 26.3).flatMap((x) => [
+  { area: [x - 6.7, 9, x + 6.7, 49], look: "study", seats: [["w", 4], ["e", 4]] } as IndoorDesk,
+  ...([[109, 140], [429, 460]].some(([a, b]) => x + 14 > a - 3 && x - 14 < b + 3) ? [] : [{ area: [x - 6.7, 74, x + 6.7, 108], look: "study", seats: [["w", 3], ["e", 3]] } as IndoorDesk]),
+]);
+// 루멘홀 52석: 왼쪽 벽의 LED 화면을 보는 책상 두 묶음
+const HALL_DESKS: IndoorDesk[] = Array.from({ length: 7 }, (_, i) => 577 + i * 17.6).flatMap((x, i) => [
+  { area: [x, 12, x + 7, 50], look: "hall", seats: [["e", 4]] } as IndoorDesk,
+  ...(i === 6 ? [] : [{ area: [x, 73, x + 7, 111], look: "hall", seats: [["e", 4]] } as IndoorDesk]),
+]);
+// 미디어실 PC 42대: 위쪽 칠판을 보는 책상 두 묶음
+const PC_DESKS: IndoorDesk[] = Array.from({ length: 6 }, (_, i) => 298 + i * 14.7).flatMap((y) => [
+  { area: [581, y, 620, y + 7], look: "pc", seats: [["s", 3]] } as IndoorDesk,
+  { area: [643, y, 695, y + 7], look: "pc", seats: [["s", 4]] } as IndoorDesk,
+]);
 const row = (x: number, ys: number[], yaw: number) => ys.map((y) => ({ at: [x, y] as Px, yaw }));
 
 // 밤비노관 쉼;여. 옆방 쉼;남도 같은 배치예요
@@ -95,13 +121,16 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     exitName: "정문 · 나가기",
     floor: { base: "#EADFCF", line: "#D3C5B0" },
     walls: [
-      { from: [4, 4], to: [711, 4] },
+      { from: [4, 4], to: [711, 4], look: "window" },
       { from: [4, 4], to: [4, 389] },
-      { from: [711, 4], to: [711, 389] },
+      { from: [711, 4], to: [711, 118], look: "window" },
+      { from: [711, 118], to: [711, 273] },
+      { from: [711, 273], to: [711, 389], look: "window" },
       // 정문: 유리문 두 겹
       { from: [4, 389], to: [241, 389] },
       { from: [241, 389], to: [413, 389], doors: [[305, 349]], look: "glass" },
-      { from: [413, 389], to: [711, 389] },
+      { from: [413, 389], to: [569, 389] },
+      { from: [569, 389], to: [711, 389], look: "window" },
       { from: [272, 369], to: [416, 369], doors: [[305, 349]], look: "glass" },
       // 출입 게이트 옆 유리 칸막이
       { from: [272, 335], to: [272, 389], look: "glass" },
@@ -109,14 +138,16 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       { from: [350, 335], to: [416, 335], look: "glass" },
       { from: [4, 118], to: [191, 118], doors: [[109, 140]] },
       { from: [191, 118], to: [524, 118], doors: [[429, 460]], look: "glass" },
-      { from: [524, 118], to: [711, 118] },
+      // 루멘홀 문은 사진에서 앞쪽(왼쪽 벽 가까이)에 보여요. 정확한 자리는 어림
+      { from: [524, 118], to: [711, 118], guessed: [[548, 571]] },
       { from: [539, 4], to: [539, 118] },
       { from: [191, 118], to: [191, 273], look: "books", shelfSide: 1 },
       { from: [524, 118], to: [524, 273], guessed: [[166, 190]], look: "books", shelfSide: -1 },
       // 메인로비와 메인스퀘어 사이는 벽 없이 트여 있어요
       { from: [4, 273], to: [191, 273], guessed: [[128, 162]] },
       { from: [524, 273], to: [711, 273], guessed: [[530, 564]] },
-      { from: [569, 273], to: [569, 389] },
+      // 미디어실은 로비 쪽이 유리벽이에요. 문 자리는 어림
+      { from: [569, 273], to: [569, 389], guessed: [[277, 296]], look: "glass" },
       { from: [68, 118], to: [68, 168] },
       { from: [4, 168], to: [107, 168] },
       { from: [107, 168], to: [107, 273], guessed: [[204, 236]] },
@@ -124,14 +155,14 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       { from: [647, 165], to: [711, 165] },
     ],
     rooms: [
-      { id: "lobby", name: "메인로비", area: [4, 273, 569, 389], labelAt: [345, 300], goTo: [330, 302], note: "출입 게이트를 지나면 나와요. 좌석 발권 없이 쓸 수 있어요. 24시간 이용할 수 있고 편하게 대화해도 돼요." },
-      { id: "square", name: "메인스퀘어", area: [191, 118, 524, 273], labelAt: [356, 185], goTo: [356, 215], note: "60석이에요. 앱이나 2층 출입구 좌석배정시스템에서 좌석을 발권해요. 24시간 이용할 수 있어요." },
-      { id: "reading", name: "제1자유열람실", area: [4, 4, 539, 118], labelAt: [290, 50], goTo: [290, 78], note: "290석이에요. 좌석을 발권해서 쓰고 대화와 통화는 할 수 없어요." },
+      { id: "lobby", name: "메인로비", area: [4, 273, 569, 389], labelAt: [345, 300], goTo: [330, 302], note: "출입 게이트를 지나면 나와요. 출입구 쪽에 좌석배정기, 자동반납기, 비도서 반납함이 있어요. 좌석 발권 없이 쓸 수 있어요. 24시간 이용할 수 있고 편하게 대화해도 돼요." },
+      { id: "square", name: "메인스퀘어", area: [191, 118, 524, 273], labelAt: [356, 185], goTo: [356, 215], floor: "#EFE5D3", note: "60석이에요. 양옆 벽이 두 층 높이 책장이에요. 앱이나 2층 출입구 좌석배정시스템에서 좌석을 발권해요. 24시간 이용할 수 있어요." },
+      { id: "reading", name: "제1자유열람실", area: [4, 4, 539, 118], labelAt: [290, 50], goTo: [290, 61], floor: "#B4B1AC", note: "290석이에요. 높이를 조절할 수 있는 장애학생 전용좌석이 있어요. 좌석을 발권해서 쓰고 대화와 통화는 할 수 없어요." },
       { id: "lounge", name: "휴게실", area: [4, 168, 107, 273], labelAt: [55, 205], goTo: [60, 225], note: "정문으로 들어와 왼쪽 안에 있어요." },
       { id: "west", name: "왼쪽 엘리베이터 앞", area: [68, 118, 191, 273], labelAt: [150, 218], goTo: [150, 215], note: "엘리베이터, 화장실, 비상구가 있어요." },
       { id: "east", name: "오른쪽 엘리베이터 앞", area: [524, 118, 711, 273], labelAt: [600, 225], goTo: [600, 218], note: "엘리베이터, 화장실, 비상구가 있어요." },
-      { id: "lumen", name: "루멘홀", area: [539, 4, 711, 118], labelAt: [625, 60], note: "" },
-      { id: "media", name: "미디어실", area: [569, 273, 711, 389], labelAt: [640, 330], note: "" },
+      { id: "lumen", name: "루멘홀", area: [539, 4, 711, 118], labelAt: [640, 61], goTo: [558, 62], floor: "#E6D9C2", note: "52석이에요. 앞쪽 벽에 큰 LED 화면이 있어요. 문 자리와 책상 배치는 사진으로 어림했어요." },
+      { id: "media", name: "미디어실", area: [569, 273, 711, 389], labelAt: [632, 330], goTo: [632, 286], floor: "#BDB4AA", note: "PC 42대가 있어요. 문 자리와 책상 배치는 사진으로 어림했어요." },
       { id: "locker", name: "락커룸", area: [647, 118, 711, 165], labelAt: [679, 142], note: "" },
       { id: "cafe", name: "카페", area: [4, 118, 68, 168], labelAt: [36, 145], note: "" },
     ],
@@ -153,11 +184,34 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       { area: [419, 284, 426, 291], height: 1.1, color: "#E6DCC8" }, // 흉상 받침
       { area: [420.5, 285.5, 424.5, 289.5], height: 1.65, color: "#6B4A2E" }, // 흉상
       { area: [273, 343, 281, 366], height: 1.05, color: "#F6F3EC" }, // 안내데스크
-      ...[274, 290, 306, 322].map((x) => ({ area: [x - 1.7, 326, x + 1.7, 345] as [number, number, number, number], height: 1, color: "#AEB6BE" })), // 출입 게이트
+      ...[274, 290, 306, 322].map((x) => ({ area: [x - 1.7, 326, x + 1.7, 345] as [number, number, number, number], height: 1, color: "#EDEFF0" })),
+      ...[274, 290, 306, 322].map((x) => ({ area: [x - 1.8, 331, x + 1.8, 340] as [number, number, number, number], height: 1.03, color: "#23262B" })), // 게이트의 검은 문 상자 // 출입 게이트
       { area: [370, 322, 381, 330], height: 1.7, color: "#3A3F47" }, // 안내 화면
+      // 메인스퀘어와 열람실 사이의 흰 기둥벽
+      { area: [270, 113, 290, 122], height: 1.3, color: "#FBFAF7" },
+      { area: [400, 113, 420, 122], height: 1.3, color: "#FBFAF7" },
+      // 좌석배정기: 흰 기둥에 검은 화면. 자리는 왼쪽 대리석 기둥 옆(메인스퀘어 사진으로 어림)
+      { area: [238, 279, 246, 286], height: 0.1, color: "#23262B" },
+      { area: [240.5, 281, 243.5, 284], height: 0.95, color: "#F4F4F2" },
+      { area: [237.5, 280.5, 246.5, 283.5], height: 1.35, bottom: 0.92, color: "#23262B" },
+      // 루멘홀 앞: LED 화면, 강연대, 조작대
+      { area: [540.5, 38, 542, 80], height: 2, bottom: 0.45, color: "#1D1F24" },
+      { area: [550, 26, 556, 33], height: 1.1, color: "#7A3F2A" },
+      { area: [550, 12, 557, 22], height: 0.9, color: "#D9D9D6" },
+      // 미디어실 칠판
+      { area: [605, 274.5, 675, 275.5], height: 1.7, bottom: 0.7, color: "#F7FBFB" },
     ],
     narrow: [[274, 326, 322, 345]],
-    tables: [[224, 136, 246, 252], [287, 136, 309, 252], [403, 135, 425, 252], [465, 135, 487, 252]],
+    // 메인스퀘어 60석: 바깥쪽 한 줄에만 앉는 긴 책상 네 개
+    desks: [
+      ...([[224, "w"], [287, "w"], [403, "e"], [465, "e"]] as const).map(([x, side]): IndoorDesk => ({ area: [x, 136, x + 22, 252], look: "square", seats: [[side, 15]] })),
+      ...STUDY_DESKS,
+      ...HALL_DESKS,
+      ...PC_DESKS,
+    ],
+    shelves: [{ area: [480, 112, 537, 116], face: -1 }], // 열람실 오른쪽 끝 책장
+    signs: [{ text: "THE CATHOLIC UNIVERSITY OF KOREA", from: [291, 118], to: [399, 118] }],
+    stools: true,
     strokes: [
       arc(140, 327, 22, -45, -315),
       [[174, 302], ...arc(189, 330, 15, 180, 0), [204, 302]],
@@ -166,10 +220,6 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
       [[437, 308], [428, 318], [428, 332], [440, 341], [455, 338], [463, 328], [470, 316], [483, 310], [497, 314], [503, 328], [497, 343], [485, 349]],
     ],
     chairs: [
-      ...row(211, [150, 191, 232], 1),
-      ...row(272, [150, 191, 232], 1),
-      ...row(442, [157, 198, 239], -1),
-      ...row(504, [157, 198, 239], -1),
       ...row(19, [300, 358], 1),
       ...row(65, [290, 368], -1),
     ],
@@ -196,7 +246,6 @@ export const INDOOR_PLANS: Record<string, IndoorPlan> = {
     blocks: [...LOUNGE.blocks, ...LOUNGE_MEN.blocks],
     narrow: [],
     beds: [...LOUNGE.beds, ...LOUNGE_MEN.beds],
-    tables: [],
     strokes: [],
     chairs: [],
   },
