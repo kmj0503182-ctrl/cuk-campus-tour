@@ -5,6 +5,7 @@ import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildGlassBridge } from "./glass-bridge";
+import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
 
@@ -561,6 +562,7 @@ export function buildAccessDetails(kit: FacadeKit) {
   const tools = { rect, block, sheet, drape, pattern, rand, bush };
   buildPhotoDetails(kit, tools);
   buildMariaHill(kit, tools);
+  buildFieldDetails(kit);
   if (polys.church) buildPinewood(kit, tools);
   if (polys.andrea) buildAndrea(kit, tools);
   if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);

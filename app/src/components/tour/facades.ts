@@ -817,11 +817,12 @@ export function buildFacades(ctx: FacadeContext) {
       ctx.label("학생미래인재관 출입구 · 장애인 주차구역 옆", new THREE.Vector3(...([b.world(bu, 0.8)[0], by + 2.7, b.world(bu, 0.8)[1]] as [number, number, number])));
       // 문 서쪽: 세로로 긴 유리창, 1층 짙은 창 두 칸, 생울타리와 파란 장애인 주차면·표지
       curtain(b, 0.5, 1, by + 0.3, by + 2.1, 0.03, 1, 4, ["#4E5E67", "#5E7079"], "#23282C");
-      for (const u of [1.7, 3]) curtain(b, u, u + 1, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
-      box(b, "#66804A", 2.6, by - 0.1, 0.22, 2.3, 0.42, 0.26);
-      solid(b, 1.45, 3.75, 0, 0.35);
-      for (const u of [2, 3.2]) {
-        const g = new THREE.PlaneGeometry(1.1, 1, 3, 3);
+      for (const u of [1.25, 2.2, 3.1]) curtain(b, u, u + 0.75, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
+      box(b, "#66804A", 2.1, by - 0.1, 0.22, 3.5, 0.42, 0.26);
+      solid(b, 0.35, 3.85, 0, 0.35);
+      // 장애인 주차면 네 면, 표지도 네 개 (4281)
+      for (const u of [0.75, 1.65, 2.55, 3.45]) {
+        const g = new THREE.PlaneGeometry(0.82, 1, 3, 3);
         g.rotateX(-Math.PI / 2);
         const pos = g.attributes.position;
         for (let i = 0; i < pos.count; i++) {
@@ -835,6 +836,12 @@ export function buildFacades(ctx: FacadeContext) {
         box(f, "#1F5FC0", 0.2, by + 0.72, 0.02, 0.32, 0.36, 0.04);
         sign(f, "P", 0.2, by + 0.9, 0.05, 0.24, "#FFFFFF");
       }
+    }
+    // 이 벽의 창은 띠로 이어지지 않고 벽돌로 나뉜 세 묶음이에요 (4281)
+    {
+      const b = frame(p[6], p[7], [0, 1]);
+      const by = g0(b, b.len / 2);
+      for (const [u, w] of [[0.12, 0.24], [1.02, 0.34], [2.55, 0.26], [4.05, 0.26], [5.6, 0.5]]) box(b, brick, u, by + 1.3, 0.03, w, top - by - 1.5, 0.07);
     }
     // 동쪽 벽 위 이름 (4011)
     const e = frame(p[5], p[6], [0, 1]);

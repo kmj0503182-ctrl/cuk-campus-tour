@@ -49,8 +49,8 @@ const mackerel: Coat = (p, part) => {
     if (p.y > 0.07) return Math.sin(p.x * 48 + Math.PI / 2) > 0.45 ? stripe : base; // 이마의 M 무늬
     return Math.abs(p.x) > 0.15 && Math.sin(p.y * 60) > 0.5 ? stripe : base;
   }
-  if (p.y < -0.17) return pale;
-  if (p.y > 0.23) return stripe; // 등줄기
+  if (p.y < -0.33) return pale;
+  if (p.y > 0.34) return stripe; // 등줄기
   return Math.sin(p.z * 27 + p.y * 4) > 0.35 ? stripe : base;
 };
 
@@ -102,11 +102,11 @@ function buildCat(coat: Coat, eye: string) {
   // 몸통은 엉덩이를 축으로 기울어요(앉을 때 앞이 들려요)
   const torso = joint(group, 0, HIP, -0.45);
   const bodyCoat: Paint = (p) => coat(p, "body");
-  mesh([painted(ball(0, 0, 0.42, 0.24, 0.27, 0.66, 40), bodyCoat), painted(ball(0, 0.12, 0.98, 0.16, 0.2, 0.22, 20), bodyCoat)], torso);
+  mesh([painted(ball(0, -0.05, 0.4, 0.46, 0.43, 0.7, 40), bodyCoat), painted(ball(0, 0.1, 0.94, 0.29, 0.28, 0.28, 20), bodyCoat)], torso);
 
   const head = joint(torso, 0, 0.32, 1.14);
   const headCoat: Paint = (p) => coat(p, "head");
-  const parts = [painted(ball(0, 0, 0, 0.27, 0.24, 0.24, 36), headCoat), painted(ball(0, -0.08, 0.19, 0.12, 0.085, 0.1, 16), headCoat)];
+  const parts = [painted(ball(0, -0.01, 0, 0.32, 0.26, 0.26, 36), headCoat), painted(ball(0, -0.09, 0.2, 0.15, 0.095, 0.1, 16), headCoat)];
   for (const s of [-1, 1]) {
     for (const [r, h, z, inner] of [[0.105, 0.2, 0, false], [0.065, 0.13, 0.035, true]] as [number, number, number, boolean][]) {
       const ear = new THREE.ConeGeometry(r, h, 4);
@@ -116,15 +116,15 @@ function buildCat(coat: Coat, eye: string) {
       ear.translate(s * 0.155, 0.27 - (inner ? 0.02 : 0), z);
       parts.push(painted(ear, inner ? () => "#D9A19A" : () => coat(new THREE.Vector3(s * 0.2, 0.1, 0), "head")));
     }
-    parts.push(painted(ball(s * 0.105, 0.035, 0.205, 0.046, 0.05, 0.03, 12), () => eye));
-    parts.push(painted(ball(s * 0.105, 0.035, 0.23, 0.016, 0.04, 0.012, 8), () => "#15161A"));
+    parts.push(painted(ball(s * 0.12, 0.035, 0.224, 0.05, 0.055, 0.035, 12), () => eye));
+    parts.push(painted(ball(s * 0.12, 0.035, 0.254, 0.018, 0.044, 0.012, 8), () => "#15161A"));
   }
-  parts.push(painted(ball(0, -0.045, 0.285, 0.03, 0.022, 0.02, 8), () => "#C97F7C"));
+  parts.push(painted(ball(0, -0.05, 0.297, 0.03, 0.022, 0.02, 8), () => "#C97F7C"));
   mesh(parts, head);
 
   const tail = joint(torso, 0, 0.1, -0.16);
   const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.06, -0.22], [0, 0.24, -0.46], [0, 0.52, -0.58], [0, 0.78, -0.52]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  const tube = new THREE.TubeGeometry(curve, 44, 0.062, 8);
+  const tube = new THREE.TubeGeometry(curve, 44, 0.08, 8);
   // 꼬리 무늬는 꼬리를 따라 잰 거리(z 자리에 -거리)로 칠해요
   const along = curve.getSpacedPoints(60);
   const len = curve.getLength();
@@ -133,20 +133,20 @@ function buildCat(coat: Coat, eye: string) {
     along.forEach((q, i) => (best = q.distanceToSquared(p) < along[best].distanceToSquared(p) ? i : best));
     return coat(new THREE.Vector3(0, 0, (-best / 60) * len), "tail");
   };
-  mesh([painted(tube, tailCoat), painted(ball(0, 0.78, -0.52, 0.062, 0.062, 0.062, 10), () => coat(new THREE.Vector3(0, 0, -len), "tail"))], tail);
+  mesh([painted(tube, tailCoat), painted(ball(0, 0.78, -0.52, 0.08, 0.08, 0.08, 10), () => coat(new THREE.Vector3(0, 0, -len), "tail"))], tail);
 
   const leg = (parent: THREE.Object3D, x: number, y: number, z: number, hind: boolean) => {
     const j = joint(parent, x, y, z);
-    const shank = new THREE.CylinderGeometry(hind ? 0.095 : 0.08, 0.06, LEG, 10, 16);
+    const shank = new THREE.CylinderGeometry(hind ? 0.12 : 0.105, 0.08, LEG, 10, 16);
     shank.translate(0, -LEG / 2, 0);
     const legCoat: Paint = (p) => coat(p, "leg");
-    const list = [painted(shank, legCoat), painted(ball(0, -LEG + 0.045, 0.035, 0.075, 0.05, 0.11, 10), legCoat)];
-    if (hind) list.push(painted(ball(0, -0.08, 0.02, 0.12, 0.22, 0.2, 16), legCoat));
+    const list = [painted(shank, legCoat), painted(ball(0, -LEG + 0.045, 0.035, 0.095, 0.055, 0.12, 10), legCoat)];
+    if (hind) list.push(painted(ball(0, -0.08, 0.02, 0.17, 0.25, 0.25, 16), legCoat));
     mesh(list, j);
     return j;
   };
-  const front = [leg(torso, 0.13, -0.08, 0.9, false), leg(torso, -0.13, -0.08, 0.9, false)];
-  const back = [leg(group, 0.14, HIP - 0.08, -0.38, true), leg(group, -0.14, HIP - 0.08, -0.38, true)];
+  const front = [leg(torso, 0.21, -0.08, 0.9, false), leg(torso, -0.21, -0.08, 0.9, false)];
+  const back = [leg(group, 0.26, HIP - 0.08, -0.38, true), leg(group, -0.26, HIP - 0.08, -0.38, true)];
   group.scale.setScalar(SCALE);
   return { group, torso, head, tail, front, back };
 }

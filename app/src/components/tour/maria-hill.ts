@@ -20,7 +20,7 @@ const PATH_HALF = 0.75;
 
 // 판석길: 다솜길 들머리 → 언덕 → 아래 벽돌 기둥 문 (들머리 사진 4013·4014, 아래쪽은 사용자가 그려 준 길 2026-12-29)
 export const STONE_PATH: Pt[] = [[19.1, -2.9], [19.4, -0.6], [19.6, 2.4], [19.1, 5.7], [18.1, 8.6], [16.5, 11.6], [14.4, 14.5], [12.1, 17.2], [10.5, 19.4], [9.5, 21.9]];
-// 그중 언덕을 내려가는 돌계단 구간(들머리에서 잰 거리), 반폭, 한 단 높이. 단 수는 땅 높이에 맞춘 어림이에요
+// 그중 언덕을 내려가는 나무 계단 구간(들머리에서 잰 거리), 반폭, 한 단 높이. 단 수는 땅 높이에 맞춘 어림이에요 (사진 4288·4290)
 const HILL_STAIRS = { from: 5.7, to: 19.3, half: 0.75, rise: 0.1 };
 export const HILL_GATE = { x: 10.5, z: 19.4, yaw: -0.52 }; // 나무 지붕을 얹은 벽돌 기둥 문
 export const MARY_STATUE: Pt = [20.8, 12.2]; // 사진 4014에서 길 왼쪽 앞, 언덕 끝
@@ -156,12 +156,12 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     // 다솜길로 오르는 벽돌 길과 양쪽 경계석
     const line = new THREE.CatmullRomCurve3(YARD_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
     const len = line.getLength();
-    const ribbon = (o0: number, o1: number, lift: number) => {
+    const ribbon = (o0: number, o1: number, lift: number, u0 = 0) => {
       const n = 70;
       const g = new THREE.PlaneGeometry(1, 1, 4, n);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const row = Math.floor(i / 5) / n;
+        const row = u0 + ((1 - u0) * Math.floor(i / 5)) / n;
         const [p, d] = [line.getPointAt(row), line.getTangentAt(row)];
         const o = o0 + ((o1 - o0) * (i % 5)) / 4;
         const [x, z] = [p.x - d.z * o, p.z + d.x * o];
@@ -170,18 +170,100 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       }
       return g;
     };
-    paved(zigzag, 1, ribbon(-PATH_HALF, PATH_HALF, 0.13), false);
+    // 다솜길 쪽 위 절반은 노란 줄을 그은 벽돌 계단, 그 아래는 회색 보도블록 비탈길 (4269~4274). 단 수는 땅 높이에 맞춘 어림이에요
+    const STEPS = 0.44; // 계단이 끝나는 자리(길 전체에서)
+    const spot = (u: number, o: number): Pt => {
+      const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
+      return [p.x - d.z * o, p.z + d.x * o];
+    };
+    {
+      const h = PATH_HALF + 0.12;
+      const level = (u: number) => Math.max(...[-1, 0, 1].map((k) => ground(...spot(u, k * h)))) + 0.12; // 풀빛 바닥(0.09)보다 위
+      const [u0, y0, y1] = [0.03, level(0.03), ground(...spot(STEPS, 0)) + 0.16];
+      const n = Math.round((y0 - y1) / 0.12);
+      const edges = [u0];
+      for (let k = 1, u = u0; k < n; k++) {
+        while (u < STEPS && level(u) > y0 - ((y0 - y1) * k) / n) u += 0.002;
+        edges.push(Math.min(STEPS - (n - k) * 0.012, Math.max(u, edges[k - 1] + 0.014)));
+      }
+      edges.push(STEPS);
+      const slab = (hex: string, a: number, b: number, o0: number, o1: number, low: number, top: number) => {
+        const g = new THREE.ExtrudeGeometry(new THREE.Shape([spot(a, o0), spot(b, o0), spot(b, o1), spot(a, o1)].map(([x, z]) => new THREE.Vector2(x, -z))), { depth: top - low, bevelEnabled: false });
+        g.rotateX(-Math.PI / 2);
+        g.translate(0, low, 0);
+        put(hex, g);
+      };
+      const tone = ["#9A4B3C", "#8C4236", "#A65645", "#93483C"];
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [edges[k], edges[k + 1]];
+        const y = y0 - ((y0 - y1) * k) / n;
+        slab("#B9A79B", a, b, -h, h, y - 0.6, y - 0.012);
+        // 한 단에 세로로 놓은 벽돌
+        for (let c = 0; c < 12; c++) slab(tone[(k * 5 + c * 3 + Math.floor(rand(k * 12 + c) * 4)) % 4], a + 0.0006, b - 0.0006, -h + (2 * h * c) / 12 + 0.012, -h + (2 * h * (c + 1)) / 12 - 0.012, y - 0.05, y);
+        // 단 끝의 노란 줄은 군데군데 닳았어요
+        for (const [o0, o1] of k % 3 === 1 ? [[-h + 0.02, -0.2]] : k % 3 === 2 ? [[0.1, h - 0.02]] : [[-h + 0.02, h - 0.02]]) slab("#D9B23A", b - 0.0045, b, o0, o1, y - 0.06, y + 0.006);
+        ctx.flats.push({ poly: [spot(a, -h), spot(b, -h), spot(b, h), spot(a, h)], y, step: true });
+      }
+      // 계단 양옆 산울타리
+      const m = 22;
+      for (const s of [-1, 1])
+        for (let k = 0; k < m; k++) {
+          const [a, b] = [0.06 + ((STEPS - 0.08) * k) / m, 0.06 + ((STEPS - 0.08) * (k + 1)) / m];
+          if (s > 0 && k % 9 === 8) continue;
+          const [x, z] = spot((a + b) / 2, s * (h + 0.3));
+          const y = ground(x, z);
+          slab(["#5F7F45", "#6F8648", "#577540"][(k + (s > 0 ? 1 : 0)) % 3], a, b + 0.002, s * (h + 0.1), s * (h + 0.55), y - 0.3, y + 0.62 + rand(k * 3 + s) * 0.1);
+          ctx.props.push([spot(a, s * (h + 0.1)), spot(b, s * (h + 0.1)), spot(b, s * (h + 0.55)), spot(a, s * (h + 0.55))]);
+        }
+      const [lx, lz] = spot(0.25, 0);
+      ctx.label("니콜스관 동쪽 벽돌 계단 · 휠체어 진입 불가", new THREE.Vector3(lx, ground(lx, lz) + 1.9, lz));
+      // 길을 따라 선 검은 낮은 등
+      for (const [u, o] of [[0.3, 1.65], [STEPS + 0.02, -1.5], [0.66, -1.5], [0.8, -1.5]]) {
+        const [x, z] = spot(u, o);
+        const y = ground(x, z);
+        cube("#24272A", x, y - 0.1, z, 0.12, 0.6, 0.12);
+        cube("#EDEBE2", x, y + 0.5, z, 0.1, 0.06, 0.1);
+        cube("#24272A", x, y + 0.56, z, 0.13, 0.06, 0.13);
+        ctx.post(x, z, 0.3);
+      }
+    }
+    const grayBlock = pattern(256, (c) => {
+      c.fillStyle = "#6E6A62";
+      c.fillRect(0, 0, 256, 256);
+      const tone = ["#8F8A80", "#99948A", "#87827A", "#948C80"];
+      for (let j = 0; j < 8; j++)
+        for (let i = 0; i < 4; i++) {
+          c.fillStyle = tone[Math.floor(rand(i * 3 + j * 17 + 5) * tone.length)];
+          c.beginPath();
+          const [x, y] = [i * 64, j * 32];
+          [[2, 8], [16, 2], [32, 8], [48, 2], [62, 8], [62, 29], [48, 23], [32, 29], [16, 23], [2, 29]].forEach(([a, b], k) => (k ? c.lineTo(x + a, y + b) : c.moveTo(x + a, y + b)));
+          c.fill();
+        }
+    });
+    paved(grayBlock, 1, ribbon(-PATH_HALF, PATH_HALF, 0.13, STEPS), false);
+    // 길을 가로지르는 배수구 턱의 노란 줄 (4274)
+    {
+      const g = new THREE.PlaneGeometry(1, 1, 6, 1);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const [x, z] = spot(0.86 + (i > 6 ? 0.006 : 0), ((i % 7) / 6 - 0.5) * 2 * PATH_HALF);
+        pos.setXYZ(i, x, ground(x, z) + 0.15, z);
+      }
+      g.computeVertexNormals();
+      const line = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#D9B23A", side: THREE.DoubleSide }));
+      ctx.scene.add(line);
+    }
     const curb = new THREE.MeshStandardMaterial({ color: "#CFCBC1", roughness: 0.95, side: THREE.DoubleSide });
     for (const s of [-1, 1]) {
-      const g = ribbon(s * PATH_HALF, s * (PATH_HALF + 0.12), 0.16);
+      const g = ribbon(s * PATH_HALF, s * (PATH_HALF + 0.12), 0.16, STEPS);
       g.computeVertexNormals();
       const mesh = new THREE.Mesh(g, curb);
       mesh.receiveShadow = true;
       ctx.scene.add(mesh);
     }
     // 길과 니콜스관 사이 떨기나무 화단과 길 양쪽 나무 (4026, 자리는 어림)
-    for (let k = 0; k < 22; k++) {
-      const u = 0.2 + (k / 21) * 0.72;
+    for (let k = 0; k < 13; k++) {
+      const u = STEPS + 0.05 + (k / 12) * 0.43;
       const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
       const o = PATH_HALF + 0.5 + rand(k * 3) * 0.2;
       const [x, z] = [p.x - d.z * o, p.z + d.x * o];
@@ -325,7 +407,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         ctx.flats.push({ poly: [at(a, -h), at(b, -h), at(b, h), at(a, h)], y: (x, z) => surface((a + b) / 2, x, z, 0) });
       }
     }
-    // 언덕을 내려가는 구간은 돌계단 (사용자 확인, 2026-12-30). 땅이 한 단만큼 낮아질 때마다 한 단씩 내려가요
+    // 언덕을 내려가는 구간은 낡은 나무 널 계단, 양옆은 나무 말뚝과 밧줄 (4288·4290). 땅이 한 단만큼 낮아질 때마다 한 단씩 내려가요
     {
       const { from, to, half, rise } = HILL_STAIRS;
       const [top, low] = [stairLevel(from), stairLevel(to)];
@@ -343,19 +425,55 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         put(hex, g);
       };
       const strip = (s0: number, s1: number, a: number, b: number): Pt[] => [at(s0, a), at((s0 + s1) / 2, a), at(s1, a), at(s1, b), at((s0 + s1) / 2, b), at(s0, b)];
-      const tone = ["#6F7F8A", "#7C8A93", "#657580", "#87929A"];
+      const tone = ["#7D7160", "#8B7E6B", "#6F6454", "#948873"];
       for (let k = 0; k < n; k++) {
         const [s0, s1] = [edges[k], edges[k + 1]];
         const y = top - ((top - low) * k) / n;
-        slab("#8C8069", strip(s0, s1, -half, half), y - 0.7, y - 0.015);
-        // 한 단은 크기가 다른 돌 두세 장
-        const cuts = k % 2 ? [-half, -0.05 + (rand(k) - 0.5) * 0.4, half] : [-half, -0.28 + (rand(k) - 0.5) * 0.2, 0.26 + (rand(k + 9) - 0.5) * 0.2, half];
-        for (let c = 0; c + 1 < cuts.length; c++) slab(tone[(k * 3 + c * 2 + (k % 3)) % 4], strip(s0 + 0.015, s1 + 0.03, cuts[c] + 0.015, cuts[c + 1] - 0.015), y - 0.075, y);
-        slab("#A9B2B7", strip(s1 - 0.02, s1 + 0.032, -half + 0.015, half - 0.015), y - 0.03, y + 0.004); // 닳아서 밝은 단 끝
+        slab("#4E463B", strip(s0, s1, -half + 0.02, half - 0.02), y - 0.7, y - 0.02);
+        // 한 단은 가로로 놓은 널 두세 장. 아래쪽 절반은 단 끝 널에 노란 칠이 남아 있어요
+        const m = s1 - s0 > 0.42 ? 3 : 2;
+        for (let c = 0; c < m; c++) {
+          const [a, b] = [s0 + ((s1 - s0) * c) / m, s0 + ((s1 - s0) * (c + 1)) / m];
+          const last = c === m - 1;
+          const skew = (rand(k * 5 + c) - 0.5) * 0.06;
+          slab(last && k > n * 0.4 ? (k % 3 ? "#C2A446" : "#B39A50") : tone[(k * 3 + c * 2 + (k % 3)) % 4], strip(a + 0.008, b + (last ? 0.03 : -0.008), -half + skew, half + skew), y - 0.075, y);
+        }
         ctx.flats.push({ poly: strip(s0, s1, -half, half), y, step: true });
       }
+      // 말뚝과 늘어진 밧줄
+      const spans = 10;
+      for (const o of [-1, 1]) {
+        const tip = (k: number): [number, number, number] => {
+          const s = from + 0.1 + ((to - from - 0.2) * k) / spans;
+          const [x, z] = at(s, o * (half + 0.1));
+          return [x, Math.max(ground(x, z), top - ((top - low) * edges.filter((e) => e <= s).length - 1) / n), z];
+        };
+        for (let k = 0; k <= spans; k++) {
+          const [x, y, z] = tip(k);
+          cube(k % 2 ? "#5B4A39" : "#51422F", x, y - 0.4, z, 0.13, 0.98, 0.13);
+          if (k === spans) break;
+          const q = tip(k + 1);
+          const [a, b] = [new THREE.Vector3(x, y + 0.47, z), new THREE.Vector3(q[0], q[1] + 0.47, q[2])];
+          put("#CFCBBD", new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, a.clone().lerp(b, 0.5).setY((a.y + b.y) / 2 - 0.24), b), 8, 0.022, 5));
+          const [s0, s1] = [from + 0.1 + ((to - from - 0.2) * k) / spans, from + 0.1 + ((to - from - 0.2) * (k + 1)) / spans];
+          ctx.props.push(strip(s0, s1, o * (half + 0.06), o * (half + 0.14)));
+        }
+      }
+      // 길 옆 갓등 (4286·4290)
+      for (const [s, o] of [[3.4, 1.5], [12.4, 1.45]]) {
+        const [x, z] = at(s, o);
+        const y = ground(x, z);
+        cube("#8D9192", x, y - 0.1, z, 0.08, 2.5, 0.08);
+        const cup = new THREE.CylinderGeometry(0.13, 0.08, 0.26, 8);
+        cup.translate(x, y + 2.5, z);
+        put("#F2EFD8", cup);
+        const hat = new THREE.CylinderGeometry(0.1, 0.34, 0.08, 12);
+        hat.translate(x, y + 2.67, z);
+        put("#8D9192", hat);
+        ctx.post(x, z, 0.33);
+      }
       const [lx, lz] = at((from + to) / 2, 0);
-      ctx.label("성모동산 돌계단", new THREE.Vector3(lx, ground(lx, lz) + 1.6, lz));
+      ctx.label("성모동산 나무 계단", new THREE.Vector3(lx, ground(lx, lz) + 1.6, lz));
     }
 
     const pine = (x: number, z: number, s: number, k: number) => {
@@ -489,19 +607,43 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
           const p0: Pt = [a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m];
           const p1: Pt = [a[0] + ((b[0] - a[0]) * (k + 1)) / m, a[1] + ((b[1] - a[1]) * (k + 1)) / m];
           const [y0, y1] = [ground(...p0), ground(...p1)];
-          cube("#8A6F55", p0[0], y0 - 0.1, p0[1], 0.06, 0.66, 0.06);
-          if (k === m - 1 && i === list.length - 2) cube("#8A6F55", p1[0], y1 - 0.1, p1[1], 0.06, 0.66, 0.06);
-          for (const h of [0.18, 0.36, 0.54]) {
-            const g = new THREE.BoxGeometry(0.035, 0.035, Math.hypot(p1[0] - p0[0], y1 - y0, p1[1] - p0[1]));
+          cube("#8C8274", p0[0], y0 - 0.1, p0[1], 0.06, 0.66, 0.06);
+          if (k === m - 1 && i === list.length - 2) cube("#8C8274", p1[0], y1 - 0.1, p1[1], 0.06, 0.66, 0.06);
+          // 맨 위 손잡이만 나뭇빛이고 나머지는 회갈색 (4282·4283)
+          for (const h of [0.14, 0.27, 0.4, 0.55]) {
+            const w = h > 0.5 ? 0.055 : 0.032;
+            const g = new THREE.BoxGeometry(w, w, Math.hypot(p1[0] - p0[0], y1 - y0, p1[1] - p0[1]));
             g.lookAt(new THREE.Vector3(p1[0] - p0[0], y1 - y0, p1[1] - p0[1]));
             g.translate((p0[0] + p1[0]) / 2, (y0 + y1) / 2 + h, (p0[1] + p1[1]) / 2);
-            put("#9A7E62", g);
+            put(h > 0.5 ? "#B97B4E" : "#A0968A", g);
           }
         }
         const [nx, nz] = [(-(b[1] - a[1]) / len) * 0.03, ((b[0] - a[0]) / len) * 0.03];
         ctx.props.push([[a[0] - nx, a[1] - nz], [b[0] - nx, b[1] - nz], [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]]);
       }
     };
+    // 학생미래인재관 정문 건너편, 벽돌 계단 들머리: 양옆 낮은 벽돌담, 오른쪽 파란 안내 기둥, 왼쪽 태양광 등 (4280)
+    {
+      for (const [x, w] of [[5.6, 1.2], [8.85, 0.9]]) {
+        const y = ground(x, -2.75);
+        cube("#AC4E38", x, y - 0.4, -2.75, w, 0.95, 0.22);
+        cube("#C4664C", x, y + 0.55, -2.75, w + 0.06, 0.06, 0.28);
+        block(x - w / 2, x + w / 2, -2.86, -2.64);
+      }
+      const y = ground(5.9, -2.75);
+      cube("#1F4FB0", 5.9, y + 0.5, -2.75, 0.42, 1.05, 0.16);
+      cube("#17408F", 5.9, y + 1.55, -2.75, 0.42, 0.04, 0.2);
+      for (let k = 0; k < 6; k++) for (const s of [-1, 1]) cube("#E6ECF5", 5.9, y + 0.68 + k * 0.12, -2.75 + s * 0.083, 0.26 - (k % 3) * 0.05, 0.025, 0.006);
+      const [x, z] = [9.05, -3.15];
+      const g = ground(x, z);
+      cube("#A7ABAD", x, g - 0.1, z, 0.06, 2.5, 0.06);
+      cube("#D8DADA", x, g + 0.35, z - 0.05, 0.24, 0.3, 0.16);
+      const panel = new THREE.BoxGeometry(0.62, 0.03, 0.5);
+      panel.rotateX(0.75);
+      panel.translate(x, g + 2.42, z + 0.05);
+      put("#26374F", panel);
+      ctx.post(x, z, 0.33);
+    }
     rail([[12.4, -3.9], [17.9, -3.9]]);
     rail([[-5.4, -10.3], [-4.6, -10], [-2.7, -8.7], [-0.7, -5.9], [1.1, -4.1], [2, -3.4]]);
     for (const [x, z] of [[11.4, -0.9], [14.2, -0.95], [3.65, -2.5]] as Pt[]) {

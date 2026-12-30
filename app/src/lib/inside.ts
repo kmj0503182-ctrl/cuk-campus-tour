@@ -90,7 +90,7 @@ export const INSIDE: Record<string, InsideFloor[]> = {
     },
     { floor: "4층", places: [["카페 하랑"]] },
   ],
-  bambino: [{ floor: "3층", places: [["휴게실 '쉼;여'", "BA308"], ["휴게실 '쉼;남'"]] }],
+  bambino: [{ floor: "3층", places: [["휴게실 '쉼;여'", "BA308"], ["휴게실 '쉼;남'", "BA307"]] }],
   dasol: [
     {
       floor: "2층",
