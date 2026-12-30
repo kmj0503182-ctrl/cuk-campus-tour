@@ -2577,9 +2577,18 @@ export class CampusScene {
 
   // 유리 다리 지붕은 돌길 끝으로만 드나들어요. 나머지 길은 땅에서 찾아요
   private findPath(from: { x: number; z: number; y?: number }, to: THREE.Vector3): THREE.Vector3[] {
+    const gate = new THREE.Vector3(BRIDGE.gate[0], terrainY(...BRIDGE.gate), BRIDGE.gate[1]);
+    // 컨벤션센터 옆문 앞은 좁은 돌길 끝에서 건물 모서리를 돌아 들어가요
+    const [out, into] = [inside(BRIDGE.nook, from.x, from.z), inside(BRIDGE.nook, to.x, to.z)];
+    if (out !== into) {
+      const corner = new THREE.Vector3(BRIDGE.corner[0], terrainY(...BRIDGE.corner), BRIDGE.corner[1]);
+      const path = into ? [...this.findPath(from, gate), corner, to] : [corner, gate, ...this.findPath(gate, to)];
+      const door = into ? to : from;
+      this.lastPath.length += Math.hypot(corner.x - gate.x, corner.z - gate.z) + Math.hypot(door.x - corner.x, door.z - corner.z);
+      return path;
+    }
     const [a, b] = [this.onBridge(from), this.onBridge(to)];
     if (!a && !b) return this.groundPath(from, to);
-    const gate = new THREE.Vector3(BRIDGE.gate[0], terrainY(...BRIDGE.gate), BRIDGE.gate[1]);
     const turn = new THREE.Vector3(BRIDGE.turn[0], BRIDGE.y, BRIDGE.turn[1]);
     const inner = (p: { x: number }) => p.x < BRIDGE.turn[0];
     if (a && b) {

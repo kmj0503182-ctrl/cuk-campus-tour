@@ -416,8 +416,8 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
         }
     });
     const paving = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.95 });
-    // 마당은 컨벤션센터 옆문 앞까지 턱 없이 이어져요
-    for (const yard of [sheet(-39.75, -31.05, 26.6, 32.75, 0.035, 0.5), sheet(-39.7, -37.55, 32.75, 34.32, 0.035, 0.5)]) {
+    // 마당은 컨벤션센터 뒷문 벽까지 이어져요
+    for (const yard of [sheet(-39.75, -31.05, 26.6, 32.75, 0.035, 0.5), sheet(-39.7, -33.3, 32.75, 33.45, 0.035, 0.5)]) {
       const p = yard.attributes.position;
       const uv = yard.attributes.uv;
       for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
@@ -634,26 +634,32 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
 
   // ===== 컨벤션센터 뒷문 (4225): 벽돌 벽, 철제 유리 차양, 문 앞 두 단 =====
   {
-    const q = frame([-37.3, 33.2], [-33.3, 32.7], [0, -1]);
-    const y = Math.min(ground(...q.world(0.3, 0.8)), ground(...q.world(q.len - 0.3, 0.8)));
+    const q = frame([-39.45, 33.47], [-33.3, 32.7], [0, -1]);
+    const du = q.u(-36.95, 33.16);
+    const y = ground(...q.world(du, 0.9));
     const top = Math.max(y + 2.3, Math.min(ctx.tops.convention, y + 3.2));
     box(q, "#9E4A39", q.len / 2, y - 0.3, 0.03, q.len, top - y + 0.3, 0.08);
-    for (const h of [0.28, top - y - 0.55]) box(q, "#C58A66", q.len / 2, y + h, 0.075, q.len, 0.16, 0.02);
+    for (const h of [0.28, DOOR_H + 0.62]) box(q, "#C58A66", q.len / 2, y + h, 0.075, q.len, 0.16, 0.02);
     box(q, "#C9CBCB", q.len / 2, top, 0.05, q.len + 0.1, 0.1, 0.24);
-    const du = q.u(-35.5, 32.97);
-    const wu = du + 1.35 < q.len - 0.45 ? du + 1.35 : du - 1.35;
+    const wu = du + 1.35;
+    // 뒷문 왼쪽은 벽이 앞으로 나와 있어요
+    const jut = q.u(-35.95, 33.03);
+    box(q, "#9E4A39", jut / 2, y - 0.3, 0.25, jut, top - y + 0.3, 0.5);
+    for (const h of [0.28, DOOR_H + 0.62]) box(q, "#C58A66", jut / 2, y + h, 0.255, jut + 0.02, 0.16, 0.52);
+    box(q, "#C9CBCB", jut / 2, top, 0.27, jut + 0.05, 0.1, 0.56);
+    solid(q, 0, jut, 0, 0.5);
     door(q, du, y + 0.2, 0.08, 1.3, 2, "#C9CDCE");
     box(q, "#D5D8D8", wu, y + 0.72, 0.09, 1, 0.92, 0.05);
     box(q, "#8FA9B0", wu, y + 0.98, 0.12, 0.88, 0.6, 0.02);
     for (const s of [-0.22, 0.22]) box(q, "#8FA9B0", wu + s, y + 0.78, 0.12, 0.4, 0.15, 0.02);
-    const mid = (du + wu) / 2;
-    const half = 1.45;
-    box(q, "#6A6D6E", mid, y - 0.1, 0.4, half * 2, 0.2, 0.8);
+    const mid = (jut + q.len) / 2;
+    const half = (q.len - jut) / 2;
+    box(q, "#6A6D6E", mid, y - 0.4, 0.4, half * 2, 0.5, 0.8);
     box(q, "#5B5E60", mid, y + 0.1, 0.28, half * 2 - 0.05, 0.1, 0.56);
     solid(q, mid - half, mid + half, 0, 0.8); // 두 단이라 바퀴로는 못 올라가요
-    box(q, "#B9C6C8", mid, y + DOOR_H + 0.42, 0.45, half * 2 + 0.3, 0.04, 0.85);
-    for (let k = 0; k < 7; k++) box(q, "#7E8688", mid - half + (k * half) / 3, y + DOOR_H + 0.33, 0.42, 0.05, 0.09, 0.8);
-    ctx.label("컨벤션센터 뒷문 · 문 앞 계단 두 단", new THREE.Vector3(-34.4, y + 1.9, 31.6));
+    box(q, "#B9C6C8", mid, y + DOOR_H + 0.42, 0.45, half * 2 + 0.15, 0.04, 0.85);
+    for (let k = 0; k < 10; k++) box(q, "#7E8688", mid - half + (k * half) / 4.5, y + DOOR_H + 0.33, 0.42, 0.05, 0.09, 0.8);
+    ctx.label("컨벤션센터 뒷문 · 문 앞 계단 두 단", new THREE.Vector3(-37.6, y + 1.9, 31.9));
     // 회색 돌길(glass-bridge.ts) 옆 흰 난간
     for (let z = 27; z < 30.6; z += 0.9) {
       const g = ground(-41, z + 0.45);
