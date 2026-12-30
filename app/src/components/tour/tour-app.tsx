@@ -489,13 +489,12 @@ export function TourApp() {
         )}
       </div>
 
-      {firstPerson && status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
-
       <p className="ct-legend">
         <span aria-hidden="true" /> 노란 길은 급한 경사로예요 (전동휠체어 권장)
       </p>
 
       <div className="ct-bottom">
+        {status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
         <div className="ct-dock-row">
           <div className="ct-dock">
             <button type="button" className="ct-write-btn" onClick={() => setDialog("browse")}>
@@ -688,7 +687,7 @@ export function TourApp() {
   );
 }
 
-// 1인칭에서 손가락으로 움직이는 막대(터치 화면에서만 보여요)
+// 손가락으로 끌어서 걷는 동그란 막대(터치 화면에서만 보여요)
 function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const active = useRef<number | null>(null);
@@ -729,7 +728,7 @@ function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
       onPointerCancel={end}
       onLostPointerCapture={end}
     >
-      <span style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
+      <span style={{ transform: `translate(${knob.x * 38}px, ${knob.y * 38}px)` }} />
     </div>
   );
 }
@@ -1167,7 +1166,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
       <dl className="ct-help-list">
         <div>
           <dt>걷기</dt>
-          <dd>바닥을 누르면 걸어가요. PC는 방향키도 돼요.</dd>
+          <dd>바닥을 누르면 걸어가요. PC는 방향키나 WASD로, 휴대폰은 동그란 막대를 끌어서 걸어가요.</dd>
         </div>
         <div>
           <dt>둘러보기</dt>
@@ -1187,7 +1186,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>꾸미기·설정</dt>
-          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요. 계절 음악과 흩날리는 꽃잎·낙엽·눈도 켜고 꺼요.</dd>
+          <dd>캐릭터, 옷, 1인칭, 계절 음악, 꽃잎·낙엽·눈 날림, 글씨 크기를 바꿔요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose}>

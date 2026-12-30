@@ -1605,6 +1605,21 @@ export class CampusScene {
         put("#6B584D", g);
         this.flats.push({ poly: [...edge, ...back].map(([u, w]) => at(u, w)), y: top - k * 0.18, step: true });
       }
+      // 양 끝 난간이 끊긴 자리에서 땅으로 내려가는 나무 계단 (사진 4015·4016·4181·4182). 단 수는 땅 높이에 맞춘 어림이에요
+      for (const s of [-1, 1]) {
+        const [run, v0, v1] = [0.15, 0.35, 1.45];
+        const vm = (v0 + v1) / 2;
+        const n = Math.max(3, Math.round((top - ground(...at(s * (W / 2 + 1), vm))) / 0.056));
+        const low = ground(...at(s * (W / 2 + (n - 1) * run), vm)) + 0.02;
+        for (let k = 1; k < n; k++) {
+          const u = W / 2 + (k - 0.5) * run;
+          const y = ((low - top) * k) / n;
+          box("#6B584D", run + 0.01, 0.05, v1 - v0, s * u, y - 0.05, vm);
+          box("#46382F", 0.03, (top - low) / n + 0.02, v1 - v0, s * (u - run / 2), y - 0.02, vm);
+          for (const v of [v0 - 0.03, v1 + 0.03]) box("#46382F", run + 0.01, 0.24, 0.06, s * u, y - 0.2, v);
+          this.flats.push({ poly: rect(s * (u - run / 2), v0, s * (u + run / 2), v1), y: top + y, step: true });
+        }
+      }
       this.props.push(
         rect(-W / 2, -D / 2, W / 2, -D / 2 + 0.6),
         rect(-W / 2, -D / 2, -W / 2 + 0.12, 0.2),

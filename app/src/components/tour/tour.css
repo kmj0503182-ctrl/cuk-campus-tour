@@ -762,17 +762,17 @@
 .ct-character-list small { font-size: 0.8rem; color: var(--ct-ink-soft); }
 .ct-character-note { margin: 14px 0 0; font-size: 0.86rem; line-height: 1.55; color: var(--ct-ink-soft); }
 
-/* 1인칭 이동 막대 */
+/* 손가락으로 끄는 이동 막대. 3인칭에서는 아래 버튼들 위에 놓여요 */
 .ct-stick {
   position: absolute;
   left: max(18px, env(safe-area-inset-left));
-  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 40px);
-  z-index: 11;
-  width: 124px;
-  height: 124px;
+  bottom: 50px;
+  pointer-events: auto;
+  width: 132px;
+  height: 132px;
   border-radius: 50%;
-  border: 2px solid rgb(11 42 111 / 0.55);
-  background: rgb(255 253 248 / 0.6);
+  border: 2px solid rgb(11 42 111 / 0.35);
+  background: rgb(255 255 255 / 0.5);
   display: none;
   place-items: center;
   touch-action: none;
@@ -780,8 +780,11 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
-.ct-stick span { width: 52px; height: 52px; border-radius: 50%; background: var(--ct-navy); box-shadow: 0 4px 12px rgb(7 28 77 / 0.35); }
+.ct-stick span { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 2px solid rgb(11 42 111 / 0.55); box-sizing: border-box; box-shadow: 0 4px 12px rgb(7 28 77 / 0.35); }
+.ct-root[data-view="third"] .ct-stick { bottom: calc(100% + 12px); }
 @media (pointer: coarse) { .ct-stick { display: grid; } }
+/* 태블릿에서는 왼쪽 건물 목록과 범례를 비켜서 */
+@media (min-width: 900px) { .ct-root .ct-stick { left: 282px; bottom: calc(100% + 72px); } }
 
 .ct-toast { width: max-content; max-width: calc(100vw - 32px); }
 .ct-toast:not(:empty) { text-align: center; line-height: 1.4; word-break: keep-all; border-radius: 20px; }
@@ -798,12 +801,15 @@
 @media (pointer: coarse) and (max-width: 899px) {
   .ct-root[data-view="first"] :is(.ct-write-btn, .ct-map-btn, .ct-legend) { display: none; }
   .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: 1fr; width: 7.4rem; margin: 0 12px 0 auto; }
+  .ct-root[data-view="third"] .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 316px); }
+  .ct-root[data-card="open"] .ct-stick { visibility: hidden; }
 }
 /* 가로로 눕힌 휴대폰 */
 @media (max-height: 480px) {
   .ct-legend { display: none; }
   .ct-caution { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
   .ct-stick { width: 104px; height: 104px; bottom: 26px; }
+  .ct-root[data-view="third"] .ct-toast { bottom: 96px; }
 }
 @media (max-width: 380px) { .ct-character-list { gap: 6px; } .ct-dialog--character { padding: 16px; } }
 

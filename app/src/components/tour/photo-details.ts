@@ -20,6 +20,21 @@ const PATH = { x: -38.2, half: 1.35, stair: [8.9, 7.1] as Pt, end: -9.6, lift: 0
 // 밤비노관 3층 출입구 앞 바닥 높이와 진입로
 export const BAMBINO = { deck: 9.62, path: [-18.95, -17.2] as Pt };
 
+// 니콜스관 학생생활상담소 쪽 출입구 가운데와 앞마당 반폭 (4254·4255). GPS 두 점의 가운데로 잡은 자리예요
+export const COUNSEL = { x: -28.8, half: 1.9 };
+
+// 스동 단상과 흡연구역 사이: 단상 쪽 땅이 한 단 높아요 (4182). edge = 턱이 지는 줄의 z, lift = 원래 땅에서 돋운 높이
+const BANK = { x: [-3.2, -2.1, 7.5, 9] as const, deep: 3, high: 0.24 };
+const bankEdge = (x: number) => (x < 4.2 ? 16.28 + (x - 1.4) * 0.577 : 17.9 + (x - 4.2) * 0.22);
+const bankLift = (x: number, z: number) => {
+  const ease = (t: number) => {
+    const k = Math.min(1, Math.max(0, t));
+    return k * k * (3 - 2 * k);
+  };
+  const [a, b, c, d] = BANK.x;
+  return BANK.high * ease((x - a) / (b - a)) * ease((d - x) / (d - c)) * ease((BANK.deep - (bankEdge(x) - z)) / (BANK.deep - 1.2));
+};
+
 export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
   const { ctx, frame, box, post, solid, door, curtain, sign, cube, put, flush } = kit;
   const { polys, tops, ground, platforms, walkways, floor: F } = ctx;
@@ -390,6 +405,134 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     sign(kf, "P", 0.5, ky + 0.74, 0.03, 0.15, "#23272C");
     sign(kf, "킥보드 주차구역", 0.5, ky + 0.53, 0.03, 0.075, "#F4F6F2");
     block(kx - 0.06, kx + 0.06, kz - 0.06, kz + 0.06);
+    flush(null);
+  }
+
+  // ===== 니콜스관 학생생활상담소 쪽 출입구 (4254·4255): 흰 벽돌 벽의 글자, 유리문, 낮은 계단과 왼쪽 경사로, 벽돌 마당 =====
+  if (polys.nichols) {
+    const { x: cx, half } = COUNSEL;
+    const f = frame([-35.95, 9.3], [-15.6, 9.5], [0, 1]);
+    const u = f.u(cx, 9.4);
+    const L = 0.165;
+    const [front, foot] = [10.2, 11.9]; // 문 앞 참의 앞선, 경사로 끝
+    const rail = cx - 0.5;
+    const y = ground(cx, front) + L;
+    const [hw, H] = [1.42, DOOR_H + 0.3];
+    // 유리벽과 가운데 자동문, 파란 띠
+    box(f, "#20262B", u, y - 0.2, 0.02, hw * 2, H + 0.2, 0.04);
+    curtain(f, u - hw, u + hw, y, y + H, 0.05, 6, 1, ["#7F9BA3", "#8CA8AF", "#728E97"], "#7A6458");
+    box(f, "#7A6458", u, y + DOOR_H - 0.03, 0.09, hw * 2, 0.07, 0.06);
+    box(f, "#1F4E9E", u, y + 0.86, 0.085, hw * 2, 0.07, 0.015);
+    door(f, u - 0.1, y, 0.06, 1.05, 2, "#7A6458");
+    // 양옆 흰 기둥과 위쪽 흰 벽돌 벽
+    for (const s of [-1, 1]) {
+      box(f, "#F0EFEA", u + s * (hw + 0.1), y - 0.4, 0.17, 0.2, H + 1.5, 0.34);
+      solid(f, u + s * (hw + 0.1) - 0.1, u + s * (hw + 0.1) + 0.1, 0, 0.34);
+    }
+    box(f, "#F3F2EE", u, y + H, 0.15, hw * 2, 1.05, 0.3);
+    for (let k = 1; k < 9; k++) box(f, "#DEDDD7", u, y + H + k * 0.115, 0.3, hw * 2, 0.012, 0.012);
+    box(f, "#FAFAF7", u, y + H + 1.05, 0.18, hw * 2 + 0.4, 0.1, 0.38);
+    sign(f, "Career Dream Space", u, y + H + 0.62, 0.32, 0.3, "#23315E");
+    sign(f, "학생생활상담소 | 진로·취업 지원", u, y + H + 0.32, 0.32, 0.16, "#5A5048");
+    // 문 앞 참, 세 번 오르는 낮은 화강암 계단
+    const [x0, x1] = [cx - hw, cx + hw];
+    put("#BDBBB4", sheet(x0, x1, 9.4, front, L));
+    platforms.push({ poly: rect(x0, x1, 9.4, front), lift: L });
+    for (let k = 1; k < 3; k++) {
+      const [a, b] = [front + (k - 1) * 0.2, front + k * 0.2];
+      const lift = (L * (3 - k)) / 3;
+      put("#C6C4BD", sheet(rail, x1, a, b, lift));
+      platforms.push({ poly: rect(rail, x1, a, b), lift, step: true });
+    }
+    platforms.push({ poly: rect(rail, x1, front - 0.08, front), lift: L, step: true });
+    for (let k = 0; k < 3; k++) {
+      const z = front + k * 0.2;
+      const lift = (L * (3 - k)) / 3;
+      for (let x = rail; x < x1 - 0.05; x += 0.37) cube(k % 2 ? "#A3A19A" : "#ABA9A2", x + 0.185, ground(x + 0.185, z) - 0.15, z - 0.01, 0.37, 0.145 + lift, 0.03);
+    }
+    for (const [a, k] of [[rail + 0.06, 0], [x1 - 0.8, 2]] as Pt[]) put("#E3BE3A", sheet(a, a + 0.7, front + k * 0.2 - 0.05, front + k * 0.2, (L * (3 - k)) / 3 + 0.006)); // 노란 줄
+    cube("#E3BE3A", cx - 0.1, y + 0.004, 9.72, 0.95, 0.012, 0.16);
+    // 왼쪽 경사로 (실측 4~6°)와 스테인리스 난간
+    const rx = (x0 + rail - 0.06) / 2;
+    const slope = (_: number, z: number) => L + ((0.04 - L) * (z - front)) / (foot - front);
+    put("#A9A7A0", sheet(x0, rail - 0.06, front, foot, slope, 0.2));
+    walkways.push({ pts: [[rx, foot], [rx, front]], half: (rail - 0.06 - x0) / 2, lift: 0.04, liftTo: L });
+    const n = 5;
+    for (let k = 0; k <= n; k++) {
+      const z = front - 0.1 + ((foot - front) * k) / n;
+      const g = ground(rail, z) + slope(0, Math.max(front, z));
+      cube("#C4CACD", rail - 0.03, g - 0.1, z, 0.035, 0.68, 0.035);
+      if (k < n) for (const h of [0.34, 0.56]) cube("#C4CACD", rail - 0.03, g + h, z + (foot - front) / n / 2, 0.035, 0.035, (foot - front) / n + 0.02);
+    }
+    block(rail - 0.06, rail, front - 0.1, foot - 0.1);
+    // 붉은색과 황토색이 번갈아 깔린 마당, 길과 만나는 경계석, 양옆 자연석과 회양목
+    tiled(checker([["#A9685B", "#B0746A", "#9F5F54"], ["#C2A57C", "#B99A72", "#CBB08A"]], "#8C6F5C"), sheet(rail, cx + half, front + 0.4, foot, 0.04), 1.4);
+    put("#C9C8C2", sheet(cx - half, cx + half, foot, foot + 0.12, 0.05));
+    for (const s of [-1, 1])
+      for (let k = 0; k < 5; k++) rock(cx + s * (half + 0.2), 10.55 + k * 0.3, 0.17 + rand(k + s) * 0.06, k);
+    for (const s of [-1, 1]) block(cx + s * (half + 0.2) - 0.15, cx + s * (half + 0.2) + 0.15, 10.4, 11.9);
+    for (const [x, z, r] of [[cx - half - 0.35, 10, 0.34], [cx + half + 0.3, 9.95, 0.36], [cx + half + 0.85, 10.05, 0.32]]) bush(x, z, r, "#5F7F45");
+    ctx.label("니콜스관 학생생활상담소 쪽 출입구 · 경사로", new THREE.Vector3(cx, y + 3.9, 10.4));
+    flush("nichols");
+  }
+
+  // ===== 단상 옆 돋운 땅 (4182): 흡연구역 쪽 가장자리의 바위와 낮은 돌계단 =====
+  {
+    const [xa, , , xb] = BANK.x;
+    const g = new THREE.PlaneGeometry(1, 1, 40, 12);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = xa + (pos.getX(i) + 0.5) * (xb - xa);
+      const z = bankEdge(x) - (0.5 - pos.getY(i)) * BANK.deep;
+      const l = bankLift(x, z);
+      pos.setXYZ(i, x, ground(x, z) + l + (l > 0.004 ? 0.03 : -0.05), z);
+    }
+    g.index!.array.reverse();
+    put("#A2CC8A", g);
+    // 턱의 옆면
+    const N = 48;
+    for (let k = 0; k < N; k++) {
+      const x = xa + ((xb - xa) * (k + 0.5)) / N;
+      const l = bankLift(x, bankEdge(x));
+      if (l > 0.02) cube(k % 3 ? "#8A7358" : "#7D6850", x, ground(x, bankEdge(x)) - 0.1, bankEdge(x) - 0.03, (xb - xa) / N + 0.02, 0.12 + l, 0.18);
+    }
+    const y = (x: number, z: number) => ground(x, z) + bankLift(x, z);
+    const strip = (x0: number, x1: number, d0: number, d1: number): Pt[] => [[x0, bankEdge(x0) - d0], [x1, bankEdge(x1) - d0], [x1, bankEdge(x1) - d1], [x0, bankEdge(x0) - d1]];
+    // 돌계단: 흡연구역 왼쪽 긴 의자 옆에서 세 단
+    const s = { x: -1.5, half: 0.45, run: 0.2, n: 3 };
+    const n: Pt = SMOKING_YARD.facing;
+    const w: Pt = [n[1], -n[0]];
+    const at = (a: number, o: number): Pt => [s.x + w[0] * a + n[0] * o, bankEdge(s.x) + w[1] * a + n[1] * o];
+    const base = ground(...at(0, s.run * s.n));
+    const top = y(...at(0, -0.05));
+    for (let k = 0; k < s.n; k++) {
+      const poly = [at(-s.half, k * s.run - 0.02), at(s.half, k * s.run - 0.02), at(s.half, (k + 1) * s.run), at(-s.half, (k + 1) * s.run)];
+      const h = base + ((top - base) * (s.n - k)) / (s.n + 1);
+      const b = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: h - base + 0.2, bevelEnabled: false });
+      b.rotateX(-Math.PI / 2);
+      b.translate(0, base - 0.2, 0);
+      put(k % 2 ? "#A9A69C" : "#B7B4AA", b);
+      ctx.flats.push({ poly, y: h, step: true });
+    }
+    // 바위로 막힌 턱. 돌계단 자리와 낮아지는 양 끝만 지나갈 수 있어요
+    for (const [x0, x1] of [[-2.6, s.x - 0.5], [s.x + 0.55, 1.4], [1.4, 4.2], [4.2, 8.2]] as Pt[]) {
+      ctx.flats.push({ poly: strip(x0, x1, 0, 0.35), y, step: true });
+      ctx.props.push(strip(x0, x1, -0.1, 0.3));
+    }
+    ctx.flats.push({ poly: strip(s.x - 0.5, s.x + 0.55, 0, 0.35), y, step: true });
+    ctx.flats.push({ poly: [[xa, bankEdge(xa)], [4.2, bankEdge(4.2)], [xb, bankEdge(xb)], [xb, 16.6], [2.72, 14.22], [2.6, 14], [xa, bankEdge(xa) - BANK.deep]], y });
+    for (let k = 0; k < 24; k++) {
+      const x = -2.5 + k * 0.46;
+      if (x > 8.2 || Math.abs(x - s.x - 0.02) < 0.62) continue;
+      rock(x, bankEdge(x) - 0.08 - rand(k) * 0.12, 0.14 + rand(k + 40) * 0.1, k, bankLift(x, bankEdge(x)) * 0.45);
+    }
+    for (const [x, d, r] of [[-0.45, 0.55, 0.32], [0.2, 0.75, 0.28], [-2.35, 0.45, 0.28], [3.9, 0.6, 0.3], [5.4, 0.55, 0.34], [6.9, 0.55, 0.3]]) {
+      const z = bankEdge(x) - d;
+      const b = new THREE.IcosahedronGeometry(r, 0);
+      b.translate(x, y(x, z) + r * 0.6, z);
+      put("#577540", b);
+      ctx.post(x, z, r + 0.1);
+    }
     flush(null);
   }
 
