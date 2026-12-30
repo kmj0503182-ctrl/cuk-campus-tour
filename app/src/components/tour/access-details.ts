@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
-import { buildAndrea } from "./andrea";
+import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildMariaHill } from "./maria-hill";
 import { buildPhotoDetails } from "./photo-details";
@@ -15,6 +15,11 @@ export type Platform = { poly: Pt[]; lift: number; step?: boolean };
 export const LIBRARY_DOOR = { x: 32.2, lift: 0.3 }; // 정문은 계단 여섯 단 위
 export const MICHAEL_DOOR = { x: 12.3, lift: 0.1 }; // 정문 앞은 한 단 높은 돌바닥
 export const CHURCH_SQUARE = { x: [-61.3, -39] as Pt, z: [8.2, 22.6] as Pt };
+
+// 예수성심광장의 울퉁불퉁한 돌길. 기숙사 쪽 네모(DECK)는 L만큼 높고, 동쪽·남쪽 가장자리는 턱 없이 낮아져요
+const COBBLE = { x: [-61.6, -45.4] as Pt, z: [8.5, 14.6] as Pt, deck: [-59, -47.8] as Pt, end: 20 };
+export const onCobble = (x: number, z: number) =>
+  (x > COBBLE.x[0] && x < COBBLE.x[1] && z > COBBLE.z[0] && z < COBBLE.z[1]) || (x > COBBLE.x[0] && x < COBBLE.deck[1] && z >= COBBLE.z[1] && z < COBBLE.end);
 
 export function buildAccessDetails(kit: FacadeKit) {
   const { ctx, frame, box, post, disc, solid, door, curtain, sign, cube, ring, put, flush } = kit;
@@ -31,13 +36,13 @@ export function buildAccessDetails(kit: FacadeKit) {
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const [x, z] = [pos.getX(i), pos.getZ(i)];
-      pos.setY(i, ground(x, z) + (typeof lift === "number" ? lift : lift(x, z)));
+      pos.setY(i, ground(x, z) + (typeof lift === "number" ? lift : lift(x, z)) - forecourtDrop(x, z, 0.85));
     }
     return g;
   };
   const drape = (hex: string, x0: number, x1: number, z0: number, z1: number, lift = 0.035) => put(hex, sheet(x0, x1, z0, z1, lift));
   // 돌·벽돌 무늬가 있는 바닥(무늬 한 장 = span칸)
-  const paved = (tex: THREE.CanvasTexture, span: number, list: { r: [number, number, number, number]; lift: number }[]) => {
+  const paved = (tex: THREE.CanvasTexture, span: number, list: { r: [number, number, number, number]; lift: number | ((x: number, z: number) => number) }[]) => {
     const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 });
     for (const { r, lift } of list) {
       const g = sheet(...r, lift);
@@ -313,34 +318,38 @@ export function buildAccessDetails(kit: FacadeKit) {
           c.fill();
         }
     });
-    const [L, z0] = [0.15, 14.6];
-    const [x0, x1] = [-59, -47.8];
+    const [L, z0] = [0.15, COBBLE.z[1]];
+    const [x0, x1] = COBBLE.deck;
+    // 동쪽(안드레아관 쪽) 가장자리에는 턱이 없어요 (사용자 확인, 2026-12-30). 남쪽 끝도 한 칸에 걸쳐 완만하게 내려가요
+    const east = (x: number) => Math.min(1, Math.max(0, (x1 - x) / 1.4));
+    const deckLift = (x: number, z: number) => 0.035 + (L - 0.035) * Math.min(east(x), Math.max(0, Math.min(1, 21 - z)));
     paved(cobble, 4, [
       { r: [-61.6, -45.4, 8.5, z0], lift: 0.035 },
       { r: [-61.6, x0, z0, 20.2], lift: 0.035 },
-      { r: [x0, x1, z0 + 0.5, 20], lift: L },
+      { r: [x0, x1, z0 + 0.5, 20], lift: deckLift },
     ]);
     // 스테파노기숙사 쪽으로 세 단 높은 자리와 노란 점형블록
     for (const [k, hex] of [[0, "#B9BBBA"], [1, "#C6C8C6"]] as [number, string][]) {
       const z = z0 + k * 0.25;
       const lift = (L * (k + 1)) / 3;
-      step(x0, x1, z, z + 0.25, lift);
-      for (let x = x0; x < x1 - 0.01; x += 0.8) cube(hex, x + 0.4, ground(x + 0.4, z) - 0.1, z + 0.125, 0.8, lift + 0.1, 0.25);
+      for (let x = x0; x < x1 - 0.01; x += 0.7) {
+        const h = 0.035 + (lift - 0.035) * east(x + 0.35);
+        // 동쪽 끝 한 칸 반은 높이 차이가 거의 없어 휠체어도 지나가요
+        step(x, x + 0.7, z, z + 0.25, h, x < x1 - 1.5);
+        cube(hex, x + 0.35, ground(x + 0.35, z) - 0.1, z + 0.125, 0.7, h + 0.1, 0.25);
+      }
     }
-    for (let x = x0; x < x1 - 0.01; x += 0.8) {
-      cube("#D2D3D0", x + 0.4, ground(x + 0.4, z0 + 0.5) - 0.1, z0 + 0.56, 0.8, L + 0.11, 0.12);
-      cube("#E5AE35", x + 0.4, ground(x + 0.4, z0) + 0.035, z0 - 0.14, 0.8, 0.02, 0.16);
-      cube("#E5AE35", x + 0.4, ground(x + 0.4, z0 + 0.75) + L, z0 + 0.74, 0.8, 0.02, 0.16);
+    for (let x = x0; x < x1 - 0.01; x += 0.7) {
+      const h = 0.035 + (L - 0.035) * east(x + 0.35);
+      cube("#D2D3D0", x + 0.35, ground(x + 0.35, z0 + 0.5) - 0.1, z0 + 0.56, 0.7, h + 0.11, 0.12);
+      cube("#E5AE35", x + 0.35, ground(x + 0.35, z0) + 0.035, z0 - 0.14, 0.7, 0.02, 0.16);
+      cube("#E5AE35", x + 0.35, ground(x + 0.35, z0 + 0.75) + h, z0 + 0.74, 0.7, 0.02, 0.16);
     }
-    platforms.push({ poly: rect(x0 + 0.15, x1 - 0.15, z0 + 0.5, 20), lift: L });
-    for (const x of [x0, x1 - 0.15]) {
-      step(x, x + 0.15, z0 + 0.5, 20, L);
-      for (let z = z0 + 0.5; z < 19.95; z += 0.7) cube("#C6C8C6", x + 0.075, ground(x, z + 0.35) - 0.1, z + 0.35, 0.16, L + 0.11, 0.7);
-    }
-    // 기숙사 앞 돌길에서는 완만하게 이어져요
-    const mid = (x0 + x1) / 2;
-    walkways.push({ pts: [[mid, 21], [mid, 20]], half: (x1 - x0) / 2, lift: 0.03, liftTo: L });
-    put("#C2C4C4", sheet(x0, x1, 20, 21, (_, z) => 0.032 + (L - 0.03) * Math.max(0, 21 - z), 0.5));
+    step(x0, x0 + 0.15, z0 + 0.5, 20.5, L);
+    for (let z = z0 + 0.5; z < 19.95; z += 0.7) cube("#C6C8C6", x0 + 0.075, ground(x0, z + 0.35) - 0.1, z + 0.35, 0.16, L + 0.11, 0.7);
+    platforms.push({ poly: rect(x1, COBBLE.x[1], z0, 21), lift: 0.03 });
+    ctx.flats.push({ poly: rect(x0 + 0.15, x1, z0 + 0.5, 21), y: (x, z) => ground(x, z) + deckLift(x, z) });
+    put("#C2C4C4", sheet(x0, x1, 20, 21, deckLift, 0.5));
     drape("#B9BCBD", -61.6, -45.4, 21, 22.7);
     drape("#B9BCBD", x1, -45.4, 14.6, 21, 0.03);
     drape("#8F9193", -45.4, -38.6, 8.2, 22, 0.03);
@@ -379,7 +388,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       cube("#7E5D38", x, g + 0.3, 22.75, 0.09, 0.62, 0.09);
     }
     block(-57, -48.6, 22.6, 22.85);
-    ctx.label("성당 광장 계단 · 옆 돌길로 돌아가요", new THREE.Vector3(-53.4, ground(-53.4, 15) + 1.5, 15));
+    ctx.label("성당 광장 계단 · 옆길로 돌아가요", new THREE.Vector3(-53.4, ground(-53.4, 15) + 1.5, 15));
     // 4층 출입구 옆 벽돌 가벽과 난간
     {
       const w = frame([-44.72, 26.3], [-44.72, 23.6], [1, 0]);

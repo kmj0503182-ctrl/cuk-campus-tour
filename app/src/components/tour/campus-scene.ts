@@ -9,7 +9,8 @@ import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
-import { ANDREA_GAP, DECK_BENCHES, andreaClear } from "./andrea";
+import { onCobble } from "./access-details";
+import { ANDREA_GAP, DECK_BENCHES, andreaClear, forecourtDrop } from "./andrea";
 import { SeasonEvents } from "./season-events";
 import { BRIDGE } from "./glass-bridge";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
@@ -41,12 +42,14 @@ import {
   type Stair,
 } from "../../lib/campus-data";
 
+export type Caution = "steep" | "cobble" | null;
+
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
   onEnter: (planId: string) => void; // 실내를 둘러볼 수 있는 건물의 초록 동그라미에 닿았을 때
   onNotice: (text: string) => void; // 잠깐 보여 줄 안내
-  onCaution: (on: boolean) => void; // 휠체어로 노란 급경사로에 있을 때
+  onCaution: (kind: Caution) => void; // 휠체어로 노란 급경사로나 울퉁불퉁한 돌길에 있을 때
 };
 
 type Pt = [number, number];
@@ -323,7 +326,7 @@ export class CampusScene {
   private fit: LabelFit;
   private wheelTurn = 0;
   private yellow: { data: Uint8ClampedArray; w: number; h: number } | null = null; // 바닥 그림(노란 길 판정용)
-  private caution = false;
+  private caution: Caution = null;
   private cautionHold = 0;
   private noticeAt = -10;
   // 1인칭 시점: 보는 방향(yaw, pitch)과 화면 끌기, 휴대폰 이동 막대
@@ -543,7 +546,7 @@ export class CampusScene {
     for (let i = 0; i < pos.count; i++) {
       const [x, z] = [pos.getX(i), pos.getZ(i)];
       const sunk = courts.some((c) => inside(c, x, z) || edgeDist(c, x, z) < 1.7);
-      pos.setY(i, baseY(x, z) - (sunk ? 3 : 0)); // 돋운 주차장은 옹벽과 바닥판을 따로 그려요
+      pos.setY(i, baseY(x, z) - (sunk ? 3 : forecourtDrop(x, z, 1.6))); // 돋운 주차장은 옹벽과 바닥판을 따로 그려요
     }
     geo.computeVertexNormals();
     // 솔숲 바닥은 풀빛으로
@@ -2192,12 +2195,14 @@ export class CampusScene {
   private checkCaution(dt: number) {
     const p = this.avatar.position;
     const steep = this.isYellow(p.x, p.z);
-    const pace = steep ? (this.onWheels ? STEEP_PACE.wheel : STEEP_PACE.walk) : 1;
+    // 예수성심광장의 돌길은 걸을 때는 괜찮지만 휠체어로는 급경사로만큼 느려요
+    const rough = this.onWheels && !steep && onCobble(p.x, p.z);
+    const pace = steep || rough ? (this.onWheels ? STEEP_PACE.wheel : STEEP_PACE.walk) : 1;
     this.pace += (pace - this.pace) * Math.min(1, dt * 5);
-    const on = this.onWheels && steep;
+    const on = this.onWheels && (steep || rough);
     // 길 가장자리에서 깜빡이지 않게, 벗어난 뒤 잠깐 기다렸다 꺼요
     this.cautionHold = on ? 0.6 : Math.max(0, this.cautionHold - dt);
-    const show = this.onWheels && this.cautionHold > 0;
+    const show: Caution = !this.onWheels || this.cautionHold <= 0 ? null : on ? (steep ? "steep" : "cobble") : this.caution;
     if (show !== this.caution) {
       this.caution = show;
       this.cb.onCaution(show);
@@ -2506,6 +2511,8 @@ export class CampusScene {
       const z = a.z + ((b.z - a.z) * k) / n;
       const y = terrainY(x, z);
       if (Math.abs(y - py) / (Math.hypot(x - px, z - pz) || 1) >= 0.9 * ELEV_SCALE || this.blocked(x, z) || this.avoided(x, z)) return false;
+      // 광장 가장자리처럼 폭이 0.15칸인 얇은 턱도 놓치지 않게 사이를 한 번 더 봐요
+      if (this.onWheels && this.stepAt((x + px) / 2, (z + pz) / 2)) return false;
       px = x;
       pz = z;
       py = y;
@@ -3598,6 +3605,7 @@ export class CampusScene {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const t = this.clock.elapsedTime;
     const move = new THREE.Vector3();
+    let reach = Infinity; // 이번에 걸을 수 있는 가장 먼 거리
 
     if (this.seated) {
       if (!this.pushing) this.seated.ready = true;
@@ -3624,14 +3632,16 @@ export class CampusScene {
       if (this.stick.x || this.stick.y) move.addScaledVector(fwd, this.stick.y).addScaledVector(right, this.stick.x);
     } else if (this.target) {
       const d = this.target.clone().sub(this.avatar.position).setY(0);
-      if (d.length() < 0.25) this.target = this.queue.shift() ?? null;
+      // 휠체어는 꺾이는 자리까지 다 가서 돌아요. 미리 꺾으면 옆의 계단이나 턱에 걸려요
+      reach = this.onWheels && this.queue.length ? d.length() : Infinity;
+      if (d.length() < (this.onWheels && this.queue.length ? 0.03 : 0.25)) this.target = this.queue.shift() ?? null;
       else move.copy(d);
     }
 
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
       const push = Math.hypot(this.stick.x, this.stick.y);
-      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * this.pace * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1));
+      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * this.pace * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1)).clampLength(0, reach);
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;

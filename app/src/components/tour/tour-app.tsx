@@ -20,7 +20,7 @@ import {
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
 import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
-import type { CampusScene, Spot } from "./campus-scene";
+import type { CampusScene, Caution, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
 import { Icon } from "./icons";
@@ -114,7 +114,7 @@ export function TourApp() {
   const [outfit, setOutfit] = useState<OutfitId | null>(null); // 입고 있는 학잠이나 과잠
   const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
   const [firstPerson, setFirstPerson] = useState(false);
-  const [caution, setCaution] = useState(false);
+  const [caution, setCaution] = useState<Caution>(null);
   const [indoor, setIndoor] = useState<string | null>(null); // 들어가 있는 건물
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
   const [photo, setPhoto] = useState<Photo | "failed" | null>(null); // 방금 찍은 인증샷
@@ -165,7 +165,7 @@ export function TourApp() {
               onElevator: (id, dir) => setLiftFor({ id, dir }),
               onEnter: (id) => setEnterFor(id),
               onNotice: (text) => setToast(text),
-              onCaution: (on) => setCaution(on),
+              onCaution: (kind) => setCaution(kind),
             },
             { reducedMotion: reduced },
           );
@@ -475,7 +475,7 @@ export function TourApp() {
           <p>
             <Icon kind="warning" size={28} />
             <span>
-              <strong>주의: 급한 경사로예요</strong>
+              <strong>{caution === "cobble" ? "주의: 울퉁불퉁한 돌길이에요" : "주의: 급한 경사로예요"}</strong>
               휠체어로 이동하기 어려워요
             </span>
           </p>
@@ -491,8 +491,8 @@ export function TourApp() {
       <div className="ct-bottom">
         <div className="ct-dock-row">
           <div className="ct-dock">
-            <button type="button" className="ct-write-btn" onClick={() => setDialog("write")}>
-              <Icon kind="note" size={20} /> 메모 남기기 &amp; 구경하기
+            <button type="button" className="ct-write-btn" onClick={() => setDialog("browse")}>
+              <Icon kind="note" size={20} /> 메모 구경하기 &amp; 남기기
               <span className="ct-count" aria-label={`걸린 메모 ${memos.length}개`}>
                 {memos.length}
               </span>
@@ -1283,7 +1283,7 @@ function WriteForm({ open, onClose, onSaved }: { open: boolean; onClose: () => v
 
 type MemoSlide = "write" | "browse";
 
-// 메모 남기기와 구경하기를 옆으로 넘겨 보는 창
+// 메모 구경하기와 남기기를 옆으로 넘겨 보는 창
 function MemoDialog({
   slide,
   onSlide,
@@ -1313,7 +1313,7 @@ function MemoDialog({
     if (!open) return setNotice("");
     if (!el) return;
     const still = jump || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollTo({ left: slide === "browse" ? el.clientWidth : 0, behavior: still ? "instant" : "smooth" });
+    el.scrollTo({ left: slide === "write" ? el.clientWidth : 0, behavior: still ? "instant" : "smooth" });
     // 가려진 쪽에 초점이 남지 않게
     const lost = !jump && (document.activeElement === document.body || document.activeElement?.closest("[inert]"));
     if (lost) ref.current?.querySelector<HTMLElement>('.ct-slide-tabs [aria-pressed="true"]')?.focus();
@@ -1327,7 +1327,7 @@ function MemoDialog({
     timer.current = window.setTimeout(() => {
       const el = track.current;
       if (!el?.clientWidth) return;
-      const now: MemoSlide = el.scrollLeft > el.clientWidth / 2 ? "browse" : "write";
+      const now: MemoSlide = el.scrollLeft > el.clientWidth / 2 ? "write" : "browse";
       if (slide && now !== slide) onSlide(now);
     }, 140);
   };
@@ -1340,15 +1340,23 @@ function MemoDialog({
           <Icon kind="close" size={18} />
         </button>
       </div>
-      <div className="ct-slide-tabs" role="group" aria-label="메모 남기기와 구경하기">
-        <button type="button" aria-pressed={slide === "write"} onClick={() => onSlide("write")}>
-          남기기
-        </button>
+      <div className="ct-slide-tabs" role="group" aria-label="메모 구경하기와 남기기">
         <button type="button" aria-pressed={slide === "browse"} onClick={() => onSlide("browse")}>
           구경하기 <span className="ct-count">{memos.length}</span>
         </button>
+        <button type="button" aria-pressed={slide === "write"} onClick={() => onSlide("write")}>
+          남기기
+        </button>
       </div>
       <div className="ct-slides" ref={track} onScroll={settle}>
+        <section className="ct-slide ct-slide--browse" aria-label="메모 구경하기" inert={slide !== "browse"}>
+          <div>
+            <p className="ct-memo-notice" role="status">
+              {notice}
+            </p>
+            <MemoList memos={memos} loading={loading} onWrite={() => onSlide("write")} />
+          </div>
+        </section>
         <section className="ct-slide" aria-label="메모 남기기" inert={slide !== "write"}>
           <WriteForm
             open={open}
@@ -1359,14 +1367,6 @@ function MemoDialog({
               onSlide("browse");
             }}
           />
-        </section>
-        <section className="ct-slide ct-slide--browse" aria-label="메모 구경하기" inert={slide !== "browse"}>
-          <div>
-            <p className="ct-memo-notice" role="status">
-              {notice}
-            </p>
-            <MemoList memos={memos} loading={loading} onWrite={() => onSlide("write")} />
-          </div>
         </section>
       </div>
     </dialog>

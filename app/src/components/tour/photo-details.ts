@@ -160,14 +160,14 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     ctx.label("니콜스관 옆 돌계단 · 휠체어 진입 불가", new THREE.Vector3(cx, ground(cx, 8) + 1.9, 8));
     // 안드레아관 앞 모퉁이: 흰 연석, 큰 바위, 키 작은 소나무 (파노라마 4139)
     if (polys.andrea) {
-      const [g0, g1] = [-38, -33.2];
+      const [g0, g1] = [-37.1, -33.2]; // 서쪽 끝은 출입구 앞 계단의 벽돌 옆벽(andrea.ts)과 만나요
       drape("#A08A58", g0, g1, 13.5, 14.4, 0.05);
       for (let x = g0; x < g1 - 0.01; x += 0.6) {
         cube("#DADBD8", x + 0.3, ground(x + 0.3, 13.45) - 0.1, 13.45, 0.61, 0.22, 0.1);
         rock(x + 0.3, 13.8, 0.27 + rand(x) * 0.09, Math.round(x * 5));
       }
       cube("#DADBD8", g0, ground(g0, 13.95) - 0.1, 13.95, 0.1, 0.22, 1);
-      for (const [x, s] of [[-37, 0.62], [-35.6, 0.75], [-34.2, 0.66]] as Pt[]) {
+      for (const [x, s] of [[-36.5, 0.62], [-35.6, 0.75], [-34.2, 0.66]] as Pt[]) {
         const y = ground(x, 14.15);
         const trunk = new THREE.CylinderGeometry(0.05, 0.09, 1.1 * s, 6);
         trunk.rotateZ(0.18);
@@ -287,43 +287,6 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     cube("#3A6BD6", qx - 0.13, qy + 0.8, qz, 0.02, 0.32, 0.28);
     block(qx - 0.12, qx + 0.12, qz - 0.18, qz + 0.18);
     flush(null);
-  }
-
-  // ===== 안드레아관 김수환관 쪽 출입구 (4141): 둥근 벽 아래 짙은 유리, 콘크리트 기둥, 이름 =====
-  if (polys.andrea) {
-    const [ox, oz, R] = [-32.9, 19.9, 5.36];
-    const at = (deg: number, r: number): Pt => [ox + Math.cos((deg * Math.PI) / 180) * r, oz + Math.sin((deg * Math.PI) / 180) * r];
-    // 각도 deg 자리에서 벽에 닿는 면(가운데가 u = w/2)
-    const face = (deg: number, w: number) => {
-      const n = at(deg, 1).map((v, i) => v - [ox, oz][i]) as Pt;
-      const c = at(deg, R);
-      return frame([c[0] - (n[1] * w) / 2, c[1] + (n[0] * w) / 2], [c[0] + (n[1] * w) / 2, c[1] - (n[0] * w) / 2], n);
-    };
-    const gy = Math.min(...[190, 215, 240].map((d) => ground(...at(d, R + 0.4))));
-    const h = F * 2.1;
-    for (let d = 190; d < 246; d += 7) curtain(face(d + 3.5, 0.68), 0, 0.68, gy - 0.1, gy + h, 0.06, 1, 4, ["#2E3A41", "#38464E", "#27323A"], "#17191B");
-    for (let d = 188; d < 250; d += 7) box(face(d + 3.5, 0.72), "#B4694E", 0.36, gy + h, 0.05, 0.72, 0.14, 0.2);
-    for (const d of [197, 219, 241]) {
-      const [x, z] = at(d, R + 0.34);
-      const c = new THREE.CylinderGeometry(0.2, 0.2, h + 0.2, 14);
-      c.translate(x, gy + h / 2 - 0.05, z);
-      put("#CFCCC3", c);
-      block(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
-    }
-    const q = face(208, 1.9);
-    const qy = ground(...q.world(0.95, 0.6));
-    box(q, "#23272A", 0.95, qy - 0.05, 0.3, 1.9, DOOR_H + 0.35, 0.5);
-    door(q, 0.95, qy, 0.56, 1.6, 4, "#8E959A");
-    sign(q, "인재개발처", 0.95, qy + DOOR_H + 0.13, 0.57, 0.2, "#F1F1EC");
-    solid(q, 0, 1.9, 0, 0.6);
-    const s = face(229, 0.5);
-    box(s, "#1F3F8F", 0.25, ground(...s.world(0.25, 0.5)), 0.42, 0.42, 0.95, 0.1);
-    // 둥근 벽을 따라 한 글자씩
-    [..."5 안드레아관 A"].forEach((ch, i) => {
-      if (ch !== " ") sign(face(236 - i * 4.4, 1), ch, 0.5, gy + h + 0.5, 0.07, i ? 0.44 : 0.62, "#F1ECE0");
-    });
-    ctx.label("안드레아관 출입구 · 김수환관 방향", new THREE.Vector3(...([at(222, R + 1)[0], gy + 2.6, at(222, R + 1)[1]] as [number, number, number])));
-    flush("andrea");
   }
 
   // ===== 스테파노기숙사 광장 쪽 벽 (4136·4137): 이름, 밝은 세로 띠, 발코니 =====
