@@ -27,7 +27,7 @@ import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
-import { INSIDE, INSIDE_AS_OF } from "@/lib/inside";
+import { INSIDE } from "@/lib/inside";
 import { useViewSettings, ViewDialog } from "./view-settings";
 
 type DialogKind = "help" | "write" | "browse" | "map" | "contact" | "view" | "character" | "varsity" | null;
@@ -917,9 +917,7 @@ function BuildingCard({
       </ul>
       {INSIDE[b.id] && (
         <section className="ct-inside" aria-label="건물 안에 있는 곳">
-          <h3>
-            건물 안에 있는 곳 <small>{INSIDE_AS_OF}</small>
-          </h3>
+          <h3>건물 안에 있는 곳</h3>
           <dl>
             {INSIDE[b.id].map((f) => (
               <div key={f.floor}>

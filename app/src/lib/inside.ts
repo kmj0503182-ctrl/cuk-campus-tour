@@ -1,6 +1,5 @@
 // 건물 안에 있는 부서·학과·편의시설. 학교 홈페이지(조직·학과 안내, 편의시설, 공지사항)에서 2026년 12월에 확인했어요.
 // 자료끼리 다르면 가장 최근 공지를 따르고, 호수를 찾지 못한 곳은 넣지 않아요. 부서가 옮기면 여기만 고치면 돼요.
-export const INSIDE_AS_OF = "2026년 12월 기준";
 
 export type InsideFloor = { floor: string; places: [name: string, room?: string][] };
 

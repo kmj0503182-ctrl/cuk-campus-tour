@@ -291,7 +291,6 @@
 .ct-card section { margin-top: 14px; padding-top: 14px; border-top: 1.5px solid #b9c3da; }
 .ct-card h3 { margin: 0 0 8px; font-size: 1.08rem; font-weight: 700; line-height: 1.35; color: var(--ct-navy); }
 .ct-inside { margin-bottom: 14px; }
-.ct-inside small { font-weight: 400; font-size: 0.88rem; color: var(--ct-ink-soft); white-space: nowrap; }
 .ct-inside dl { margin: 0; display: grid; gap: 10px; }
 .ct-inside dl > div + div { padding-top: 10px; border-top: 1px solid #d9dfec; }
 .ct-inside dt { margin-bottom: 3px; font-weight: 700; font-size: 1rem; color: var(--ct-navy); }
