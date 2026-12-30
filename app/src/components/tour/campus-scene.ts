@@ -1151,6 +1151,7 @@ export class CampusScene {
       this.stairZones.push({ cfg, ax, az, bx, bz, ex, ez, ux, uz, len, totalLen, y0, y1 });
 
       const stepGeos: THREE.BufferGeometry[] = [];
+      const noseGeos: THREE.BufferGeometry[] = []; // 단 끝 줄: 위에서 내려다봐도 비탈이 아니라 계단으로 보이게
       const tread = len / cfg.steps;
       for (let i = 0; i < cfg.steps; i++) {
         const t = (i + 0.5) / cfg.steps;
@@ -1160,6 +1161,11 @@ export class CampusScene {
         g.rotateY(yaw);
         g.translate(ax + dx * t, base + h / 2, az + dz * t);
         stepGeos.push(g.index ? g.toNonIndexed() : g);
+        const nose = new THREE.BoxGeometry(cfg.width, 0.03, 0.07);
+        nose.rotateY(yaw);
+        const edge = i * tread + 0.02;
+        nose.translate(ax + ux * edge, topY, az + uz * edge);
+        noseGeos.push(nose);
       }
       if (cfg.landing) {
         const landLen = Math.hypot(ex - bx, ez - bz) + 0.12;
@@ -1204,6 +1210,13 @@ export class CampusScene {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
+      }
+      const mergedNoses = mergeGeometries(noseGeos, false);
+      for (const g of noseGeos) g.dispose();
+      if (mergedNoses) {
+        const noses = new THREE.Mesh(mergedNoses, mat(cfg.look === "granite" ? "#4A4F53" : cfg.look === "brick" ? "#74402B" : "#A9AFB5", { roughness: 0.85 }));
+        noses.receiveShadow = true;
+        group.add(noses);
       }
       if (mergedRails) {
         const rail = new THREE.Mesh(mergedRails, mat("#DDE1E6", { roughness: 0.55, metalness: 0.12 }));
