@@ -12,7 +12,11 @@ const HALF = 0.9; // 벽돌 계단 반폭(담 안쪽 면까지)
 // 계단 단 묶음(위에서부터 잰 거리). 그 사이는 평평한 참이고, 길이 꺾이는 곳은 모두 참이에요
 const FLIGHTS: Pt[] = [[0.4, 1.1], [1.7, 2.05], [3.2, 3.85], [5.1, 6.05], [7.4, 8.3], [9.1, 10.35], [11.8, 12.6], [13.3, 14.6]];
 
-export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [2, 2.5], [6, -3], [8, -5.6], [20.4, -5.6], [24, 3], [25, 11], [17, 12], [11, 4.6], [3, 10], [-5, 10.4]];
+export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [0.2, 2.5], [4, -3], [6, -5.6], [20.4, -5.6], [24, 3], [25, 11], [17, 13], [10, 13], [2, 11.6], [-5, 10.6]];
+
+// 다솜길에서 니콜스관 앞마당으로 내려가는 벽돌 길의 가운데 줄. 아래쪽은 사진 4026, 휘는 모양은 사용자가 그려 준 선(2026-12-30)
+export const YARD_PATH: Pt[] = [[-7.25, -11.4], [-6.1, -9.25], [-4.85, -6.9], [-3.9, -5.3], [-2.75, -3.5], [-1.45, -1.1], [-0.95, 1], [-0.95, 3.2], [-1.2, 4.75]];
+const PATH_HALF = 0.75;
 
 // 판석길: 다솜길 들머리 → 언덕 → 아래 벽돌 기둥 문 (들머리 사진 4013·4014, 아래쪽은 사용자가 그려 준 길 2026-12-29)
 export const STONE_PATH: Pt[] = [[19.1, -2.9], [19.4, -0.6], [19.6, 2.4], [19.1, 5.7], [18.1, 8.6], [16.5, 11.6], [14.4, 14.5], [12.1, 17.2], [10.5, 19.4], [9.5, 21.9]];
@@ -147,10 +151,56 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         }
     });
     paved(zigzag, 1.5, sheet(-4.95, 1.75, 4.6, 10.2, 0.035, 0.6));
-    // 니콜스관 동쪽 벽을 따라 다솜길로 오르는 길 (4026)
-    paved(zigzag, 1.5, sheet(-7.6, -6, -10.7, 4.6, 0.12, 0.4));
-    paved(zigzag, 1.5, sheet(-6, -4.95, 3, 4.62, 0.12, 0.4));
-    drape("#6F7472", 0.95, 1.2, 7.35, 9.1, 0.05); // 계단 끝 배수로
+    // 다솜길로 오르는 벽돌 길과 양쪽 경계석
+    const line = new THREE.CatmullRomCurve3(YARD_PATH.map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const len = line.getLength();
+    const ribbon = (o0: number, o1: number, lift: number) => {
+      const n = 70;
+      const g = new THREE.PlaneGeometry(1, 1, 4, n);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const row = Math.floor(i / 5) / n;
+        const [p, d] = [line.getPointAt(row), line.getTangentAt(row)];
+        const o = o0 + ((o1 - o0) * (i % 5)) / 4;
+        const [x, z] = [p.x - d.z * o, p.z + d.x * o];
+        pos.setXYZ(i, x, ground(x, z) + lift, z);
+        g.attributes.uv.setXY(i, o / 1.5, (row * len) / 1.5);
+      }
+      return g;
+    };
+    paved(zigzag, 1, ribbon(-PATH_HALF, PATH_HALF, 0.13), false);
+    const curb = new THREE.MeshStandardMaterial({ color: "#CFCBC1", roughness: 0.95, side: THREE.DoubleSide });
+    for (const s of [-1, 1]) {
+      const g = ribbon(s * PATH_HALF, s * (PATH_HALF + 0.12), 0.16);
+      g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, curb);
+      mesh.receiveShadow = true;
+      ctx.scene.add(mesh);
+    }
+    // 길과 니콜스관 사이 떨기나무 화단과 길 양쪽 나무 (4026, 자리는 어림)
+    for (let k = 0; k < 22; k++) {
+      const u = 0.2 + (k / 21) * 0.72;
+      const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
+      const o = PATH_HALF + 0.5 + rand(k * 3) * 0.2;
+      const [x, z] = [p.x - d.z * o, p.z + d.x * o];
+      const g = new THREE.IcosahedronGeometry(0.3 + rand(k * 7) * 0.12, 0);
+      g.scale(1.1, 0.8, 1);
+      g.translate(x, ground(x, z) + 0.2, z);
+      put(["#5F7F45", "#6F8648", "#577540"][k % 3], g);
+      ctx.post(x, z, 0.4);
+    }
+    for (const [x, z, s] of [[-7.4, -4.6, 1], [-6.1, -0.4, 1.1], [-4.6, 2.2, 0.9], [-1.6, -5.2, 0.9], [1.2, -0.6, 1]]) {
+      const y = ground(x, z);
+      const trunk = new THREE.CylinderGeometry(0.08 * s, 0.13 * s, 1.9 * s, 7);
+      trunk.translate(x, y + 0.8 * s, z);
+      put("#6B5443", trunk);
+      for (const [ox, oy, oz, q] of [[0, 2.3, 0, 0.75], [0.4, 1.95, 0.2, 0.5], [-0.38, 2, -0.2, 0.52]]) {
+        const g = new THREE.IcosahedronGeometry(q * s, 0);
+        g.translate(x + ox * s, y + oy * s, z + oz * s);
+        put(oy > 2.1 ? "#8FAE6A" : "#7F9F5E", g);
+      }
+      ctx.post(x, z, 0.35);
+    }
     // 니콜스관 벽 앞 벽돌 화단
     const y = ground(-4.8, 8.6);
     cube("#A9553F", -4.72, y - 0.1, 8.75, 0.66, 0.32, 1.7);
@@ -163,7 +213,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     }
     block(-5.1, -4.39, 7.9, 9.6);
     // 흙무더기 위 키 큰 나무
-    const [mx, mz] = [-1.7, 9.2];
+    const [mx, mz] = [2.2, 9.3];
     const my = ground(mx, mz);
     const mound = new THREE.SphereGeometry(0.95, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
     mound.scale(1.25, 0.3, 0.85);
@@ -178,7 +228,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       put(oy > 3 ? "#8FAE6A" : "#7F9F5E", g);
     }
     ctx.post(mx, mz, 1.15);
-    const [sx, sz] = [-0.3, 9.35];
+    const [sx, sz] = [0.9, 10];
     cube("#B9BFC4", sx, my, sz, 0.05, 0.7, 0.05);
     cube("#F2F1EA", sx, my + 0.62, sz, 0.5, 0.3, 0.05);
     ctx.post(sx, sz, 0.3);
@@ -263,7 +313,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       }
       ctx.post(x, z, 0.42);
     };
-    ([[16.9, 4, 1], [16.3, 6.4, 1.1], [15, 8.7, 1.05], [13.4, 10.6, 0.95], [22.6, 5, 1], [23.4, 7.4, 1.1], [23.9, 9.9, 0.95], [21.9, 2.6, 0.9], [14.3, 5, 0.95], [11.3, 5, 1], [19.2, 15.3, 1.1], [22.3, 15.4, 1.05]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
+    ([[22.6, 5, 1], [23.4, 7.4, 1.1], [23.9, 9.9, 0.95], [21.9, 2.6, 0.9], [19.2, 15.3, 1.1], [22.3, 15.4, 1.05]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
 
     // 성모상 (사진 4014): 둥근 후광, 가슴의 성심, 앞으로 모은 두 손, 곧게 떨어지는 옷자락. 낮은 흙 둔덕 위에서 들머리 쪽을 봐요
     {
@@ -342,14 +392,14 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
 
   // ===== 다솜길 아래 숲 비탈(니콜스관 동쪽): 바닥 그림이 비어 있어 풀빛으로 덮어요 =====
   {
-    const edge: Pt[] = [[-9.5, -10.1], [-5.5, -10.1], [-4.6, -9.85], [-2.75, -8.55], [-0.75, -5.75], [1.05, -3.95], [2, -3.2], [2.2, 4.4], [-9.5, 4.4]];
+    const edge: Pt[] = [[-11.2, -10.1], [-5.5, -10.1], [-4.6, -9.85], [-2.75, -8.55], [-0.75, -5.75], [1.05, -3.95], [2, -3.2], [2.2, 4.4], [-11.2, 4.4]];
     const hit = (x: number, z: number) => edge.reduce((k, [ax, az], i) => {
       const [bx, bz] = edge[(i + 1) % edge.length];
       return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !k : k;
     }, false);
     const v: number[] = [];
     const c = 0.25;
-    for (let x = -9.5; x < 2.3; x += c)
+    for (let x = -11.25; x < 2.3; x += c)
       for (let z = -10.25; z < 4.6; z += c) {
         if (!hit(x + c / 2, z + c / 2)) continue;
         const p = ([[x, z], [x, z + c], [x + c, z + c], [x, z], [x + c, z + c], [x + c, z]] as Pt[]).flatMap(([a, b]) => [a, ground(a, b) + 0.09, b]);
@@ -389,7 +439,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     };
     rail([[12.4, -3.9], [17.9, -3.9]]);
     rail([[-5.4, -10.3], [-4.6, -10], [-2.7, -8.7], [-0.7, -5.9], [1.1, -4.1], [2, -3.4]]);
-    for (const [x, z] of [[11.4, -0.9], [14.2, -0.95], [4.55, -2.7]] as Pt[]) {
+    for (const [x, z] of [[11.4, -0.9], [14.2, -0.95], [3.65, -2.5]] as Pt[]) {
       const y = ground(x, z);
       cube("#24272A", x, y - 0.1, z, 0.09, 1.5, 0.09);
       const ball = new THREE.IcosahedronGeometry(0.17, 1);
