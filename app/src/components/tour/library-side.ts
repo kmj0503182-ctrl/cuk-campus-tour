@@ -7,7 +7,7 @@ export const LOT = { x: [-7.4, -0.2] as Pt, z: [-31.75, -27.2] as Pt, y: 12.53 }
 // 지혜의길에서 주차장으로 오르는 짧고 가파른 찻길
 export const LOT_DRIVE = { x: [-0.2, 4.3] as Pt, z: [-30, -28.7] as Pt };
 // 바깥 계단을 올라와 문까지 벽을 따라 걷는 길
-export const LOT_WALK = { x: [-1.6, 4.05] as Pt, z: [-28.6, -27.1] as Pt };
+export const LOT_WALK = { x: [-1.75, 4.05] as Pt, z: [-28.6, -27.1] as Pt };
 
 export function lotDriveY(x: number, ground: (x: number, z: number) => number, z: number) {
   const [top, foot] = LOT_DRIVE.x;

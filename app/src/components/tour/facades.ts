@@ -1043,13 +1043,13 @@ export function buildFacades(ctx: FacadeContext) {
     const top = tops.cluster;
     const f = frame(p[1], p[2], [0, -1]);
     const Y = LOT.y;
-    const D = Y + 0.14; // 문 앞 타일 바닥
+    const D = Y + 0.18; // 문 앞 타일 바닥(계단 두 단 위)
     const dx = -2.6; // 문 가운데
     const du = f.u(dx, -27.3);
     door(f, du, D, 0.05, 1.5, 2, "#33373D");
     // 앞으로 내려온 검은 차양과 벽의 이름
-    slab(f, "#23272C", [[du - 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.26], [du - 1.1, D + DOOR_H + 0.26]], 0, 0.85);
-    if (top - D - DOOR_H > 0.55) sign(f, "첨단학과클러스터", du + 0.2, D + DOOR_H + 0.44, 0.05, 0.26, "#F1ECE0");
+    slab(f, "#23272C", [[du - 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.2], [du - 1.1, D + DOOR_H + 0.2]], 0, 0.85);
+    sign(f, "첨단학과클러스터", du, D + DOOR_H + 0.11, 0.88, 0.17, "#F1ECE0"); // 실제로는 차양 위 벽에 있어요. 지붕이 낮아 차양 앞에 붙여요
     for (const c of [f.u(-6.9, -27.4), f.u(-5, -27.3), f.u(-0.3, -27.2), f.u(1.5, -27.2)]) {
       curtain(f, c - 0.55, c + 0.55, Y + 0.6, Y + 1.4, 0.04, 2, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
       box(f, "#D9CFC2", c, Y + 0.5, 0.08, 1.2, 0.08, 0.12);
@@ -1098,28 +1098,37 @@ export function buildFacades(ctx: FacadeContext) {
         if (y - ground(x, gz0) > 0.04) cube("#B7B4AB", x, low, gz0 - 0.06, (gx1 - gx0) / m, y + 0.05 - low, 0.12);
       }
     }
-    // 문 앞: 타일 바닥, 길 쪽으로 낮은 단, 반대쪽으로 난간 있는 경사로 (16번)
+    // 문 앞: 주차장 쪽으로 내려가는 타일 계단 두 단, 옆으로 난간 있는 경사로 (16·20번)
     const tile = "#E3DACB";
     const [tx0, tx1] = [dx - 0.95, dx + 0.85];
-    const tz = -28.55;
+    const tz = -28.55; // 경사로 바깥 난간
+    const lz = -28.24; // 문 앞 바닥 끝
+    const sz = -28.6; // 아랫단 끝
     const rx = tx0 - 1.75;
-    plate(tile, [[tx0, tz], [tx1, tz], [tx1, wallZ(tx1)], [tx0, wallZ(tx0)]], Y, D);
-    cube(tile, tx1 + 0.09, Y, (tz + -27.3) / 2, 0.18, 0.07, -27.3 - tz);
+    plate(tile, [[tx0, lz], [tx1, lz], [tx1, wallZ(tx1)], [tx0, wallZ(tx0)]], Y, D);
+    plate(tile, [[tx0, sz], [tx1, sz], [tx1, lz], [tx0, lz]], Y, Y + 0.09);
+    for (const [y, z] of [[D, lz], [Y + 0.09, sz]]) {
+      cube("#8F8676", (tx0 + tx1) / 2, y - 0.09, z - 0.004, tx1 - tx0, 0.08, 0.01); // 그늘진 챌면
+      cube("#5E584D", (tx0 + tx1) / 2, y, z + 0.03, tx1 - tx0, 0.006, 0.05); // 단 끝 줄
+    }
     slab(frame([rx, tz], [tx0, tz], [0, 1]), tile, [[0, Y], [tx0 - rx, Y], [tx0 - rx, D], [0, Y + 0.01]], 0, 0.95);
     ctx.flats.push(
-      { poly: quad(tx1, tx1 + 0.18, tz, -27.2), y: Y + 0.07, step: true },
-      { poly: quad(tx0, tx1, tz, -27.2), y: D },
-      { poly: quad(rx, tx0, tz, -27.2), y: (x) => Y + 0.14 * Math.max(0, Math.min(1, (x - rx) / (tx0 - rx))) },
+      { poly: quad(tx0, tx1, sz, lz), y: Y + 0.09, step: true },
+      { poly: quad(tx1, tx1 + 0.16, sz, -27.2), y: Y, step: true }, // 옆면의 턱: 휠체어는 경사로로 돌아가요
+      { poly: quad(tx0, tx1, lz, -27.2), y: D },
+      { poly: quad(rx, tx0, tz, -27.2), y: (x) => Y + (D - Y) * Math.max(0, Math.min(1, (x - rx) / (tx0 - rx))) },
     );
-    const rail = (a: Pt, b: Pt, y: number, h = 0.36) => {
+    const rail = (a: Pt, b: Pt, y: number, h = 0.36, block = true) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const fr = frame(a, b, [-(b[1] - a[1]), b[0] - a[0]]);
       const n = Math.max(1, Math.round(len / 0.28));
       for (let k = 0; k <= n; k++) box(fr, "#C8CDD0", (len * k) / n, y, 0, 0.035, h, 0.035);
       for (const v of [h * 0.72, h]) box(fr, "#D5D9DB", len / 2, y + v, 0, len, 0.035, 0.035);
-      solid(fr, 0, len, -0.03, 0.03);
+      if (block) solid(fr, 0, len, -0.03, 0.03);
     };
-    rail([rx + 0.05, tz], [tx1, tz], D - 0.02);
+    rail([rx + 0.05, tz], [tx0 - 0.03, tz], D - 0.02);
+    rail([tx0 - 0.03, tz], [tx0 - 0.03, lz], D - 0.02, 0.36, false); // 계단과 경사로 사이
+    rail([rx + 0.05, -27.6], [tx0 - 0.1, -27.6], D - 0.02, 0.36, false); // 벽 쪽 손잡이
     // 난간: 벽 쪽 길과 찻길 사이, 계단 위 바깥쪽, 주차장 북쪽과 서쪽
     rail([lx1 + 0.05, wz0 + 0.04], [wx1 - 0.04, wz0 + 0.04], Y);
     rail([wx1 - 0.04, wz0 + 0.04], [wx1 - 0.04, -26.95], Y);
