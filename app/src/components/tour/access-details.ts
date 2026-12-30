@@ -547,7 +547,11 @@ export function buildAccessDetails(kit: FacadeKit) {
       { r: [-40.6, -36.6, 51.4, 60.2], lift: 0.035 },
     ]);
     const dot = "#E8B02C";
-    for (let z = 48.2; z < 60; z += 0.4) cube(dot, -38.6, ground(-38.6, z + 0.2) + 0.035, z + 0.2, 0.22, 0.02, 0.38);
+    // 정문 유리문 가운데(x -37.5)에서 곧게 내려와, 철제 경사로 앞에서 경사로 쪽으로 꺾여요
+    const guide = (x: number, z: number, w: number, d: number) => cube(dot, x, ground(x, z) + 0.035, z, w, 0.02, d);
+    for (let k = 0; k < 28; k++) guide(-37.5, 48.4 + k * 0.4, 0.22, 0.38);
+    for (let k = 0; k < 3; k++) guide(-37.58 - k * 0.4, 59.52, 0.38, 0.22);
+    guide(-38.6, 59.82, 0.22, 0.34);
     for (let x = -42; x < -31.4; x += 0.4) cube(dot, x + 0.2, ground(x + 0.2, 48.1) + 0.035, 48.1, 0.38, 0.02, 0.22);
     const plateG = sheet(-39.4, -38, 60.15, 60.95, (_, z) => 0.09 - (z - 60.15) * 0.06, 0.4);
     put("#7D4A38", plateG);
