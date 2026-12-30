@@ -6,19 +6,20 @@ import { buildCat, poseCat, type CoatId } from "./cat-model";
 
 // 길목 [x, z, 이어진 길목들]. 이어진 두 길목 사이는 곧게 걸어도 벽·난간·등에 걸리지 않아요
 export const SPOTS: Record<string, [x: number, z: number, next: string[]]> = {
-  westGate: [-37, -12.2, ["walkWest", "roadWest", "westYard"]],
+  westGate: [-37, -12.2, ["walkWest", "roadWest", "westYard", "laneWest"]],
   westYard: [-36, -8, ["westGate", "westNook"]],
+  laneWest: [-35.2, -11.9, ["westGate", "laneEast"]], // 비르투스관 북쪽 골목
+  laneEast: [-24.65, -11.9, ["laneWest", "alleyDeep"]], // 돌계단 아래
   westNook: [-35, 1.8, ["westYard"]], // 비르투스관 남서쪽 구석
-  walkWest: [-35.4, -13, ["westGate", "walkMid"]],
-  walkMid: [-28.6, -13, ["walkWest", "walkEast"]],
-  walkEast: [-22, -13, ["walkMid", "crossing", "alley"]],
+  walkWest: [-35.4, -13.2, ["westGate", "walkMid"]],
+  walkMid: [-28.6, -13.2, ["walkWest", "walkEast"]],
+  walkEast: [-22, -13.12, ["walkMid", "crossing"]],
   roadWest: [-35, -14.8, ["westGate", "roadMid"]],
   roadMid: [-28, -15, ["roadWest", "roadEast"]],
   roadEast: [-22, -15, ["roadMid", "crossing"]],
   crossing: [-17.6, -13.4, ["walkEast", "roadEast", "plaza"]],
   plaza: [-13.5, -12.7, ["crossing"]], // 다솔관 앞 네거리
-  alley: [-22.4, -10, ["walkEast", "alleyDeep"]],
-  alleyDeep: [-24.45, -5.4, ["alley", "alleyTurn"]],
+  alleyDeep: [-24.55, -5.4, ["laneEast", "alleyTurn"]],
   alleyTurn: [-24.4, -3, ["alleyDeep", "alleyNook"]],
   alleyNook: [-23.4, -0.4, ["alleyTurn"]], // 비르투스관과 밤비노관 사이 구석
 };

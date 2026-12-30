@@ -23,6 +23,7 @@ import { snapFrame } from "./photo";
 import { SeeThrough } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
+import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
@@ -566,6 +567,7 @@ export class CampusScene {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, vertexColors: true }));
+    cutGround(geo, LANE_CUTS); // 비르투스관 북쪽 골목과 돌계단은 땅보다 낮아요
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);

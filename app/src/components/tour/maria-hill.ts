@@ -17,6 +17,8 @@ export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [0.2, 2.5], [4, -3], [6, -5.6], 
 // 다솜길에서 니콜스관 앞마당으로 내려가는 벽돌 길의 가운데 줄. 아래쪽은 사진 4026, 휘는 모양은 사용자가 그려 준 선(2026-12-30)
 export const YARD_PATH: Pt[] = [[-7.25, -11.4], [-6.1, -9.25], [-4.85, -6.9], [-3.9, -5.3], [-2.75, -3.5], [-1.45, -1.1], [-0.95, 1], [-0.95, 3.2], [-1.2, 4.75]];
 const PATH_HALF = 0.75;
+// 벽돌 계단이 끝나는 곳에서 갈라지는 두 번째 길: 니콜스관 벽 아래 필로티 통로로 내려가요 (사진 4270, 자리는 어림 2026-12-30)
+const PILOTI = { z: -2.5, half: 0.62, way: [[-5.3, -3.55], [-7.2, -2.75], [-9.25, -2.5]] as Pt[] };
 
 // 판석길: 다솜길 들머리 → 언덕 → 아래 벽돌 기둥 문 (들머리 사진 4013·4014, 아래쪽은 사용자가 그려 준 길 2026-12-29)
 export const STONE_PATH: Pt[] = [[19.1, -2.9], [19.4, -0.6], [19.6, 2.4], [19.1, 5.7], [18.1, 8.6], [16.5, 11.6], [14.4, 14.5], [12.1, 17.2], [10.5, 19.4], [9.5, 21.9]];
@@ -209,7 +211,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       for (const s of [-1, 1])
         for (let k = 0; k < m; k++) {
           const [a, b] = [0.06 + ((STEPS - 0.08) * k) / m, 0.06 + ((STEPS - 0.08) * (k + 1)) / m];
-          if (s > 0 && k % 9 === 8) continue;
+          if (s > 0 && (k % 9 === 8 || b > STEPS - 0.05)) continue; // 두 길이 갈라지는 쪽은 트여 있어요
           const [x, z] = spot((a + b) / 2, s * (h + 0.3));
           const y = ground(x, z);
           slab(["#5F7F45", "#6F8648", "#577540"][(k + (s > 0 ? 1 : 0)) % 3], a, b + 0.002, s * (h + 0.1), s * (h + 0.55), y - 0.3, y + 0.62 + rand(k * 3 + s) * 0.1);
@@ -226,6 +228,57 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         cube("#24272A", x, y + 0.56, z, 0.13, 0.06, 0.13);
         ctx.post(x, z, 0.3);
       }
+    }
+    // 두 번째 길: 계단 끝에서 곧장 니콜스관 벽 쪽으로 이어지는 낮은 벽돌 단. 노란 줄은 오른쪽 절반에만 있어요 (4270)
+    const fork = line.getPointAt(STEPS);
+    {
+      const start = spot(STEPS - 0.035, 0);
+      const way = new THREE.CatmullRomCurve3([start, ...PILOTI.way].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+      const long = way.getLength();
+      const at = (s: number, o: number): Pt => {
+        const u = Math.min(1, Math.max(0, s / long));
+        const [p, d] = [way.getPointAt(u), way.getTangentAt(u)];
+        return [p.x - d.z * o, p.z + d.x * o];
+      };
+      const h = PILOTI.half;
+      const n = 10;
+      const from = 0.75; // 앞 계단의 마지막 단 밑에서 시작해요
+      const y0 = ground(...start) + 0.12;
+      const end = ground(...at(long, 0)) + 0.1;
+      const edges = Array.from({ length: n + 1 }, (_, k) => from + ((long - from) * k) / n);
+      // 땅이 단을 뚫고 올라오지 않게 뒤에서부터 높이를 정해요
+      const ys: number[] = [];
+      for (let k = n - 1; k >= 0; k--) {
+        const peak = Math.max(...[edges[k], (edges[k] + edges[k + 1]) / 2, edges[k + 1]].flatMap((s) => [-h, 0, h].map((o) => ground(...at(s, o))))) + 0.1;
+        ys[k] = Math.max(peak, k === n - 1 ? end : ys[k + 1]);
+      }
+      const tone = ["#9A4B3C", "#8C4236", "#A65645", "#93483C"];
+      const piece = (hex: string, a: number, b: number, o0: number, o1: number, low: number, top: number) => kit.plate(hex, [at(a, o0), at(b, o0), at(b, o1), at(a, o1)], low, top);
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [edges[k], edges[k + 1]];
+        const y = k === 0 ? Math.min(ys[0], Math.max(y0, ys[1])) : ys[k];
+        piece("#B9A79B", a, b, -h, h, y - 0.6, y - 0.012);
+        for (let r = 0; r < 3; r++)
+          for (let c = 0; c < 9; c++) piece(tone[(k * 5 + c * 3 + r + Math.floor(rand(k * 12 + c + r * 40) * 4)) % 4], a + ((b - a) * r) / 3 + 0.012, a + ((b - a) * (r + 1)) / 3 - 0.012, -h + (2 * h * c) / 9 + 0.01, -h + (2 * h * (c + 1)) / 9 - 0.01, y - 0.05, y);
+        if (k > 2) piece("#D9B23A", b - 0.06, b, 0.05, h - 0.02, y - 0.06, y + 0.006);
+        ctx.flats.push({ poly: [at(a, -h), at(b, -h), at(b, h), at(a, h)], y: () => y, step: true });
+      }
+
+      // 필로티 통로: 흰 기둥과 보, 어두운 안쪽, 오른쪽 붉은 벽, 안에 놓인 긴 의자
+      const f = kit.frame([-10.1, -9.93], [-9.24, 2.7], [1, 0]);
+      const u = f.u(-9.6, PILOTI.z);
+      const y = end - 0.08;
+      const high = 1.95;
+      kit.box(f, "#2B2422", u, y - 0.3, 0.03, 2.7, high + 0.3, 0.06);
+      kit.box(f, "#4A1F1C", u - 0.75, y, 0.07, 1.1, high, 0.03); // 안쪽 벽돌 벽
+      kit.box(f, "#1D1A1A", u + 0.35, y, 0.075, 0.75, high - 0.15, 0.03);
+      kit.box(f, "#A3262C", u + 1.03, y, 0.12, 0.5, high, 0.14); // 붉은 벽
+      for (const k of [-1.45, 1.42]) kit.box(f, "#EDEBE4", u + k, y - 0.4, 0.17, 0.3, high + 0.4, 0.34);
+      kit.box(f, "#EDEBE4", u, y + high, 0.17, 3.2, 0.5, 0.34);
+      kit.box(f, "#A9A69D", u, y - 0.3, 0.2, 2.6, 0.32, 0.4);
+      kit.box(f, "#2F2B2C", u - 0.72, y, 0.24, 0.85, 0.24, 0.26);
+      kit.box(f, "#3A3536", u - 0.72, y + 0.2, 0.14, 0.85, 0.32, 0.08);
+      ctx.label("니콜스관 벽 아래 통로로 내려가는 길", new THREE.Vector3(...([at(long * 0.7, 0)].map(([x, z]) => [x, ground(x, z) + 1.7, z])[0] as [number, number, number])));
     }
     const grayBlock = pattern(256, (c) => {
       c.fillStyle = "#6E6A62";
@@ -267,6 +320,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
       const o = PATH_HALF + 0.5 + rand(k * 3) * 0.2;
       const [x, z] = [p.x - d.z * o, p.z + d.x * o];
+      if (Math.hypot(x - fork.x, z - fork.z) < 2.1) continue; // 갈림길
       const g = new THREE.IcosahedronGeometry(0.3 + rand(k * 7) * 0.12, 0);
       g.scale(1.1, 0.8, 1);
       g.translate(x, ground(x, z) + 0.2, z);
