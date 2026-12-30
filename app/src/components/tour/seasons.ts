@@ -189,9 +189,10 @@ export class Seasons {
   private seeds: Float32Array;
   private maps = new Map<Season, THREE.Texture>();
   private fall: Fall | null = null;
+  private falling = false; // 꽃잎·낙엽·눈을 날릴지
   private time = 0;
 
-  constructor(private scene: THREE.Scene, lowEnd: boolean, private still: boolean) {
+  constructor(private scene: THREE.Scene, lowEnd: boolean) {
     const crowns: THREE.InstancedMesh[] = [];
     scene.traverse((o) => {
       if (!(o instanceof THREE.InstancedMesh)) return;
@@ -286,8 +287,8 @@ export class Seasons {
       trees.forEach((tree, i) => mesh.setColorAt(i, look.turn && tree % 16 !== 5 ? c.set(hue(tree, i)) : own[i]));
       mesh.instanceColor!.needsUpdate = true;
     }
-    this.fall = this.still ? null : FALLS[season] ?? null; // 움직임 줄이기를 켠 기기에서는 날리지 않아요
-    this.points.visible = this.fall !== null;
+    this.fall = FALLS[season] ?? null;
+    this.setFalling(this.falling);
     if (!this.fall) return;
     const { size, colors, share, draw } = this.fall;
     const mat = this.points.material;
@@ -311,9 +312,14 @@ export class Seasons {
     this.points.geometry.setDrawRange(0, Math.floor(col.count * share));
   }
 
+  setFalling(on: boolean) {
+    this.falling = on;
+    this.points.visible = on && this.fall !== null;
+  }
+
   // at 둘레에 꽃잎·낙엽·눈을 날려요. 자리는 땅에 붙어 있어 시점을 옮겨도 따라 미끄러지지 않아요
   update(dt: number, at: THREE.Vector3) {
-    if (!this.fall) return;
+    if (!this.fall || !this.falling) return;
     this.time += dt;
     const { speed, sway, wind } = this.fall;
     const pos = this.points.geometry.attributes.position as THREE.BufferAttribute;

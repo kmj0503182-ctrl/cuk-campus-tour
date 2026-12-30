@@ -500,7 +500,7 @@ export class CampusScene {
     this.marker.rotation.x = -Math.PI / 2;
     this.scene.add(this.marker);
     this.events = new SeasonEvents(this.scene, (x, z) => this.surfaceY(x, z), (text, at) => this.addLabel(text, at, "lift"), this.reduced);
-    this.seasons = new Seasons(this.scene, lowEnd, this.reduced);
+    this.seasons = new Seasons(this.scene, lowEnd);
     this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.marker]);
     this.seasons.patch();
     // 움직이는 고양이는 비침 효과와 계절 색을 입힌 뒤에 넣어요(눈이나 잔디색에 물들지 않게)
@@ -3333,6 +3333,10 @@ export class CampusScene {
       p.z = e.at[1] + Math.sin(a) * (e.r + 0.5);
       this.target = null;
     }
+  }
+
+  setFalling(on: boolean) {
+    this.seasons.setFalling(on);
   }
 
   focusBuilding(id: string) {

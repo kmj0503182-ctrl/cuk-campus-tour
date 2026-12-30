@@ -40,6 +40,7 @@ const CHARACTER_LIST: { id: CharacterId; name: string; note: string }[] = [
 ];
 const LOOK_KEY = "cuk-tour-look";
 const SEASON_KEY = "cuk-tour-season";
+const FALLING: Partial<Record<Season, string>> = { spring: "꽃잎", autumn: "낙엽", winter: "눈" }; // 계절마다 흩날리는 것
 const SPOT_KEY = "cuk-tour-spot";
 const NEAR_START = 5; // 정문 시작 자리에서 이만큼(칸) 안이면 따로 묻지 않아요
 
@@ -257,6 +258,10 @@ export function TourApp() {
   useEffect(() => {
     sceneRef.current?.setViewSnap(view.snap);
   }, [view.snap, status]);
+
+  useEffect(() => {
+    sceneRef.current?.setFalling(view.falling);
+  }, [view.falling, status]);
 
   // 나간 자리를 기억해요. 고르는 중이거나 아직 움직이지 않았으면 지난번 자리를 덮어쓰지 않아요
   useEffect(() => {
@@ -556,6 +561,22 @@ export function TourApp() {
                   <Icon kind="eye" />
                   <span>{firstPerson ? "3인칭으로" : "1인칭으로"}</span>
                 </button>
+                {FALLING[season] && (
+                  <button
+                    type="button"
+                    disabled={status !== "ready"}
+                    data-on={view.falling}
+                    onClick={() => {
+                      changeView({ falling: !view.falling });
+                      backToStage();
+                    }}
+                  >
+                    <Icon kind={season} />
+                    <span>
+                      {FALLING[season]} 날림 {view.falling ? "끄기" : "켜기"}
+                    </span>
+                  </button>
+                )}
                 <button type="button" onClick={() => setDialog("view")}>
                   <Icon kind="contrast" />
                   <span>화면 설정</span>
@@ -1153,7 +1174,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>꾸미기·설정</dt>
-          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요.</dd>
+          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요. 흩날리는 꽃잎·낙엽·눈도 끌 수 있어요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose}>

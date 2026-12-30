@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "./icons";
 
-// 글씨 크기, 고대비, 시점 고정. 이 기기에서 기억해요
-export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean; snap: boolean };
+// 글씨 크기, 고대비, 시점 고정, 흩날리는 꽃잎·낙엽·눈. 이 기기에서 기억해요
+export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean; snap: boolean; falling: boolean };
 
 const VIEW_KEY = "cuk-tour-view";
 const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = [
@@ -13,7 +13,7 @@ const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = 
 ];
 
 export function useViewSettings() {
-  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false, snap: true });
+  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false, snap: true, falling: false });
 
   useEffect(() => {
     let saved: Partial<ViewSettings> | null = null;
@@ -26,6 +26,8 @@ export function useViewSettings() {
       text: TEXT_SIZES.find((t) => t.id === saved?.text)?.id ?? "base",
       contrast: typeof saved?.contrast === "boolean" ? saved.contrast : window.matchMedia("(prefers-contrast: more)").matches,
       snap: typeof saved?.snap === "boolean" ? saved.snap : true,
+      // 움직임 줄이기를 켠 기기에서는 직접 켤 때만 날려요
+      falling: typeof saved?.falling === "boolean" ? saved.falling : !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
   }, []);
 
