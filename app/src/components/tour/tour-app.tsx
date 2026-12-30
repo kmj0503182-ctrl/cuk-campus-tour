@@ -498,14 +498,20 @@ export function TourApp() {
         {status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
         <div className="ct-dock-row">
           <div className="ct-dock">
-            <button type="button" className="ct-write-btn" onClick={() => setDialog("browse")}>
-              <Icon kind="note" size={20} /> 메모 구경하기 &amp; 남기기
+            <button type="button" className="ct-dock-btn ct-write-btn" onClick={() => setDialog("browse")}>
+              <Icon kind="note" size={20} />
+              <span>
+                메모<span className="ct-long"> 구경하기 &amp; 남기기</span>
+              </span>
               <span className="ct-count" aria-label={`걸린 메모 ${memos.length}개`}>
                 {memos.length}
               </span>
             </button>
             <button type="button" className="ct-dock-btn ct-map-btn" onClick={() => setDialog("map")}>
-              <Icon kind="map" size={20} /> 전체 지도
+              <Icon kind="map" size={20} />
+              <span>
+                <span className="ct-long">전체 </span>지도
+              </span>
             </button>
             <button type="button" className="ct-dock-btn" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
               <Icon kind="camera" size={20} /> 인증샷
@@ -518,7 +524,7 @@ export function TourApp() {
                 aria-controls="ct-menu"
                 onClick={() => setMenuOpen((v) => !v)}
               >
-                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : "꾸미기·설정"}
+                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span><span className="ct-long">꾸미기·</span>설정</span>}
               </button>
               {/* 하나를 고르면 접혀요 */}
               <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기와 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>

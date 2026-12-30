@@ -323,26 +323,18 @@
 
 /* 하단 버튼 */
 .ct-dock {
+  box-sizing: border-box;
   margin: 0 auto;
   display: flex;
-  gap: 10px;
+  gap: 4px;
   width: max-content;
   max-width: calc(100vw - 24px);
+  padding: 4px;
+  border-radius: 22px;
+  background: var(--ct-paper);
+  box-shadow: 0 10px 26px rgb(7 28 77 / 0.22);
+  pointer-events: auto;
 }
-.ct-write-btn {
-  border: 0;
-  border-radius: 18px;
-  padding: 13px 20px;
-  min-height: 50px;
-  background: var(--ct-navy);
-  color: #fff;
-  font-family: var(--ct-display);
-  font-size: 1.08rem;
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--ct-navy-deep), 0 12px 24px rgb(7 28 77 / 0.22);
-  transition: transform 0.12s, box-shadow 0.12s;
-}
-.ct-write-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ct-navy-deep); }
 .ct-count {
   min-width: 26px;
   padding: 2px 7px;
@@ -570,7 +562,6 @@
     animation-name: ct-rise;
   }
   .ct-nav-list { max-height: 50dvh; }
-  .ct-write-btn { font-size: 1rem; padding: 12px 15px; }
 }
 @media (max-width: 420px) {
   .ct-brand-text strong { font-size: 0.92rem; }
@@ -627,7 +618,7 @@
 .ct-map-note { margin: 10px 0 0; font-size: 0.85rem; color: var(--ct-ink-soft); }
 @keyframes ct-pulse { 0% { box-shadow: 0 0 0 0 rgb(224 52 43 / 0.5); } 100% { box-shadow: 0 0 0 14px rgb(224 52 43 / 0); } }
 @media (prefers-reduced-motion: reduce) { .ct-map-dot { animation: none; } }
-@media (max-width: 899px) { .ct-dock { flex-wrap: wrap; justify-content: center; gap: 6px; } }
+
 
 .ct-card-floors { margin: -4px 0 10px; font-size: 0.94rem; line-height: 1.5; color: var(--ct-ink-soft); }
 
@@ -646,36 +637,37 @@
 .ct-dock > * { pointer-events: auto; }
 
 .ct-dock-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 50px;
-  padding: 10px 16px;
-  border: 2px solid var(--ct-navy);
+  gap: 7px;
+  min-height: 48px;
+  padding: 8px 16px;
+  border: 0;
   border-radius: 18px;
-  background: var(--ct-paper);
+  background: none;
   color: var(--ct-navy);
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 10px 22px rgb(31 36 51 / 0.14);
   -webkit-tap-highlight-color: transparent;
 }
-.ct-dock-btn:hover { background: #eef2fb; }
+.ct-dock-btn:active { background: #e3e9f6; }
+@media (hover: hover) { .ct-dock-btn:not([aria-expanded="true"]):hover { background: #e9eef9; } }
+.ct-dock .ct-count { background: var(--ct-navy); color: #fff; min-width: 22px; box-sizing: border-box; text-align: center; font-size: 0.8rem; }
 .ct-dock-btn:disabled { opacity: 0.6; cursor: default; }
 
 /* 펼침 메뉴: 캐릭터·옷·시점·화면 설정 */
 .ct-menu-wrap { position: relative; }
 @media (min-width: 621px) { .ct-menu-btn { min-width: 9.6rem; } }
 .ct-menu-btn[aria-expanded="true"] { background: var(--ct-navy); color: #fff; }
-/* 휴대폰: 메모 한 줄, 그 아래 버튼 세 칸(아이콘 아래 글자) */
+/* 휴대폰: 네 칸 한 줄, 아이콘 아래 짧은 이름 */
 @media (max-width: 620px) {
-  .ct-dock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 6px; width: calc(100vw - 24px); max-width: 420px; }
-  .ct-dock .ct-write-btn { grid-column: 1 / -1; justify-content: center; }
+  .ct-dock { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; width: calc(100vw - 24px); max-width: 380px; }
   .ct-dock-btn { flex-direction: column; gap: 2px; width: 100%; min-width: 0; min-height: 54px; padding: 5px 2px; font-size: min(0.92rem, 4.4vw); line-height: 1.25; }
-  /* 건물 카드를 볼 때는 메모 버튼 자리를 카드에 내줘요 */
-  .ct-root[data-card="open"] .ct-write-btn { display: none; }
-  .ct-card { bottom: calc(max(4px, env(safe-area-inset-bottom)) + 60px + 3rem); max-height: 53dvh; }
+  .ct-long { display: none; }
+  .ct-dock .ct-count { position: absolute; top: 2px; left: calc(50% + 5px); min-width: 18px; padding: 0 5px; font-size: 0.72rem; }
+  .ct-card { bottom: calc(max(4px, env(safe-area-inset-bottom)) + 68px + 3rem); max-height: 53dvh; }
 }
 .ct-tools {
   position: absolute;
@@ -808,7 +800,7 @@
 /* 1인칭일 때는 휴대폰 아래쪽을 이동 막대에 내줘요 */
 @media (pointer: coarse) and (max-width: 899px) {
   .ct-root[data-view="first"] :is(.ct-write-btn, .ct-map-btn, .ct-legend) { display: none; }
-  .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: 1fr; width: 7.4rem; margin: 0 12px 0 auto; }
+  .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: 1fr 1fr; width: 9.4rem; margin: 0 12px 0 auto; }
   .ct-root[data-view="third"] .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 316px); }
   .ct-root[data-card="open"] .ct-stick { visibility: hidden; }
 }
@@ -914,7 +906,6 @@
 .ct-brand-text strong, .ct-season button, .ct-nav-toggle, .ct-dock button, .ct-tools button, .ct-form-actions button { white-space: nowrap; }
 .ct-icon { display: inline-block; vertical-align: -0.24em; }
 .ct-x, .ct-card-close { flex: none; display: inline-grid; place-items: center; padding: 0; }
-.ct-write-btn { display: flex; align-items: center; gap: 7px; }
 .ct-label.is-cut { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .ct-label { transition: translate 0.18s ease-out, opacity 0.15s; } }
 @media (max-width: 480px) {
@@ -991,8 +982,8 @@
 .ct-root[data-contrast="high"] :is(.ct-brand, .ct-season, .ct-season-pick, .ct-nav-list, .ct-legend, .ct-card, .ct-dialog, .ct-indoor-info, .ct-indoor-head h2) { background: #fff; color: #000; border: 2px solid #000; }
 .ct-root[data-contrast="high"] .ct-brand { color: #00104a; }
 .ct-root[data-contrast="high"] .ct-season button[aria-pressed="true"] { background: #00104a; }
-.ct-root[data-contrast="high"] :is(.ct-write-btn, .ct-menu-btn[aria-expanded="true"], .ct-card-cta, .ct-lift-yes, .ct-nav-toggle) { background: #00104a; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px #000; }
-.ct-root[data-contrast="high"] :is(.ct-dock-btn:not([aria-expanded="true"]), .ct-card-link, .ct-indoor-photo, .ct-help-btn, .ct-first) { background: #fff; color: #000; border: 2px solid #000; box-shadow: none; }
+.ct-root[data-contrast="high"] :is(.ct-menu-btn[aria-expanded="true"], .ct-card-cta, .ct-lift-yes, .ct-nav-toggle) { background: #00104a; color: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px #000; }
+.ct-root[data-contrast="high"] :is(.ct-dock, .ct-card-link, .ct-indoor-photo, .ct-help-btn, .ct-first) { background: #fff; color: #000; border: 2px solid #000; box-shadow: none; }
 .ct-root[data-contrast="high"] .ct-privacy { background: #fff; border: 2px solid #000; color: #000; }
 .ct-root[data-contrast="high"] .ct-card section { border-top: 2px solid #000; }
 .ct-root[data-contrast="high"] :is(.ct-nav-num, .ct-help-list dt) { background: #00104a; color: #fff; }
@@ -1003,4 +994,5 @@
 .ct-root[data-contrast="high"] .ct-label--me { background: #ffe100 !important; color: #000; border-color: #000; }
 .ct-root[data-contrast="high"] .ct-label:is(.ct-label--lift) { background: #fff !important; color: #000; border-color: #000; }
 .ct-slide :is(input:not([type="radio"]), textarea) { box-sizing: border-box; max-width: 100%; }
-.ct-root[data-contrast="high"] .ct-write-btn .ct-count { background: #fff; color: #000; }
+.ct-root[data-contrast="high"] .ct-dock-btn:not([aria-expanded="true"]) { color: #000; }
+.ct-root[data-contrast="high"] .ct-dock .ct-count { background: #000; color: #fff; }
