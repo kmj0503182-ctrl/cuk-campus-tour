@@ -63,6 +63,8 @@ const LILAC = "#A9A8CB";
 const TAN = "#CDB088";
 const NAVY = "#0B0B3B";
 const PINK = "#F6CFDB";
+const BURGUNDY = "#8E1B26";
+const BRASS = "#C2A35A";
 const BIO = "DEPARTMENT OF MEDICAL AND BIOLOGICAL SCIENCES";
 
 export const VARSITY: Record<VarsityId, Varsity> = {
@@ -1397,6 +1399,154 @@ export const VARSITY: Record<VarsityId, Varsity> = {
       at(ctx, 0, 158, () => shape(ctx, "csie", 1.45));
       line(ctx, "round", "Computer Science", 0, 356, 262, WHITE, 1);
       line(ctx, "round", "Information Engineering", 0, 400, 370, WHITE, 1);
+    },
+  },
+
+  // 바이오로직스공학부: 온통 검은 잠바에 버건디. 월계수 안의 톱니바퀴·이중나선·주사기
+  biologics: {
+    ...plain,
+    sleeve: "#1A1A1D",
+    rib: { bg: BLACK, line: BLACK, count: 2 },
+    button: { fill: "#1B1B1E", line: "#4A4A50" },
+    pocket: { kind: "line", tilt: 0.42, color: "#4A4A50" },
+    chest: bigC({ fill: BLACK, line: BURGUNDY }),
+    back: (ctx) => {
+      catholic(ctx, { fill: BLACK, line: BURGUNDY });
+      at(ctx, 0, 232, () => shape(ctx, "bioGear", 0.84, BURGUNDY));
+      line(ctx, "script", "Department of Biological Engineering", 0, 414, 380, BURGUNDY);
+    },
+  },
+
+  // AI의공학과: 온통 검은 잠바에 금색. 날개로 쓴 B·M·E와 톱니바퀴 지팡이
+  aibme: {
+    ...plain,
+    sleeve: "#1A1A1D",
+    button: { fill: "#1B1B1E", line: "#4A4A50" },
+    pocket: { kind: "line", tilt: 0.42, color: "#4A4A50" },
+    chest: bigC({ fill: BLACK, line: BRASS }),
+    back: (ctx) => {
+      catholic(ctx, { fill: BLACK, line: BRASS });
+      at(ctx, 0, 214, () => shape(ctx, "aiDove", 0.78, BRASS));
+      line(ctx, "script", "Dept. of Artificial Intelligence", 0, 384, 320, BRASS);
+      line(ctx, "script", "and Biomedical Engineering", 0, 422, 292, BRASS);
+    },
+  },
+
+  // IT파이낸스학과: 은행 기둥으로 세운 ITF와 월계수
+  itf: {
+    ...plain,
+    base: "#17305F", // 어림: 시안에 등판 그림만 있어서 그림의 남색을 몸판에 썼어요
+    rib: { bg: "#17305F", line: WHITE, count: 2 },
+    inside: "#A9A9AE",
+    seam: "#0F2247",
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) =>
+      at(ctx, 0, 206, () => {
+        circle(ctx, 198, 5);
+        shape(ctx, "itfLaurel", 1.02);
+        at(ctx, 0, -20, () => {
+          fill(ctx, "M0,-150L76,-100H-76ZM-82,2H82V11H-82ZM-90,15H90V24H-90Z");
+          for (const d of [
+            "M-73,-94H-47V-80H-51V-16H-47V-2H-73V-16H-69V-80H-73Z",
+            "M-42,-94H14V-78H-5V-2H-22V-78H-42Z",
+            "M19,-94H74V-78H36V-61H69V-46H36V-2H19Z",
+          ])
+            fill(ctx, d);
+        });
+        line(ctx, "script", "IT Finance", 0, 46, 128);
+      }),
+  },
+
+  // 국제경영학과: 경위선을 그은 지구본
+  "intl-business": {
+    ...plain,
+    base: "#1E2140",
+    rib: { bg: "#1E2140", line: WHITE, count: 2 },
+    inside: "#A9A9AE",
+    seam: "#12142B",
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      univ(ctx, { fill: WHITE });
+      at(ctx, 0, 328, () => {
+        circle(ctx, 78, 5);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 40, 78, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        stroke(ctx, "M0,-78V78M-78,0H78M-60,-48Q0,-20 60,-48M-60,48Q0,20 60,48", 4.5);
+        ring(ctx, "serif", "The Catholic University of Korea", 92, 24, -30);
+        ring(ctx, "serif", "CUK global business", 92, 24, 150);
+      });
+    },
+  },
+
+  // 식품영양학과: 잎과 열매가 달린 여섯 갈래
+  food: {
+    ...plain,
+    base: "#14301B",
+    rib: { bg: "#14301B", line: WHITE, count: 2 },
+    seam: "#0B1D10",
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      at(ctx, 0, 270, () => {
+        circle(ctx, 152, 5);
+        circle(ctx, 115, 5);
+        ring(ctx, "serif", "Food Science & Nutrition", 123, 32, 0, WHITE, false, 2);
+        ring(ctx, "serif", "Since 1969", 122, 32, 180, WHITE, true, 2);
+        circle(ctx, 14, 0);
+        for (const a of [0, 60, 120, 180, 240, 300]) {
+          ctx.save();
+          ctx.rotate((a * Math.PI) / 180);
+          stroke(ctx, "M0,0V-62", 6);
+          if (a % 180 === 0) circle(ctx, 14, 0, WHITE, 0, -76);
+          else {
+            fill(ctx, "M0,-56C-20,-66 -18,-88 0,-104C18,-88 20,-66 0,-56Z");
+            stroke(ctx, "M0,-58V-88", 2.5, "#14301B");
+          }
+          ctx.restore();
+        }
+        line(ctx, "serif", "FD.", -48, 76, 34);
+        line(ctx, "serif", "NT.", 48, 76, 34);
+      });
+    },
+  },
+
+  // 사회학과: 책 더미 위로 펜을 쥔 주먹
+  sociology: {
+    ...plain,
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      at(ctx, 0, 158, () => {
+        circle(ctx, 162, 5.5);
+        shape(ctx, "socioFist", 0.66);
+        ring(ctx, "tall", "DEPARTMENT OF SOCIOLOGY", 126, 33, 0, WHITE, false, 2);
+        ring(
+          ctx,
+          "serif",
+          "Es kommt darauf an, die Welt zu verändern.",
+          132,
+          22,
+          180,
+          WHITE,
+          true,
+          0.5,
+          1.5,
+        );
+      });
+      line(ctx, "script", "Catholic University of Korea", 0, 374, 330);
+      line(ctx, "script", "Since 1855", 0, 420, 122);
+    },
+  },
+
+  // 음악과: 높은음자리표와 낮은음자리표가 만난 하트
+  music: {
+    ...plain,
+    chest: bigC({ fill: WHITE }),
+    back: (ctx) => {
+      catholic(ctx, { fill: WHITE });
+      at(ctx, 0, 232, () => shape(ctx, "musicHeart", 0.92));
+      line(ctx, "script", "Department of Music", 0, 418, 280);
     },
   },
 };

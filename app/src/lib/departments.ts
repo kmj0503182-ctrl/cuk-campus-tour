@@ -32,7 +32,14 @@ export type VarsityId =
   | "history"
   | "law"
   | "bmce"
-  | "chemistry";
+  | "chemistry"
+  | "biologics"
+  | "aibme"
+  | "itf"
+  | "intl-business"
+  | "food"
+  | "sociology"
+  | "music";
 export type OutfitId = "school" | VarsityId;
 export type Department = { name: string; outfit?: VarsityId };
 
@@ -52,7 +59,7 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "프랑스어문화학과", outfit: "french" },
       { name: "사회복지학과", outfit: "social" },
       { name: "심리학과", outfit: "psychology" },
-      { name: "사회학과" },
+      { name: "사회학과", outfit: "sociology" },
       { name: "아동학과", outfit: "child" },
       { name: "특수교육과", outfit: "special-edu" },
       { name: "국제학부", outfit: "international" },
@@ -72,21 +79,25 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
       { name: "에너지환경공학과", outfit: "energy" },
       { name: "공간디자인·소비자학과", outfit: "space" },
       { name: "의류학과", outfit: "clothing" },
-      { name: "식품영양학과" },
+      { name: "식품영양학과", outfit: "food" },
     ],
   },
   {
     name: "예체능계열",
-    departments: [{ name: "음악과" }, { name: "성악과" }, { name: "예술미디어융합학과" }],
+    departments: [
+      { name: "음악과", outfit: "music" },
+      { name: "성악과" },
+      { name: "예술미디어융합학과" },
+    ],
   },
   {
     name: "경영대학",
     departments: [
       { name: "경영학과", outfit: "business" },
       { name: "회계학과", outfit: "accounting" },
-      { name: "국제경영학과" },
+      { name: "국제경영학과", outfit: "intl-business" },
       { name: "세무회계금융학과", outfit: "tax" },
-      { name: "IT파이낸스학과" },
+      { name: "IT파이낸스학과", outfit: "itf" },
     ],
   },
   {
@@ -94,8 +105,8 @@ export const COLLEGES: { name: string; departments: Department[] }[] = [
     departments: [
       { name: "생명공학과", outfit: "biotech" },
       { name: "바이오메디컬화학공학과", outfit: "bmce" },
-      { name: "바이오로직스공학부" },
-      { name: "AI의공학과" },
+      { name: "바이오로직스공학부", outfit: "biologics" },
+      { name: "AI의공학과", outfit: "aibme" },
       { name: "의생명과학과", outfit: "medbio" },
       { name: "바이오메디컬소프트웨어학과", outfit: "bmsw" },
     ],
