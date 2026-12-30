@@ -290,6 +290,14 @@ export class IndoorScene {
     for (const b of this.plan.beds ?? []) {
       const { x, z } = this.at(b.at);
       const box = { x1: x - BED.l / 2, x2: x + BED.l / 2, z1: z - BED.w / 2, z2: z + BED.w / 2 };
+      const stand = { x: x + b.head * 0.1, z: z - BED.w / 2 - 0.52 };
+      if (b.look === "wave") {
+        const m = this.lounger(x, z, b.head);
+        this.bedMeshes.push(m, m); // 침대마다 둘씩 세니 자리를 맞춰요
+        this.solids.push(box);
+        this.beds.push({ x, z, head: b.head, box, stand });
+        continue;
+      }
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           const [lx, lz] = [x + sx * (BED.l / 2 - 0.12), z + sz * (BED.w / 2 - 0.06)];
@@ -302,8 +310,26 @@ export class IndoorScene {
         this.block({ x1: pillow - 0.175, x2: pillow + 0.175, z1: z - 0.3, z2: z + 0.3 }, 0.09, "#F4F1EA", BED.h),
       );
       this.solids.push(box);
-      this.beds.push({ x, z, head: b.head, box, stand: { x: x + b.head * 0.1, z: z - BED.w / 2 - 0.52 } });
+      this.beds.push({ x, z, head: b.head, box, stand });
     }
+  }
+
+  // 쉼;남의 긴 의자: 무릎이 봉긋하고 머리 쪽이 높은 청록색 물결 모양 (사진 4261)
+  private lounger(x: number, z: number, head: 1 | -1) {
+    const e = BED.l / 2;
+    const side = new THREE.Shape();
+    side.moveTo(-e, 0.04);
+    side.lineTo(-e, 0.38);
+    side.bezierCurveTo(-e * 0.6, 0.45, -e * 0.45, 0.52, -e * 0.15, 0.47);
+    side.bezierCurveTo(e * 0.25, 0.42, e * 0.5, 0.68, e, 0.82);
+    side.lineTo(e, 0.04);
+    const g = new THREE.ExtrudeGeometry(side, { depth: BED.w - 0.06, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2, curveSegments: 10 });
+    g.translate(0, 0, -(BED.w - 0.06) / 2);
+    if (head < 0) g.rotateY(Math.PI);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#2F6579", roughness: 0.6 }));
+    m.position.set(x, 0, z);
+    this.scene.add(m);
+    return m;
   }
 
   private buildFurniture() {

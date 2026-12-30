@@ -595,7 +595,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
 
   // ===== 다솜길: 횡단보도, 길 남쪽 갈색 난간, 공 모양 등 =====
   {
-    for (const [x, z0, z1] of [[7.3, -6.9, -4.1], [18.1, -6.6, -4.1], [-5.6, -14.4, -11.9]]) {
+    for (const [x, z0, z1] of [[7.3, -5.9, -4.1], [18.1, -6.6, -4.1], [-5.6, -14.4, -11.9]]) {
       for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 5) drape("#FFFFFF", x - 0.7, x + 0.7, z - 0.13, z + 0.13, 0.05);
     }
     const rail = (list: Pt[]) => {

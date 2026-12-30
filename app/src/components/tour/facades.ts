@@ -761,23 +761,69 @@ export function buildFacades(ctx: FacadeContext) {
       curtain(w, a, e, by + 0.12, by + 1.12, 0.03, Math.max(2, Math.round((e - a) / 0.65)), 2, ["#4E5E67", "#5E7079", "#43525A"], "#23282C");
       box(w, brick, (a + e) / 2, by + 1.12, 0.06, e - a, 0.2, 0.12);
     }
-    // 정문: 유리 탑, 기둥 두 개로 받친 차양과 이름
-    const w = frame(p[8], p[9], [-1, 0]);
-    const tu = w.u(6.2, -12.55);
-    const ty = ground(4.9, -12.4) - 0.2;
-    slab(w, brick, [[tu - 0.65, ty], [tu + 0.65, ty], [tu + 0.65, top + 1.5], [tu - 0.65, top + 2.1]], -0.4, 1.1);
-    curtain(w, tu - 0.36, tu + 0.36, ty + 0.4, top + 1.1, 1.12, 2, 10, ["#4E5E67", "#6B7E87"], "#8B5A4A");
-    solid(w, tu - 0.65, tu + 0.65, -0.2, 1.1);
-    const du = w.u(6.3, -9.45);
-    const dy = ground(5, -9.45);
-    box(w, brick, du, dy + 2.35, 0.8, 3.7, 0.68, 1.65);
-    box(w, "#3B3532", du, dy + 2.31, 0.8, 3.5, 0.05, 1.5);
-    box(w, "#4A4A48", du, dy + 3.02, 0.8, 3.76, 0.07, 1.7);
-    sign(w, "학생미래인재관", du, dy + 2.7, 1.64, 0.42, "#F4F0E6");
-    door(w, du, dy, 0.03, 2.4, 4, "#6E7579");
-    for (const s of [-1, 1]) {
-      box(w, "#C9A48F", du + s * 1.6, dy - 0.1, 1.38, 0.24, 2.46, 0.24);
-      solid(w, du + s * 1.6 - 0.12, du + s * 1.6 + 0.12, 1.26, 1.5);
+    // 정문 (4278·4279·4281): 벽돌 계단을 다 올라오면 정면에 이름이 보이게, 남서쪽 모서리에서 계단과 마주 봐요.
+    // 왼쪽 벽돌 탑과 세로 유리창, 위층이 튀어나온 처마와 그 아래 뾰족한 유리창, 기둥 두 개로 받친 차양
+    {
+      const w = frame(p[6], p[7], [0, 1]);
+      const uc = 0.55;
+      const gy = Math.max(...[-1, 0, 1].map((k) => ground(...w.world(uc + k, 0.6))));
+      const L = 0.14; // 낮은 돌계단 두 단 위
+      const dy = gy + L;
+      const F0 = 1.15; // 튀어나온 앞면
+      const cap = top + 0.9;
+      const glass = ["#4E5E67", "#6B7E87", "#5E7079"];
+      // 왼쪽 벽돌 탑
+      slab(w, brick, [[-2.75, gy - 0.4], [-1.3, gy - 0.4], [-1.3, cap + 0.3], [-2.75, cap + 0.7]], -1.7, F0 + 0.1);
+      curtain(w, -2.3, -1.75, gy + 0.5, cap, F0 + 0.12, 2, 11, glass, "#8B5A4A");
+      solid(w, -2.75, -1.3, -1.7, F0 + 0.1);
+      // 위층: 앞으로 나온 벽돌 띠와 어두운 처마 밑면
+      const eave = top - 0.45;
+      box(w, brick, 0.7, eave, (F0 - 0.3) / 2, 4, cap - eave, F0 + 0.3);
+      box(w, "#4C4E50", 0.7, eave - 0.05, (F0 - 0.3) / 2, 3.98, 0.05, F0 + 0.28);
+      box(w, "#5A5651", 0.7, cap, (F0 - 0.3) / 2, 4.08, 0.08, F0 + 0.38);
+      // 차양 위 움푹한 벽, 뾰족하게 나온 유리창과 오른쪽 띠창
+      const c0 = dy + DOOR_H + 0.12;
+      const c1 = c0 + 0.62;
+      box(w, brick, 0.7, gy - 0.3, 0.02, 4, eave - gy + 0.3, 0.08);
+      prism(w, "#5E7079", [[uc - 0.8, 0], [uc, 0.85], [uc + 0.8, 0]], c1, eave);
+      for (const s of [-1, 1]) {
+        const g = frame(w.world(uc + s * 0.8, 0), w.world(uc, 0.85), [w.world(uc + s, 1)[0] - w.world(uc, 0)[0], w.world(uc + s, 1)[1] - w.world(uc, 0)[1]]);
+        curtain(g, 0, g.len, c1, eave, 0.02, 2, 3, ["#8497A0", "#A9B7BD", "#6B7E87"], "#7E3B2E");
+      }
+      curtain(w, uc + 1, uc + 1.95, eave - 0.45, eave - 0.05, 0.08, 3, 1, glass, "#23282C");
+      // 차양: 모서리를 비스듬히 자른 벽돌 띠, 짙은 윗선, 밑면
+      const canopy = (d: number): Pt[] => [[uc - 1.85 - d, 0], [uc - 1.85 - d, 0.7], [uc - 1.35 - d / 2, 1.3 + d], [uc + 1.35 + d / 2, 1.3 + d], [uc + 1.85 + d, 0.7], [uc + 1.85 + d, 0]];
+      prism(w, "#B4543C", canopy(0), c0, c1);
+      prism(w, "#4A4A48", canopy(0.03), c1, c1 + 0.06);
+      prism(w, "#8A6A3E", canopy(-0.05), c0 - 0.04, c0);
+      sign(w, "학생미래인재관", uc, (c0 + c1) / 2, 1.33, 0.44, "#FFFFFF");
+      door(w, uc, dy, 0.06, 2.2, 4, "#3B4247");
+      for (const s of [-1, 1]) {
+        box(w, "#CDB9A6", uc + s * 1.22, gy - 0.2, 1.12, 0.22, c0 - gy + 0.18, 0.22);
+        solid(w, uc + s * 1.22 - 0.06, uc + s * 1.22 + 0.06, 1.1, 1.2);
+      }
+      // 문 앞 참과 낮은 돌계단
+      const strip = (a: number, b: number, o0: number, o1: number, lift: number, step: boolean) => {
+        ctx.platforms.push({ poly: [w.world(a, o0), w.world(b, o0), w.world(b, o1), w.world(a, o1)], lift, step });
+        box(w, step ? "#A9A8A2" : "#B9B7B0", (a + b) / 2, gy - 0.4, (o0 + o1) / 2, b - a, 0.4 + lift, o1 - o0);
+      };
+      strip(-1.3, 2.4, 0, 1.25, L, false);
+      strip(-1.3, 2.4, 1.25, 1.45, L / 2, true);
+      // 계단 오른쪽, 벽을 따라 놓인 경사로와 스테인리스 난간 (4281)
+      const [r0, r1, ro, rh] = [2.4, 3.7, 0.74, 0.46];
+      ctx.walkways.push({ pts: [w.world(r1, ro), w.world(r0, ro)], half: rh, lift: 0.02, liftTo: L });
+      const n = 8;
+      for (let k = 0; k < n; k++) {
+        const u = r1 - ((r1 - r0) * (k + 0.5)) / n;
+        box(w, "#C9C8C2", u, gy - 0.4, ro, (r1 - r0) / n + 0.005, 0.42 + (L - 0.02) * ((k + 0.5) / n), rh * 2);
+      }
+      for (const o of [ro - rh - 0.03, ro + rh + 0.03]) {
+        for (let k = 0; k <= 4; k++) box(w, "#C8CDD0", r0 + 0.05 + ((r1 - r0 - 0.05) * k) / 4, gy - 0.1, o, 0.035, 0.72, 0.035);
+        for (const h of [0.34, 0.6]) box(w, "#D5D9DB", (r0 + r1) / 2, gy + h, o, r1 - r0, 0.035, 0.035);
+        if (o > ro) solid(w, r0, r1, o - 0.02, o + 0.02); // 안쪽 난간은 벽에 붙어 있어 따로 막지 않아요
+      }
+      const [lx, lz] = w.world(uc, 1.5);
+      ctx.label("학생미래인재관 정문 · 낮은 계단 오른쪽에 경사로", new THREE.Vector3(lx, gy + 3.4, lz));
     }
     // 입구 A: 붉은 바깥 계단 옆 오목한 벽. 왼쪽은 짙은 유리문, 나머지는 바닥까지 내려온 유리벽 (4006·4007)
     {
@@ -802,10 +848,10 @@ export function buildFacades(ctx: FacadeContext) {
       for (let k = 0; k < 10; k += 3) box(s, "#ECEAE4", s.len - 0.25 - k * 0.26, sy + 0.1 + k * 0.125, 0.92, 0.045, 0.62, 0.045);
       solid(s, s.len - 3.7, s.len - 0.1, 0, 0.95);
     }
-    // 입구 B: 장애인 주차면 끝, 벽이 꺾이는 모서리에 안으로 들어간 문 (4011)
+    // 입구 B: 장애인 주차면 끝, 벽이 꺾이는 모서리에 안으로 들어간 문 (4011·4281)
     {
-      const b = frame(p[6], p[7], [0, 1]);
-      const bu = b.len - 0.95;
+      const b = frame(p[4], p[5], [0, 1]);
+      const bu = 1.2;
       const by = g0(b, bu);
       box(b, "#1E2225", bu, by - 0.1, 0.02, 1.5, 2.15, 0.05);
       door(b, bu, by, 0.04, 1.1, 2, "#565C60");
@@ -815,18 +861,22 @@ export function buildFacades(ctx: FacadeContext) {
       solid(b, bu - 0.96, bu - 0.76, 0, 0.58);
       solid(b, bu + 0.76, bu + 0.96, 0, 0.58);
       ctx.label("학생미래인재관 출입구 · 장애인 주차구역 옆", new THREE.Vector3(...([b.world(bu, 0.8)[0], by + 2.7, b.world(bu, 0.8)[1]] as [number, number, number])));
-      // 문 서쪽: 세로로 긴 유리창, 1층 짙은 창 두 칸, 생울타리와 파란 장애인 주차면·표지
-      curtain(b, 0.5, 1, by + 0.3, by + 2.1, 0.03, 1, 4, ["#4E5E67", "#5E7079"], "#23282C");
-      for (const u of [1.25, 2.2, 3.1]) curtain(b, u, u + 0.75, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
-      box(b, "#66804A", 2.1, by - 0.1, 0.22, 3.5, 0.42, 0.26);
-      solid(b, 0.35, 3.85, 0, 0.35);
+    }
+    // 정문 오른쪽 벽: 세로로 긴 유리창, 1층 짙은 창, 생울타리와 파란 장애인 주차면·표지 (4281)
+    {
+      const b = frame(p[6], p[7], [0, 1]);
+      const by = g0(b, 4.8);
+      curtain(b, 2.96, 3.28, by + 0.3, by + 2.1, 0.03, 1, 4, ["#4E5E67", "#5E7079"], "#23282C");
+      for (const u of [3.75, 4.5, 5.2]) curtain(b, u, u + 0.6, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
+      box(b, "#66804A", 4.8, by - 0.1, 0.13, 2.1, 0.42, 0.22);
+      solid(b, 3.85, 5.75, 0, 0.18);
       // 장애인 주차면 네 면, 표지도 네 개 (4281)
-      for (const u of [0.75, 1.65, 2.55, 3.45]) {
-        const g = new THREE.PlaneGeometry(0.82, 1, 3, 3);
+      for (const u of [4.1, 4.75, 5.4, 6.05]) {
+        const g = new THREE.PlaneGeometry(0.6, 1, 3, 3);
         g.rotateX(-Math.PI / 2);
         const pos = g.attributes.position;
         for (let i = 0; i < pos.count; i++) {
-          const [x, z] = b.world(u + pos.getX(i), 0.98 + pos.getZ(i));
+          const [x, z] = b.world(u + pos.getX(i), 1.12 + pos.getZ(i));
           pos.setXYZ(i, x, ground(x, z) + 0.05, z);
         }
         put("#2F74C8", g);
@@ -841,7 +891,7 @@ export function buildFacades(ctx: FacadeContext) {
     {
       const b = frame(p[6], p[7], [0, 1]);
       const by = g0(b, b.len / 2);
-      for (const [u, w] of [[0.12, 0.24], [1.02, 0.34], [2.55, 0.26], [4.05, 0.26], [5.6, 0.5]]) box(b, brick, u, by + 1.3, 0.03, w, top - by - 1.5, 0.07);
+      for (const [u, w] of [[2.78, 0.28], [3.46, 0.3], [4.42, 0.22], [5.2, 0.22], [5.75, 0.3]]) box(b, brick, u, by + 1.3, 0.03, w, top - by - 1.5, 0.07);
     }
     // 동쪽 벽 위 이름 (4011)
     const e = frame(p[5], p[6], [0, 1]);
