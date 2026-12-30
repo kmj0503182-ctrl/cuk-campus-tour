@@ -12,6 +12,7 @@ import { CHURCH_SQUARE } from "./access-details";
 import { onCobble } from "./access-details";
 import { ANDREA_GAP, DECK_BENCHES, andreaClear, forecourtDrop } from "./andrea";
 import { SeasonEvents } from "./season-events";
+import { Cats } from "./cats";
 import { BRIDGE } from "./glass-bridge";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
@@ -342,6 +343,7 @@ export class CampusScene {
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
   private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
+  private cats!: Cats; // 비르투스관·다솔관 길의 고양이 두 마리
   private leafy: [number, number, number, number, number][] = []; // 낙엽수 잎 덩어리
   private needles: Needle[] = []; // 소나무 잎 덩어리
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
@@ -502,6 +504,8 @@ export class CampusScene {
     this.seasons = new Seasons(this.scene, lowEnd, this.reduced);
     this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.marker]);
     this.seasons.patch();
+    // 움직이는 고양이는 비침 효과와 계절 색을 입힌 뒤에 넣어요(눈이나 잔디색에 물들지 않게)
+    this.cats = new Cats(this.scene, (x, z) => this.surfaceY(x, z), this.reduced);
 
     // 정문 바깥에서 캠퍼스를 바라보며 시작
     const start = frontPoint(BUILDINGS[0]);
@@ -3773,6 +3777,7 @@ export class CampusScene {
 
     this.seasons.update(dt, this.controls.target);
     this.events?.update(t);
+    this.cats.update(dt, t, this.avatar.position);
     // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
     const turning = !this.fp && this.controls.moving;
     this.seeThrough.update(dt, this.camera, this.avatar.position, this.renderer, !this.fp, this.reduced, turning);
