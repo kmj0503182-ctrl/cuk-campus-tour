@@ -47,9 +47,9 @@ export function buildGlassBridge(kit: FacadeKit, t: DetailTools) {
         cube("#A6A49B", x, top - 1.3, z + 0.15, 0.06, 1.285, 0.31);
       }
     ctx.flats.push({ poly: [[x0, path.z0], [x1, path.z0], [x1, path.z1], [x0, path.z1]], y: at });
-    block(-39.78, -39.7, 29.2, 33.3);
+    block(-39.78, -39.7, 29.2, 34.3);
     // 돌길 옆 세로 살 손잡이
-    for (let z = 29.2; z < 33.3; z += 0.22) {
+    for (let z = 29.2; z < 34.2; z += 0.22) {
       const h = at(-39.76, z);
       cube(rail, -39.74, h - 0.1, z, 0.025, 0.62, 0.025);
       cube(rail, -39.74, h + 0.5, z + 0.11, 0.05, 0.05, 0.24);
@@ -135,8 +135,9 @@ export function buildGlassBridge(kit: FacadeKit, t: DetailTools) {
             box(f, "#6F868D", u, h + 0.06, 0.095, 0.5, 0.7, 0.03);
           }
     });
-    // 둥근 금속 지붕 아래 옆문: 뒷문과 같은 공간이고 컨벤션센터 엘리베이터와 이어져요
-    const [x0, x1, z0, z1] = [-39.5, -37.75, 33.45, 35.2];
+    // 둥근 금속 지붕 아래 옆문: 뒷문과 같은 공간이고 컨벤션센터 엘리베이터와 이어져요.
+    // 뒷문 벽보다 안쪽으로 한 칸 남짓 물러나 있고, 문 앞에 계단이 없어요 (사용자 확인)
+    const [x0, x1, z0, z1] = [-39.5, -37.6, 34.3, 35.2];
     const lo = ground(-38.6, 34) - 0.4;
     const eave = y + 1.72; // 컨벤션센터 지붕보다 낮게
     plate(dark, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], lo, eave);

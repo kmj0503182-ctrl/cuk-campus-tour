@@ -415,14 +415,17 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
           }
         }
     });
-    const yard = sheet(-39.75, -31.05, 26.6, 32.75, 0.035, 0.5);
-    const p = yard.attributes.position;
-    const uv = yard.attributes.uv;
-    for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
-    yard.computeVertexNormals();
-    const mesh = new THREE.Mesh(yard, new THREE.MeshStandardMaterial({ map: brick, roughness: 0.95 }));
-    mesh.receiveShadow = true;
-    ctx.scene.add(mesh);
+    const paving = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.95 });
+    // 마당은 컨벤션센터 옆문 앞까지 턱 없이 이어져요
+    for (const yard of [sheet(-39.75, -31.05, 26.6, 32.75, 0.035, 0.5), sheet(-39.7, -37.55, 32.75, 34.32, 0.035, 0.5)]) {
+      const p = yard.attributes.position;
+      const uv = yard.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
+      yard.computeVertexNormals();
+      const mesh = new THREE.Mesh(yard, paving);
+      mesh.receiveShadow = true;
+      ctx.scene.add(mesh);
+    }
     drape("#8F9193", -42.6, -38.6, 14, 26.6, 0.03); // 문 앞 아스팔트
     arc("#8F9193", 124, 240, lip, 9.4, 0.034);
     arc("#A9AAA6", 100, rampTop, R, 7.05, 0.036); // 경사로 위쪽 바닥
