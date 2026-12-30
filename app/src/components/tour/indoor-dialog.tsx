@@ -5,6 +5,7 @@ import { INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CharacterId } from "./characters";
 import { Icon } from "./icons";
 import type { IndoorScene } from "./indoor-scene";
+import { MoveStick } from "./move-stick";
 
 // 건물 안을 걸어 보는 전체 화면 창
 export function IndoorDialog({
@@ -102,6 +103,7 @@ export function IndoorDialog({
         </p>
       )}
       <section className="ct-indoor-info" aria-label="실내 안내">
+        {state === "ready" && <MoveStick onMove={(x, y) => scene.current?.setStick(x, y)} />}
         <div role="status" aria-live="polite">
           <strong>{lying ? "간이 침대" : room?.name}</strong>
           <p>{lying ? `누워서 쉬는 중이에요. ${character === "wheel" ? "휠체어는 침대 옆에 세워 뒀어요. " : ""}다시 움직이면 일어나요.` : room?.note}</p>

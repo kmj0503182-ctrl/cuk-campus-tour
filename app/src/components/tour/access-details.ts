@@ -7,7 +7,7 @@ import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
-import { buildPhotoDetails } from "./photo-details";
+import { buildPhotoDetails, COUNSEL } from "./photo-details";
 
 type Pt = [number, number];
 export type Walkway = { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number };
@@ -428,9 +428,12 @@ export function buildAccessDetails(kit: FacadeKit) {
     block(-32.11, -31.19, 13.66, 13.79);
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
-    drape("#86A36B", -35, -17.2, 9.65, 10.75);
+    const gap: Pt = [COUNSEL.x - COUNSEL.half, COUNSEL.x + COUNSEL.half]; // 학생생활상담소 쪽 출입구 앞마당 (photo-details.ts)
+    drape("#86A36B", -35, gap[0], 9.65, 10.75);
+    drape("#86A36B", gap[1], -17.2, 9.65, 10.75);
     for (let k = 0; k < 11; k++) {
       const x = -34.2 + k * 1.6;
+      if (x > gap[0] - 0.9 && x < gap[1] + 0.3) continue;
       tree(x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14);
       for (const o of [0, 0.7]) {
         const r = new THREE.DodecahedronGeometry(0.2 + rand(k + o * 9) * 0.08, 0);
@@ -439,7 +442,8 @@ export function buildAccessDetails(kit: FacadeKit) {
         put(k % 2 ? "#A9A79E" : "#96958D", r);
       }
     }
-    block(-35, -17.2, 9.6, 10.85);
+    block(-35, gap[0], 9.6, 10.85);
+    block(gap[1], -17.2, 9.6, 10.85);
     flush(null);
   }
 

@@ -23,6 +23,7 @@ import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Caution, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
+import { MoveStick } from "./move-stick";
 import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
@@ -489,23 +490,28 @@ export function TourApp() {
         )}
       </div>
 
-      {firstPerson && status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
-
       <p className="ct-legend">
         <span aria-hidden="true" /> 노란 길은 급한 경사로예요 (전동휠체어 권장)
       </p>
 
       <div className="ct-bottom">
+        {status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
         <div className="ct-dock-row">
           <div className="ct-dock">
-            <button type="button" className="ct-write-btn" onClick={() => setDialog("browse")}>
-              <Icon kind="note" size={20} /> 메모 구경하기 &amp; 남기기
+            <button type="button" className="ct-dock-btn ct-write-btn" onClick={() => setDialog("browse")}>
+              <Icon kind="note" size={20} />
+              <span>
+                메모<span className="ct-long"> 구경하기 &amp; 남기기</span>
+              </span>
               <span className="ct-count" aria-label={`걸린 메모 ${memos.length}개`}>
                 {memos.length}
               </span>
             </button>
             <button type="button" className="ct-dock-btn ct-map-btn" onClick={() => setDialog("map")}>
-              <Icon kind="map" size={20} /> 전체 지도
+              <Icon kind="map" size={20} />
+              <span>
+                <span className="ct-long">전체 </span>지도
+              </span>
             </button>
             <button type="button" className="ct-dock-btn" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
               <Icon kind="camera" size={20} /> 인증샷
@@ -518,7 +524,7 @@ export function TourApp() {
                 aria-controls="ct-menu"
                 onClick={() => setMenuOpen((v) => !v)}
               >
-                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : "꾸미기·설정"}
+                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span><span className="ct-long">꾸미기·</span>설정</span>}
               </button>
               {/* 하나를 고르면 접혀요 */}
               <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기와 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
@@ -684,52 +690,6 @@ export function TourApp() {
       <div className="ct-toast" role="status" aria-live="polite">
         {toast}
       </div>
-    </div>
-  );
-}
-
-// 1인칭에서 손가락으로 움직이는 막대(터치 화면에서만 보여요)
-function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const active = useRef<number | null>(null);
-  const move = useRef(onMove);
-  move.current = onMove;
-  useEffect(() => () => move.current(0, 0), []);
-  const set = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const half = r.width / 2;
-    let x = (e.clientX - r.left - half) / (half * 0.7);
-    let y = (e.clientY - r.top - half) / (half * 0.7);
-    const len = Math.hypot(x, y);
-    if (len > 1) {
-      x /= len;
-      y /= len;
-    }
-    setKnob({ x, y });
-    move.current(len < 0.15 ? 0 : x, len < 0.15 ? 0 : -y);
-  };
-  const end = () => {
-    active.current = null;
-    setKnob({ x: 0, y: 0 });
-    move.current(0, 0);
-  };
-  return (
-    <div
-      className="ct-stick"
-      aria-hidden="true"
-      onPointerDown={(e) => {
-        active.current = e.pointerId;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        set(e);
-      }}
-      onPointerMove={(e) => {
-        if (active.current === e.pointerId) set(e);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onLostPointerCapture={end}
-    >
-      <span style={{ transform: `translate(${knob.x * 34}px, ${knob.y * 34}px)` }} />
     </div>
   );
 }
@@ -1167,7 +1127,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
       <dl className="ct-help-list">
         <div>
           <dt>걷기</dt>
-          <dd>바닥을 누르면 걸어가요. PC는 방향키도 돼요.</dd>
+          <dd>바닥을 누르면 걸어가요. PC는 방향키나 WASD로, 휴대폰은 동그란 막대를 끌어서 걸어가요.</dd>
         </div>
         <div>
           <dt>둘러보기</dt>
@@ -1187,7 +1147,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>꾸미기·설정</dt>
-          <dd>캐릭터, 옷, 1인칭, 글씨 크기를 바꿔요. 계절 음악과 흩날리는 꽃잎·낙엽·눈도 켜고 꺼요.</dd>
+          <dd>캐릭터, 옷, 1인칭, 계절 음악, 꽃잎·낙엽·눈 날림, 글씨 크기를 바꿔요.</dd>
         </div>
       </dl>
       <button type="button" className="ct-help-close" onClick={onClose}>
