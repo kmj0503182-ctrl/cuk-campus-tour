@@ -24,7 +24,8 @@ export const BAMBINO = { deck: 9.62, path: [-18.95, -17.2] as Pt };
 export const COUNSEL = { x: -28.8, half: 1.9 };
 
 // 스동 단상과 흡연구역 사이: 단상 쪽 땅이 한 단 높아요 (4182). edge = 턱이 지는 줄의 z, lift = 원래 땅에서 돋운 높이
-const BANK = { x: [-3.2, -2.1, 7.5, 9] as const, deep: 3, high: 0.24 };
+// 높이 1.5m는 사용자 확인(2026-12-30)
+const BANK = { x: [-3.2, -2.45, 7.5, 9] as const, deep: 4, high: 0.5 };
 const bankEdge = (x: number) => (x < 4.2 ? 16.28 + (x - 1.4) * 0.577 : 17.9 + (x - 4.2) * 0.22);
 const bankLift = (x: number, z: number) => {
   const ease = (t: number) => {
@@ -32,7 +33,7 @@ const bankLift = (x: number, z: number) => {
     return k * k * (3 - 2 * k);
   };
   const [a, b, c, d] = BANK.x;
-  return BANK.high * ease((x - a) / (b - a)) * ease((d - x) / (d - c)) * ease((BANK.deep - (bankEdge(x) - z)) / (BANK.deep - 1.2));
+  return BANK.high * ease((x - a) / (b - a)) * ease((d - x) / (d - c)) * ease((BANK.deep - (bankEdge(x) - z)) / (BANK.deep - 1.2)) * ease(Math.hypot(Math.max(0, x + 0.6), Math.max(0, z - 12.9)) / 0.9); // 끝은 안내판 화단 앞에서 땅과 만나게
 };
 
 export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
@@ -498,8 +499,8 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     }
     const y = (x: number, z: number) => ground(x, z) + bankLift(x, z);
     const strip = (x0: number, x1: number, d0: number, d1: number): Pt[] => [[x0, bankEdge(x0) - d0], [x1, bankEdge(x1) - d0], [x1, bankEdge(x1) - d1], [x0, bankEdge(x0) - d1]];
-    // 돌계단: 흡연구역 왼쪽 긴 의자 옆에서 세 단
-    const s = { x: -1.5, half: 0.45, run: 0.2, n: 3 };
+    // 돌계단: 흡연구역 왼쪽 긴 의자 옆에서 올라가요. 단 수는 높이에 맞춘 어림이에요
+    const s = { x: -1.75, half: 0.6, run: 0.13, n: 8 };
     const n: Pt = SMOKING_YARD.facing;
     const w: Pt = [n[1], -n[0]];
     const at = (a: number, o: number): Pt => [s.x + w[0] * a + n[0] * o, bankEdge(s.x) + w[1] * a + n[1] * o];
@@ -514,19 +515,29 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       put(k % 2 ? "#A9A69C" : "#B7B4AA", b);
       ctx.flats.push({ poly, y: h, step: true });
     }
+    // 계단 양옆 돌 소맷돌
+    for (const e of [-1, 1])
+      for (let k = 0; k < s.n; k++) {
+        const [x, z] = at(e * (s.half + 0.07), (k + 0.5) * s.run);
+        const h = base + ((top - base) * (s.n - k)) / (s.n + 1) + 0.05;
+        cube("#8F8C83", x, base - 0.2, z, 0.17, h - base + 0.2, 0.17);
+        if (k < s.n - 2) block(x - 0.05, x + 0.05, z - 0.05, z + 0.05);
+      }
     // 바위로 막힌 턱. 돌계단 자리와 낮아지는 양 끝만 지나갈 수 있어요
-    for (const [x0, x1] of [[-2.6, s.x - 0.5], [s.x + 0.55, 1.4], [1.4, 4.2], [4.2, 8.2]] as Pt[]) {
+    for (const [x0, x1] of [[-2.9, s.x - 0.6], [s.x + 0.6, 1.4], [1.4, 4.2], [4.2, 8.6]] as Pt[]) {
       ctx.flats.push({ poly: strip(x0, x1, 0, 0.35), y, step: true });
       ctx.props.push(strip(x0, x1, -0.1, 0.3));
     }
-    ctx.flats.push({ poly: strip(s.x - 0.5, s.x + 0.55, 0, 0.35), y, step: true });
-    ctx.flats.push({ poly: [[xa, bankEdge(xa)], [4.2, bankEdge(4.2)], [xb, bankEdge(xb)], [xb, 16.6], [2.72, 14.22], [2.6, 14], [xa, bankEdge(xa) - BANK.deep]], y });
-    for (let k = 0; k < 24; k++) {
-      const x = -2.5 + k * 0.46;
-      if (x > 8.2 || Math.abs(x - s.x - 0.02) < 0.62) continue;
-      rock(x, bankEdge(x) - 0.08 - rand(k) * 0.12, 0.14 + rand(k + 40) * 0.1, k, bankLift(x, bankEdge(x)) * 0.45);
+    ctx.flats.push({ poly: strip(s.x - 0.6, s.x + 0.6, 0, 0.35), y, step: true });
+    ctx.flats.push({ poly: [[xa, bankEdge(xa)], [4.2, bankEdge(4.2)], [xb, bankEdge(xb)], [xb, 16.6], [2.72, 14.22], [2.95, 13.2], [xa, bankEdge(xa) - BANK.deep]], y, step: true }); // 비탈이 가팔라 휠체어는 돌아가요
+    for (let k = 0; k < 50; k++) {
+      // 위아래 두 줄로 쌓인 바위
+      const row = k % 2;
+      const x = -2.8 + k * 0.23;
+      if (x > 8.5 || Math.abs(x - s.x) < 0.8) continue;
+      rock(x, bankEdge(x) + (row ? -0.1 : 0.06) - rand(k) * 0.08, 0.17 + rand(k + 40) * 0.1, k, bankLift(x, bankEdge(x)) * (row ? 0.72 : 0.12));
     }
-    for (const [x, d, r] of [[-0.45, 0.55, 0.32], [0.2, 0.75, 0.28], [-2.35, 0.45, 0.28], [3.9, 0.6, 0.3], [5.4, 0.55, 0.34], [6.9, 0.55, 0.3]]) {
+    for (const [x, d, r] of [[-0.45, 0.55, 0.32], [0.2, 0.75, 0.28], [3.9, 0.6, 0.3], [5.4, 0.55, 0.34], [6.9, 0.55, 0.3]]) {
       const z = bankEdge(x) - d;
       const b = new THREE.IcosahedronGeometry(r, 0);
       b.translate(x, y(x, z) + r * 0.6, z);

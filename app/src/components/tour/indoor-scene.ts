@@ -34,6 +34,7 @@ export class IndoorScene {
   private solids: Box[] = [];
   private path: V2[] = [];
   private keys = new Set<string>();
+  private stick = { x: 0, y: 0 };
   private marker: THREE.Mesh;
   private spotLabels: CSS2DObject[] = [];
   private tags: CSS2DObject[] = [];
@@ -67,7 +68,7 @@ export class IndoorScene {
     el.style.touchAction = "none";
     this.labels.domElement.className = "ct-indoor-labels";
     container.append(el, this.labels.domElement);
-    this.fit = new LabelFit(container, ".ct-indoor-head > *, .ct-indoor-info");
+    this.fit = new LabelFit(container, ".ct-indoor-head > *, .ct-indoor-info, .ct-indoor .ct-stick");
 
     this.scene.background = new THREE.Color("#E9EEF3");
     this.scene.add(new THREE.HemisphereLight("#ffffff", "#D9CDBD", 2.1));
@@ -555,6 +556,17 @@ export class IndoorScene {
     else this.toBed(Math.floor(i / 2)); // 침대마다 매트와 베개 둘
   };
 
+  // 휴대폰 이동 막대: x 오른쪽 +, y 앞 + (-1~1)
+  setStick(x: number, y: number) {
+    this.stick = { x, y };
+    if (!this.pushing) return;
+    this.path = [];
+    this.bedGoal = -1;
+  }
+  private get pushing() {
+    return this.keys.size > 0 || this.stick.x !== 0 || this.stick.y !== 0;
+  }
+
   private onKeyDown = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (!["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) return;
@@ -582,15 +594,15 @@ export class IndoorScene {
     let mx = 0;
     let mz = 0;
     if (this.lying) {
-      if (!this.keys.size) this.lying.ready = true;
+      if (!this.pushing) this.lying.ready = true;
       else if (this.lying.ready) this.getUp();
     }
     if (this.lying) {
       // 누워 있는 동안에는 움직이지 않아요
-    } else if (this.keys.size) {
+    } else if (this.pushing) {
       const has = (a: string, b: string) => (this.keys.has(a) || this.keys.has(b) ? 1 : 0);
-      const f = has("w", "arrowup") - has("s", "arrowdown");
-      const s = has("d", "arrowright") - has("a", "arrowleft");
+      const f = has("w", "arrowup") - has("s", "arrowdown") + this.stick.y;
+      const s = has("d", "arrowright") - has("a", "arrowleft") + this.stick.x;
       const yaw = this.controls.yaw;
       mx = s * Math.cos(yaw) - f * Math.sin(yaw);
       mz = -s * Math.sin(yaw) - f * Math.cos(yaw);
@@ -602,7 +614,7 @@ export class IndoorScene {
     const len = Math.hypot(mx, mz);
     let walking = false;
     if (len > 0.001) {
-      const go = this.keys.size ? step : Math.min(step, len);
+      const go = this.keys.size ? step : this.pushing ? step * Math.max(0.35, Math.min(1, len)) : Math.min(step, len);
       mx *= go / len;
       mz *= go / len;
       const free = !this.blocked(p.x, p.z);

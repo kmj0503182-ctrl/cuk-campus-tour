@@ -23,6 +23,7 @@ import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Caution, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
+import { MoveStick } from "./move-stick";
 import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
 import { developPhoto, type Photo } from "./photo";
@@ -683,52 +684,6 @@ export function TourApp() {
       <div className="ct-toast" role="status" aria-live="polite">
         {toast}
       </div>
-    </div>
-  );
-}
-
-// 손가락으로 끌어서 걷는 동그란 막대(터치 화면에서만 보여요)
-function MoveStick({ onMove }: { onMove: (x: number, y: number) => void }) {
-  const [knob, setKnob] = useState({ x: 0, y: 0 });
-  const active = useRef<number | null>(null);
-  const move = useRef(onMove);
-  move.current = onMove;
-  useEffect(() => () => move.current(0, 0), []);
-  const set = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const half = r.width / 2;
-    let x = (e.clientX - r.left - half) / (half * 0.7);
-    let y = (e.clientY - r.top - half) / (half * 0.7);
-    const len = Math.hypot(x, y);
-    if (len > 1) {
-      x /= len;
-      y /= len;
-    }
-    setKnob({ x, y });
-    move.current(len < 0.15 ? 0 : x, len < 0.15 ? 0 : -y);
-  };
-  const end = () => {
-    active.current = null;
-    setKnob({ x: 0, y: 0 });
-    move.current(0, 0);
-  };
-  return (
-    <div
-      className="ct-stick"
-      aria-hidden="true"
-      onPointerDown={(e) => {
-        active.current = e.pointerId;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        set(e);
-      }}
-      onPointerMove={(e) => {
-        if (active.current === e.pointerId) set(e);
-      }}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onLostPointerCapture={end}
-    >
-      <span style={{ transform: `translate(${knob.x * 38}px, ${knob.y * 38}px)` }} />
     </div>
   );
 }

@@ -786,6 +786,14 @@
 /* 태블릿에서는 왼쪽 건물 목록과 범례를 비켜서 */
 @media (min-width: 900px) { .ct-root .ct-stick { left: 282px; bottom: calc(100% + 72px); } }
 
+/* 실내에서는 아래 안내판 바로 위 */
+.ct-root .ct-indoor .ct-stick { left: 4px; bottom: calc(100% + 12px); }
+/* 가로로 눕힌 휴대폰의 실내: 안내판 왼쪽 */
+@media (pointer: coarse) and (max-height: 480px) {
+  .ct-indoor .ct-indoor-info { left: auto; right: 12px; translate: none; width: min(640px, calc(100vw - 144px)); }
+  .ct-root .ct-indoor .ct-stick { left: auto; right: calc(100% + 12px); bottom: 4px; }
+}
+
 .ct-toast { width: max-content; max-width: calc(100vw - 32px); }
 .ct-toast:not(:empty) { text-align: center; line-height: 1.4; word-break: keep-all; border-radius: 20px; }
 
