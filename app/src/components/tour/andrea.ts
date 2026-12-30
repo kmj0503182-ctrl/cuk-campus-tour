@@ -11,7 +11,7 @@ type Pt = [number, number];
 export const ANDREA_GAP = { x: [-27.6, -21.6] as Pt, floors: 2 };
 // 나무 데크의 왼쪽·오른쪽 가장자리 [z, x]
 const LEFT: Pt[] = [[14.75, -27.6], [21.55, -27.6], [24.7, -30.4], [25.3, -31], [30.5, -31], [33.5, -29.6]];
-const RIGHT: Pt[] = [[14.75, -21.6], [20.95, -21.6], [21.05, -18.4], [21.1, -15.6], [26.7, -14.2], [33.5, -13.8]];
+const RIGHT: Pt[] = [[14.75, -21.6], [20.95, -21.6], [21.05, -18.4], [21.1, -14.4], [24.2, -13.55], [24.4, -14.36], [26.7, -14.2], [33.5, -13.8]];
 const edgeAt = (e: Pt[], z: number) => {
   let i = 1;
   while (i < e.length - 1 && z > e[i][0]) i++;
@@ -21,8 +21,26 @@ const edgeAt = (e: Pt[], z: number) => {
 // 데크와 둘레 화단: 자동으로 심는 나무가 들어오지 않아요
 export const andreaClear = (x: number, z: number) =>
   (z > 14 && z < 34.6 && x > edgeAt(LEFT, z) - 1 && x < edgeAt(RIGHT, z) + 2.6) || (z >= 34.6 && z < 42 && x > -30 && x < -12.4) || (x > -42 && x < -31 && z > 22 && z < 34);
-// 데크 남쪽 가장자리의 긴 의자 [x, z, 방향]
-export const DECK_BENCHES: [number, number, number][] = [[-28.2, 32.7, Math.PI], [-25.4, 32.7, Math.PI], [-20, 32.7, Math.PI], [-17.2, 32.7, Math.PI], [-15.9, 24.3, -Math.PI / 2], [-19.2, 21.9, 0]];
+// 데크 남쪽 가장자리의 긴 의자 [x, z, 방향]. 흉상과 나란한 의자는 솔밭을 바라봐요 (사진 4219, 사용자 확인)
+export const DECK_BENCHES: [number, number, number][] = [[-28.2, 32.15, 0], [-25.4, 32.15, 0], [-20, 32.15, 0], [-17.2, 32.15, 0], [-15.9, 24.3, -Math.PI / 2], [-19.2, 21.9, 0]];
+
+// 김수환관 쪽 출입구 앞(사진 4141·4221~4223): 문 앞 돌바닥이 길보다 낮아, 길에서는 둥근 계단으로 내려가고
+// 붉은 마당에서는 경사로로 내려가요. 각도는 둥근 벽의 가운데에서 잰 값(도)이에요
+const ARC = { o: [-32.9, 19.9] as Pt, R: 5.36, tread: 6.76, lip: 7.3, rampTop: 122, rampEnd: 160, end: 231 };
+const arcAt = (deg: number, r: number): Pt => [ARC.o[0] + Math.cos((deg * Math.PI) / 180) * r, ARC.o[1] + Math.sin((deg * Math.PI) / 180) * r];
+// 낮은 돌바닥 위로 원래 땅이 솟지 않게 그 밑의 땅 면만 내려요. gap = 땅 면 한 칸의 크기
+export const forecourtDrop = (x: number, z: number, gap: number) => {
+  const [dx, dz] = [x - ARC.o[0], z - ARC.o[1]];
+  if (Math.hypot(dx, dz) > ARC.lip + gap) return 0;
+  const deg = (Math.atan2(dz, dx) * 180) / Math.PI;
+  const d = deg < 0 ? deg + 360 : deg;
+  // 옆벽 너머로는 벽 안쪽만 조금 더 내려서, 바깥 도로 면은 그대로 둬요
+  const end = ARC.end + (Math.hypot(dx, dz) < ARC.tread ? 10 : 0);
+  return d > ARC.rampTop && d < end ? 0.5 : 0;
+};
+
+// 마리아관 마루광장 쪽 출입구(사진 4218): 두 단 높은 돌길, 데크 쪽 계단(왼쪽)과 나무 경사로(오른쪽)
+const MARIA_WAY = { lift: 0.22, north: 15.45, south: 21.2, split: -16.05, ramp: { x: -15.35, half: 0.58, end: 23 } };
 
 export function buildAndrea(kit: FacadeKit, t: DetailTools) {
   const { ctx, put, flush, frame, box, cube, curtain, door, sign, solid, ring } = kit;
@@ -44,6 +62,93 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       ctx.needles.push({ at: [x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s], r: r * 1.15 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: 1300 + k });
     });
     ctx.post(x, z, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
+  };
+  // 청동 흉상 (사진 4214·4217·4219): 짧은 머리, 로만 칼라 옷깃, 팔 없이 끊긴 어깨. 윤나는 검은 돌 받침. 앞 = -z(데크 쪽)
+  const bust = (x: number, y: number, z: number) => {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    group.rotation.y = Math.PI; // 아래 모양은 앞이 +z
+    const stone = new THREE.MeshStandardMaterial({ color: "#191B1F", roughness: 0.18, metalness: 0.15 });
+    const bronze = new THREE.MeshStandardMaterial({ color: "#5C7F70", roughness: 0.55, metalness: 0.25 });
+    const dark = new THREE.MeshStandardMaterial({ color: "#3A5449", roughness: 0.65, metalness: 0.2 });
+    const add = (g: THREE.BufferGeometry, m: THREE.Material) => {
+      const mesh = new THREE.Mesh(g, m);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    };
+    const part = (m: THREE.Material, w: number, h: number, d: number, px: number, py: number, pz: number, rz = 0, rx = 0) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.rotateX(rx);
+      g.rotateZ(rz);
+      g.translate(px, py, pz);
+      add(g, m);
+    };
+    const ball = (m: THREE.Material, rx: number, ry: number, rz: number, px: number, py: number, pz: number) => {
+      const g = new THREE.SphereGeometry(1, 18, 14);
+      g.scale(rx, ry, rz);
+      g.translate(px, py, pz);
+      add(g, m);
+    };
+    // 가로로 자른 타원 [높이, 반너비, 반두께, 앞뒤 치우침]을 이어 만든 몸
+    const loft = (m: THREE.Material, rows: [number, number, number, number][], square: number) => {
+      const seg = 28;
+      const pos: number[] = [];
+      const idx: number[] = [];
+      const pw = (v: number) => Math.sign(v) * Math.abs(v) ** square;
+      rows.forEach(([h, w, d, off], r) => {
+        for (let k = 0; k < seg; k++) {
+          const a = (k / seg) * Math.PI * 2;
+          pos.push(pw(Math.cos(a)) * w, h, off + pw(Math.sin(a)) * d);
+          if (!r) continue;
+          const [p, q] = [r * seg + k, r * seg + ((k + 1) % seg)];
+          idx.push(p - seg, p, q - seg, q - seg, p, q);
+        }
+      });
+      const c = pos.length / 3;
+      pos.push(0, rows[rows.length - 1][0], rows[rows.length - 1][3]);
+      for (let k = 0; k < seg; k++) idx.push(c - seg + k, c, c - seg + ((k + 1) % seg));
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      add(g, m);
+    };
+    part(stone, 0.72, 0.04, 0.68, 0, 0.02, 0);
+    part(stone, 0.58, 1, 0.54, 0, 0.54, 0);
+    const T = 1.04; // 받침 윗면
+    loft(bronze, [[T, 0.24, 0.17, 0], [T + 0.08, 0.255, 0.18, 0], [T + 0.2, 0.275, 0.19, 0.01], [T + 0.3, 0.285, 0.18, 0.005], [T + 0.36, 0.27, 0.16, 0], [T + 0.4, 0.22, 0.135, -0.005], [T + 0.43, 0.14, 0.11, -0.005], [T + 0.46, 0.09, 0.09, 0]], 0.82);
+    // 앞섶과 옷깃
+    part(dark, 0.012, 0.3, 0.02, 0, T + 0.2, 0.196, 0, -0.03);
+    for (const s of [-1, 1]) part(bronze, 0.045, 0.3, 0.03, s * 0.075, T + 0.22, 0.188, s * 0.16, -0.05);
+    for (const s of [-1, 1]) part(dark, 0.012, 0.2, 0.02, s * 0.215, T + 0.14, 0.13, -s * 0.06);
+    const collar = new THREE.CylinderGeometry(0.083, 0.098, 0.075, 20);
+    collar.translate(0, T + 0.475, 0);
+    add(collar, bronze);
+    part(dark, 0.05, 0.05, 0.012, 0, T + 0.478, 0.09);
+    // 목, 머리, 턱
+    loft(bronze, [[T + 0.48, 0.07, 0.075, 0], [T + 0.54, 0.07, 0.08, 0.008], [T + 0.575, 0.085, 0.105, 0.022], [T + 0.62, 0.105, 0.125, 0.018], [T + 0.68, 0.116, 0.134, 0.01], [T + 0.74, 0.116, 0.136, 0.002], [T + 0.79, 0.103, 0.124, -0.006], [T + 0.825, 0.075, 0.092, -0.01], [T + 0.845, 0.035, 0.045, -0.012]], 0.94);
+    // 얼굴: 눈썹뼈, 눈, 코, 광대, 입, 귀
+    for (const s of [-1, 1]) {
+      part(bronze, 0.062, 0.018, 0.03, s * 0.044, T + 0.728, 0.126, -s * 0.08);
+      ball(dark, 0.024, 0.013, 0.012, s * 0.043, T + 0.705, 0.131);
+      part(bronze, 0.046, 0.008, 0.012, s * 0.043, T + 0.713, 0.138, -s * 0.05);
+      ball(bronze, 0.032, 0.026, 0.02, s * 0.058, T + 0.665, 0.115);
+      ball(bronze, 0.016, 0.036, 0.024, s * 0.118, T + 0.69, 0.002);
+      ball(dark, 0.006, 0.02, 0.012, s * 0.131, T + 0.69, 0.006);
+    }
+    part(bronze, 0.022, 0.07, 0.034, 0, T + 0.69, 0.144, 0, -0.22);
+    ball(bronze, 0.022, 0.014, 0.018, 0, T + 0.66, 0.152);
+    part(dark, 0.054, 0.007, 0.012, 0, T + 0.626, 0.14);
+    ball(bronze, 0.028, 0.008, 0.012, 0, T + 0.616, 0.139);
+    ball(bronze, 0.036, 0.022, 0.02, 0, T + 0.588, 0.118);
+    // 짧게 넘긴 머리
+    const hair = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    hair.scale(0.121, 0.115, 0.14);
+    hair.rotateX(-0.42);
+    hair.translate(0, T + 0.742, -0.01);
+    add(hair, dark);
+    ctx.scene.add(group);
   };
   const maple = (x: number, z: number, s: number) => {
     const y = ground(x, z);
@@ -100,7 +205,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
 
   // 데크와 건물·마당 사이를 잇는 돌바닥
   put("#A9A7A0", sheet(-39.75, -28.6, 21.4, 34.3, 0.02, 0.4));
-  put("#A9A7A0", sheet(-18.8, -13.9, 14.6, 22.2, 0.02, 0.4));
+  put("#A9A7A0", sheet(-18.8, -13.9, 14.6, 21.2, 0.02, 0.4));
   flush(null);
 
   // ===== 필로티: 짙은 천장, V자 기둥, 네모 기둥 =====
@@ -181,38 +286,105 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
   // ===== 데크 둘레: 남쪽 솔밭, 마리아관 앞 화단, 검은 받침 위 흉상 =====
   {
     drape("#97AE6E", -29.5, -13, 33.55, 41.3, 0.03);
-    for (let z = 21.6; z < 33.5; z += 0.8) {
+    for (let z = 24.4; z < 33.5; z += 0.8) {
       const x = edgeAt(RIGHT, z + 0.4);
       put("#97AE6E", sheet(x + 0.05, x + 1.5, z, z + 0.8, 0.04));
     }
     [[-28.6, 34.6, 0.95], [-26.4, 35.4, 1.1], [-24.6, 34.5, 0.9], [-22.9, 35.8, 1.15], [-19.2, 34.7, 1.05], [-16.9, 35.6, 1.1], [-14.8, 34.8, 0.95], [-27.4, 37.6, 1.05], [-20.8, 37.4, 1.1], [-24.4, 38.6, 1], [-17.8, 38.4, 0.95]].forEach(([x, z, s], k) => pine(x, z, s, k));
     [[-21.2, 34.9, 1.1], [-15.2, 37.5, 1.1], [-13.1, 23.6, 0.8], [-12.9, 27.8, 0.85], [-12.8, 31.6, 0.8]].forEach(([x, z, s]) => maple(x, z, s));
-    for (let z = 22.4; z < 33; z += 0.95) bush(edgeAt(RIGHT, z) + 0.45, z, 0.27, "#6F8F4C");
-    // 난간
-    for (let x = -29.4; x < -14; x += 1.1) {
+    for (let z = 24.8; z < 33; z += 0.95) bush(edgeAt(RIGHT, z) + 0.45, z, 0.27, "#6F8F4C");
+    // 난간. 마리아관 벽까지 이어서 솔밭 비탈로 새는 틈이 없게 해요
+    for (let x = -29.4; x < -12.5; x += 1.1) {
       const y = ground(x + 0.55, 33.45);
       for (const h of [0.3, 0.52]) cube("#6B6F70", x + 0.55, y + h, 33.45, 1.12, 0.03, 0.03);
       cube("#6B6F70", x, y, 33.45, 0.05, 0.56, 0.05);
     }
-    block(-29.5, -13.9, 33.4, 33.5);
+    block(-29.5, -12.2, 33.4, 33.5);
     const [sx, sz] = [-22.6, 32.6];
     const y = ground(sx, sz) + 0.05;
-    cube("#1F2123", sx, y, sz, 0.62, 0.95, 0.56);
-    const chest = new THREE.SphereGeometry(0.24, 10, 8);
-    chest.scale(1.1, 0.85, 0.7);
-    chest.translate(sx, y + 1.08, sz);
-    put("#4F5A50", chest);
-    const head = new THREE.SphereGeometry(0.14, 10, 8);
-    head.scale(0.9, 1.15, 1);
-    head.translate(sx, y + 1.4, sz);
-    put("#4F5A50", head);
-    block(sx - 0.31, sx + 0.31, sz - 0.28, sz + 0.28);
+    bust(sx, y, sz);
+    block(sx - 0.36, sx + 0.36, sz - 0.34, sz + 0.34);
     flush(null);
   }
 
+  // ===== 마리아관의 마루광장 쪽 출입구 (4218·4219) =====
+  {
+    const { lift: L, north, south, split, ramp } = MARIA_WAY;
+    const wallX = (z: number) => -15.7 + ((z - 14.8) * 3.28) / 11.94; // 마리아관 서쪽 벽
+    const top = sheet(-18.7, wallX(south) + 0.1, north, south, L, 0.4);
+    put("#B5B6B2", top);
+    // 마루광장 바닥과 겹치는 자리에서는 이쪽 높이를 먼저 써요
+    ctx.platforms.unshift({ poly: [[-18.8, north], [wallX(north) + 0.2, north], [wallX(south) + 0.2, south], [-18.8, south]], lift: L });
+    // 데크 쪽 짙은 돌계단 두 단
+    const w = (split + 18.6) / 15;
+    for (let k = 0; k < 15; k++) {
+      const x = -18.6 + (k + 0.5) * w;
+      const y = ground(x, south);
+      cube("#4E5256", x, y - 0.1, south + 0.04, w, L + 0.1, 0.1);
+      cube("#5C6064", x, y - 0.1, south + 0.22, w, L / 2 + 0.12, 0.32);
+      cube("#777B7E", x, y + L, south + 0.07, w, 0.006, 0.03);
+    }
+    ctx.platforms.unshift({ poly: t.rect(-18.7, split, south, south + 0.08), lift: L, step: true }, { poly: t.rect(-18.7, split, south + 0.08, south + 0.38), lift: L / 2 + 0.02, step: true });
+    // 오른쪽 나무 경사로
+    const n = 14;
+    for (let k = 0; k < n; k++) {
+      const z = south + ((ramp.end - south) * (k + 0.5)) / n;
+      const y = ground(ramp.x, z) + L + ((0.05 - L) * (k + 0.5)) / n;
+      cube(k % 2 ? "#8E4C3C" : "#96523F", ramp.x, y - 0.2, z, ramp.half * 2, 0.2, (ramp.end - south) / n - 0.012);
+      for (const s of [-1, 1]) cube("#6F382C", ramp.x + s * (ramp.half + 0.03), y - 0.2, z, 0.06, 0.23, (ramp.end - south) / n);
+    }
+    ctx.walkways.push({ pts: [[ramp.x, ramp.end], [ramp.x, south]], half: ramp.half, lift: 0.05, liftTo: L });
+    const m = frame([-15.7, 14.8], [-12.42, 26.74], [-1, 0]);
+    const du = m.u(wallX(18.1), 18.1);
+    const dy = ground(...m.world(du, 0.9)) + L;
+    // 짙은 유리 현관: 앞은 자동문, 옆면도 유리, 위에 두꺼운 검은 처마
+    const [hw, dp] = [0.85, 0.8];
+    box(m, "#2A2320", du, dy + DOOR_H + 0.02, dp / 2, hw * 2 + 0.12, 0.42, dp + 0.12);
+    box(m, "#1B1D1F", du, dy + 0.02, 0.03, hw * 2, DOOR_H, 0.05);
+    for (const s of [-1, 1]) {
+      box(m, "#6C8288", du + s * (hw - 0.03), dy, dp / 2, 0.04, DOOR_H + 0.04, dp - 0.06);
+      box(m, "#2450B8", du + s * (hw - 0.03), dy + 0.86, dp / 2, 0.055, 0.07, dp - 0.08);
+      for (const o of [0.05, dp - 0.05]) box(m, "#3A2E28", du + s * (hw - 0.03), dy, o, 0.08, DOOR_H + 0.04, 0.08);
+    }
+    door(m, du, dy, dp, hw * 2 - 0.1, 4, "#3A2E28");
+    solid(m, du - hw, du + hw, 0, dp + 0.05);
+    sign(m, "6 마리아관", du, dy + DOOR_H + 0.24, dp + 0.08, 0.24, "#EDEBE4");
+    // 벽을 따라 문까지 이어지는 콘크리트 턱과 가는 난간
+    const [u0, u1] = [m.u(wallX(24.2), 24.2), du].sort((p, q) => p - q);
+    const near = du < (u0 + u1) / 2 ? [du + hw, u1] : [u0, du - hw];
+    const steps = Math.round((near[1] - near[0]) / 0.5);
+    for (let k = 0; k < steps; k++) {
+      const sl = (near[1] - near[0]) / steps;
+      const u = near[0] + sl * (k + 0.5);
+      const g = ground(...m.world(u, 0.4));
+      box(m, "#A7A6A0", u, g - 0.1, 0.22, sl, L + 0.24, 0.44);
+      for (const h of [0.2, 0.42, 0.64]) box(m, "#4A4D50", u, g + L + 0.12 + h, 0.42, sl, 0.02, 0.02);
+      box(m, "#4A4D50", u - sl / 2, g + L + 0.1, 0.42, 0.035, 0.68, 0.035);
+    }
+    solid(m, near[0], near[1], 0, 0.46);
+    // 북쪽(믿음의길 쪽)은 난간과 화단으로 막혀 있어요
+    for (let x = -18; x < wallX(north) - 0.05; x += 0.4) {
+      const y = ground(x + 0.2, north) + L;
+      cube("#A7A6A0", x + 0.2, y - L - 0.1, north, 0.41, L + 0.2, 0.16);
+      for (const h of [0.26, 0.44, 0.62]) cube("#4A4D50", x + 0.2, y + h, north, 0.41, 0.02, 0.02);
+      cube("#4A4D50", x, y, north, 0.035, 0.66, 0.035);
+    }
+    block(-18.1, wallX(north) + 0.1, north - 0.08, north + 0.08);
+    // 콘크리트 턱에 붙은 길쭉한 검은 등
+    const [bx, bz] = [wallX(19.9) - 0.56, 19.9];
+    const by = ground(bx, bz) + L;
+    cube("#24272A", bx, by, bz, 0.11, 0.56, 0.11);
+    cube("#D9D6C4", bx, by + 0.56, bz, 0.1, 0.07, 0.1);
+    cube("#24272A", bx, by + 0.63, bz, 0.12, 0.05, 0.12);
+    block(bx - 0.06, bx + 0.06, bz - 0.06, bz + 0.06);
+    const [lx, lz] = m.world(du, dp + 0.2);
+    ctx.label("마리아관 출입구 · 계단 옆 나무 경사로", new THREE.Vector3(lx, dy + 2.7, lz));
+    flush("maria");
+  }
+
   // ===== 김수환관 쪽: 문 옆 경사로, 노출 콘크리트 벽, 붉은 보도블록 마당 =====
-  const [ox, oz, R] = [-32.9, 19.9, 5.36];
-  const at = (deg: number, r: number): Pt => [ox + Math.cos((deg * Math.PI) / 180) * r, oz + Math.sin((deg * Math.PI) / 180) * r];
+  const { R, tread, lip, rampTop, rampEnd } = ARC;
+  const at = arcAt;
   const face = (deg: number, w: number, r = R) => {
     const n: Pt = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
     const c = at(deg, r);
@@ -252,46 +424,154 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     mesh.receiveShadow = true;
     ctx.scene.add(mesh);
     drape("#8F9193", -42.6, -38.6, 14, 26.6, 0.03); // 문 앞 아스팔트
-    arc("#8F9193", 128, 232, 7.1, 9.2, 0.031);
-    arc("#A9AAA6", 100, 232, R, 7.05, 0.036); // 문 앞 돌바닥과 경사로
-    arc("#D2D0C8", 172, 232, 6.95, 7.1, 0.045);
+    arc("#8F9193", 124, 240, lip, 9.4, 0.034);
+    arc("#A9AAA6", 100, rampTop, R, 7.05, 0.036); // 경사로 위쪽 바닥
+
+    // 문 앞 낮은 돌바닥. 길은 남쪽으로 낮아져서 계단이 왼쪽은 세 단으로 높고 경사로 쪽은 턱 하나만큼 낮아요 (4223)
+    const Y = Math.min(ground(...at(rampEnd, lip)), ground(...at(rampEnd + 12, lip))) - 0.06;
+    const slab = (hex: string, d0: number, d1: number, r0: number, r1: number, y: (deg: number, x: number, z: number) => number) => {
+      const g = new THREE.PlaneGeometry(1, 1, Math.max(2, Math.ceil((d1 - d0) / 3)), 2);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const d = d0 + (p.getX(i) + 0.5) * (d1 - d0);
+        const [x, z] = at(d, r0 + (p.getY(i) + 0.5) * (r1 - r0));
+        p.setXYZ(i, x, y(d, x, z), z);
+      }
+      put(hex, g);
+    };
+    const sector = (d0: number, d1: number, r0: number, r1: number) => {
+      const n = Math.ceil((d1 - d0) / 3);
+      const side = (r: number) => Array.from({ length: n + 1 }, (_, i) => at(d0 + ((d1 - d0) * i) / n, r));
+      return [...side(r0), ...side(r1).reverse()];
+    };
+    const curb = (deg: number) => ground(...at(deg, lip)) + 0.034; // 길 높이
+    slab("#A3A5A3", rampEnd, ARC.end, R - 0.1, tread + 0.02, () => Y);
+    for (let d = rampEnd + 5; d < ARC.end; d += 6) slab("#8D908F", d, d + 0.25, R, tread, () => Y + 0.004); // 판석 줄눈
+    for (const r of [5.85, 6.3]) slab("#8D908F", rampEnd, ARC.end, r, r + 0.02, () => Y + 0.004);
+    const w = (lip - tread) / 3;
+    for (let d = rampEnd; d < ARC.end - 0.1; d += 3) {
+      const h = curb(d + 1.5) - Y;
+      for (let k = 0; k < 3; k++) {
+        const r = tread + w * (k + 0.5);
+        const f = face(d + 1.5, (r * 3.1 * Math.PI) / 180, r);
+        box(f, ["#A79C92", "#B7ADA3", "#CBC4B9"][k], f.len / 2, Y - 0.15, 0, f.len, 0.15 + (h * (k + 1)) / 3, w);
+        box(f, "#7F766D", f.len / 2, Y + (h * (k + 1)) / 3 - 0.008, -w / 2 - 0.003, f.len, 0.012, 0.012); // 디딤판 모서리
+      }
+      // 길가 배수 덮개와 검은 고무 매트 (4223)
+      const g = face(d + 1.5, (lip + 0.16) * 0.0505, lip + 0.16);
+      const mat = Math.floor(d / 6) % 3 === 0;
+      box(g, mat ? "#2C2E30" : "#77706A", g.len / 2, curb(d + 1.5) - 0.02, 0, g.len, 0.035, 0.2);
+    }
+    // 낮은 바닥은 땅보다 아래라 높이를 함수로 돌려줘요(숫자로 주면 땅 높이보다 낮아지지 않아요)
+    ctx.flats.push(
+      { poly: sector(rampEnd, ARC.end, R - 0.3, tread), y: () => Y },
+      { poly: sector(rampEnd, ARC.end, tread, lip + 0.02), step: true, y: (x, z) => {
+        const deg = ((Math.atan2(z - ARC.o[1], x - ARC.o[0]) * 180) / Math.PI + 360) % 360;
+        const k = Math.min(3, Math.max(1, Math.ceil((Math.hypot(x - ARC.o[0], z - ARC.o[1]) - tread) / w)));
+        return Y + ((curb(deg) - Y) * k) / 3;
+      } },
+    );
+    // 경사로: 붉은 마당 높이에서 돌바닥까지
+    const slope = (deg: number, x: number, z: number) => {
+      const k = Math.min(1, Math.max(0, (rampEnd - deg) / (rampEnd - rampTop)));
+      return Y * (1 - k) + (ground(x, z) + 0.036) * k;
+    };
+    slab("#B4B6B3", rampTop, rampEnd, R - 0.1, 7.05, slope);
+    ctx.flats.push({ poly: sector(rampTop, rampEnd, R - 0.3, 7), y: (x, z) => slope(((Math.atan2(z - ARC.o[1], x - ARC.o[0]) * 180) / Math.PI + 360) % 360, x, z) });
+    // 계단 왼쪽 끝을 막는 벽돌 옆벽 (4223)
+    {
+      const [a, b] = [at(ARC.end + 0.6, R - 0.05), at(ARC.end + 0.6, lip + 0.05)];
+      const t: Pt = [Math.sin((ARC.end * Math.PI) / 180), -Math.cos((ARC.end * Math.PI) / 180)];
+      const f = frame(a, b, t);
+      const top = ground(...b) + 0.5;
+      box(f, "#A5523F", f.len / 2, Y - 0.15, 0, f.len, top - Y + 0.15, 0.16);
+      for (let k = 1; k * 0.12 < top - Y; k++) box(f, "#8C4433", f.len / 2, Y + k * 0.12, 0, f.len + 0.004, 0.012, 0.168);
+      box(f, "#C9C7BF", f.len / 2, top, 0, f.len + 0.06, 0.05, 0.22);
+      solid(f, 0, f.len, -0.08, 0.08);
+    }
+
+    // 둥근 벽 아래 두 층 높이 유리와 콘크리트 기둥, 튀어나온 현관 (4141·4221): 왼쪽 유리 – 기둥 – 현관 – 기둥 – 유리 순서
+    const [P1, P2, GATE] = [211, 173.5, 192.5];
+    const gh = F * 2.1;
+    for (let d = rampEnd; d < ARC.end - 0.1; d += 7.1) curtain(face(d + 3.55, 0.68), 0, 0.68, Y - 0.1, Y + gh, 0.06, 1, 4, ["#2E3A41", "#38464E", "#27323A"], "#17191B");
+    for (let d = rampEnd; d < ARC.end - 0.1; d += 7.1) {
+      const f = face(d + 3.55, 0.72);
+      box(f, "#B4694E", 0.36, Y + gh, 0.05, 0.72, 0.14, 0.2);
+      box(face(d + 3.55, 0.68), "#2450B8", 0.34, Y + 0.62, 0.13, 0.62, 0.07, 0.02);
+    }
+    for (const d of [P1, P2]) {
+      const [x, z] = at(d, R + 0.34);
+      const c = new THREE.CylinderGeometry(0.2, 0.2, gh + 0.2, 16);
+      c.translate(x, Y + gh / 2 - 0.05, z);
+      put("#CFCCC3", c);
+      block(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
+    }
+    const q = face(GATE, 2.2);
+    box(q, "#23272A", 1.1, Y - 0.05, 0.3, 2.2, DOOR_H + 0.5, 0.56);
+    door(q, 0.62, Y, 0.59, 0.94, 2, "#8E959A");
+    door(q, 1.58, Y, 0.59, 0.94, 2, "#8E959A");
+    sign(q, "인재개발처", 0.85, Y + DOOR_H + 0.24, 0.6, 0.22, "#F1F1EC");
+    sign(q, "OFFICE OF CAREER DEVELOPMENT", 0.85, Y + DOOR_H + 0.1, 0.6, 0.07, "#C9CCCB");
+    solid(q, 0, 2.2, 0, 0.62);
+    // 왼쪽 기둥 앞 파란 안내판
+    const b = face(P1 - 3, 0.46);
+    box(b, "#2458B4", 0.23, Y, 0.62, 0.42, 1, 0.09);
+    box(b, "#23272A", 0.23, Y + 1, 0.62, 0.42, 0.06, 0.1);
+    sign(b, "CUK", 0.17, Y + 0.76, 0.67, 0.13, "#F4F6F8");
+    sign(b, "대학일자리", 0.21, Y + 0.62, 0.67, 0.1, "#F4F6F8");
+    sign(b, "플러스센터", 0.21, Y + 0.51, 0.67, 0.1, "#F4F6F8");
+    solid(b, 0, 0.46, 0.5, 0.68);
+    // 둥근 벽을 따라 한 글자씩. 현관 위에서 시작해 오른쪽 기둥 위에서 끝나요
+    [..."5 안드레아관 A"].forEach((ch, i) => {
+      if (ch !== " ") sign(face(209 - i * 4.4, 1), ch, 0.5, Y + gh + 0.5, 0.07, i ? 0.44 : 0.62, "#F1ECE0");
+    });
+    const [ex, ez] = at(196, R + 1);
+    ctx.label("안드레아관 출입구 · 앞은 계단, 오른쪽은 경사로", new THREE.Vector3(ex, Y + 2.7, ez));
 
     // 노출 콘크리트 벽: 줄눈 구멍, 둥근 환기구, 창
-    const hy = Math.min(ground(...at(120, R + 0.4)), ground(...at(172, R + 0.4)));
+    const hy = Math.min(ground(...at(120, R + 0.4)), ground(...at(rampEnd, R + 0.4)));
     const top = hy + F * 2.05;
-    for (let d = 104; d < 172; d += 8) {
+    for (let d = 104; d < rampEnd; d += 8) {
       const f = face(d + 4, 0.77);
       box(f, "#A9ACAC", 0.385, hy - 0.3, 0.09, 0.78, top - hy + 0.3, 0.16);
       box(f, "#8D9091", 0.385, top - 0.34, 0.175, 0.78, 0.03, 0.02);
       for (const h of [0.5, 1.05, 1.6]) for (const u of [0.2, 0.58]) box(f, "#6F7374", u, hy + h, 0.175, 0.03, 0.03, 0.01);
     }
-    for (const d of [120, 160]) kit.disc(face(d, 0.6), "#C9CDCE", 0.3, hy + 1.5, 0.2, 0.09, 0.08);
-    const win = face(140, 1.2);
+    for (const d of [116, 152]) kit.disc(face(d, 0.6), "#C9CDCE", 0.3, hy + 1.5, 0.2, 0.09, 0.08);
+    const win = face(134, 1.2);
     box(win, "#24282B", 0.6, hy + 0.5, 0.2, 1.2, 0.72, 0.06);
     box(win, "#55636A", 0.6, hy + 0.56, 0.235, 1.06, 0.6, 0.02);
-    // 경사로 바깥쪽 난간(두 줄 손잡이). 양 끝이 열려 있어요
-    for (let d = 112; d < 184; d += 4) {
-      const f = face(d + 2, 0.5, 6.95);
-      const y = ground(...at(d + 2, 6.95));
-      box(f, "#C5C3BB", 0.25, y - 0.1, 0, 0.5, 0.18, 0.2);
-      for (const h of [0.36, 0.6]) box(f, "#C3CACD", 0.25, y + h, 0, 0.5, 0.04, 0.04);
-      box(f, "#B4BBBF", 0.05, y, 0, 0.05, 0.62, 0.05);
-      solid(f, 0, 0.5, -0.05, 0.05);
-    }
-    // 벽돌 테두리 화단
-    for (let d = 152; d < 178; d += 5) {
-      const f = face(d + 2.5, 0.7, 7.9);
-      const y = ground(...at(d + 2.5, 7.9));
-      box(f, "#9A4B3A", 0.35, y - 0.1, 0, 0.7, 0.42, 0.14);
-      box(f, "#C9C7BF", 0.35, y + 0.32, 0, 0.72, 0.05, 0.2);
-      solid(f, 0, 0.7, -0.75, 0.07);
-      const [bx, bz] = at(d + 2.5, 7.4);
+    // 경사로 난간(두 줄 손잡이). 양 끝이 열려 있어요. 벽 쪽 난간은 벽에 붙어 있어 길을 막지 않아요
+    for (let d = 108; d < rampEnd; d += 4)
+      for (const r of [6.95, R + 0.24]) {
+        const f = face(d + 2, r * 0.0725, r);
+        const y = d + 2 > rampTop ? slope(d + 2, ...at(d + 2, r)) : ground(...at(d + 2, r)) + 0.036;
+        if (r > 6) box(f, "#C5C3BB", f.len / 2, Y - 0.1, 0, f.len, y - Y + 0.18, 0.2);
+        for (const h of [0.36, 0.6]) box(f, "#C3CACD", f.len / 2, y + h, 0, f.len, 0.04, 0.04);
+        box(f, "#B4BBBF", 0.05, y, 0, 0.05, 0.62, 0.05);
+        if (r > 6) solid(f, 0, f.len, -0.05, 0.05);
+      }
+    // 벽돌 테두리 화단: 계단 끝과 경사로 사이 (4222)
+    for (let d = 127; d < rampEnd; d += 5.5) {
+      const f = face(d + 2.75, 0.78, 7.9);
+      const y = ground(...at(d + 2.75, 7.9));
+      box(f, "#9A4B3A", 0.39, y - 0.1, 0, 0.78, 0.42, 0.14);
+      box(f, "#C9C7BF", 0.39, y + 0.32, 0, 0.8, 0.05, 0.2);
+      solid(f, 0, 0.78, -0.75, 0.07);
+      const [bx, bz] = at(d + 2.75, 7.45);
       bush(bx, bz, 0.3, "#5F7F4A");
     }
-    arc("#8A6E4C", 152, 177, 7.1, 7.9, 0.12);
-    pine(...at(160, 7.45), 0.8, 21);
-    const [lx, lz] = at(150, 6.4);
-    ctx.label("안드레아관 김수환관 쪽 경사로", new THREE.Vector3(lx, ground(lx, lz) + 1.7, lz));
+    {
+      const f = frame(at(rampEnd, 7), at(rampEnd, 7.97), [Math.sin((rampEnd * Math.PI) / 180) * -1, Math.cos((rampEnd * Math.PI) / 180)]);
+      const y = ground(...at(rampEnd, 7.9));
+      box(f, "#9A4B3A", f.len / 2, Y - 0.1, 0, f.len, y + 0.32 - Y + 0.1, 0.14);
+      box(f, "#C9C7BF", f.len / 2, y + 0.32, 0, f.len + 0.06, 0.05, 0.2);
+      solid(f, 0, f.len, -0.07, 0.07);
+    }
+    arc("#8A6E4C", 127, rampEnd, 7.03, 7.9, 0.16);
+    pine(...at(146, 7.45), 0.8, 21);
+    const [lx, lz] = at(134, 6.4);
+    ctx.label("안드레아관 출입구 경사로", new THREE.Vector3(lx, ground(lx, lz) + 1.7, lz));
     flush("andrea");
   }
 
