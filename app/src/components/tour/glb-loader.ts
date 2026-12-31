@@ -8,6 +8,7 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { OutfitId } from "../../lib/departments";
 import { CHARACTERS, CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
+import { dressJacket } from "./glb-jacket";
 import { buildPoser, type PoseName } from "./glb-pose";
 
 const SEAT_LIFT = 0.2; // 휠체어 방석에 앉을 때 몸을 올리는 높이
@@ -101,8 +102,8 @@ function armPivots(root: THREE.Object3D) {
 }
 
 // 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 기존 휠체어에 태워요
-function buildRider(gltf: GLTF, outfit: OutfitId | null): Rig | null {
-  const rider = buildRigFromGltf(gltf, "wheel");
+function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null): Rig | null {
+  const rider = buildRigFromGltf(gltf, "wheel", jacket);
   if (!rider.pose) return null;
   const rig = buildCharacter("wheel", outfit);
   const old = new THREE.Group();
@@ -111,14 +112,16 @@ function buildRider(gltf: GLTF, outfit: OutfitId | null): Rig | null {
   rider.pose("ride");
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
-  return { ...rig, arms: armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel") };
+  return { ...rig, arms: armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel", jacket) };
 }
 
-function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
+/** jacket: 잠바에 입힐 학잠·과잠. 색으로 나뉜 잠바 모델({id}-varsity.glb)에만 넣어요 */
+function buildRigFromGltf(gltf: GLTF, id: CharacterId, jacket: OutfitId | null): Rig {
   const group = new THREE.Group();
   const person = new THREE.Group();
   const body = new THREE.Group();
   const cloned = SkeletonUtils.clone(gltf.scene);
+  if (jacket) dressJacket(cloned, jacket);
   normalizeModel(cloned, CHAR_HEIGHT);
 
   body.add(cloned);
@@ -215,20 +218,22 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
     wheels: [],
     update,
     dispose,
-    ...(bend && { pose, rest: () => buildRigFromGltf(gltf, id) }),
+    ...(bend && { pose, rest: () => buildRigFromGltf(gltf, id, jacket) }),
   };
 }
 
 /**
  * 캐릭터 .glb가 app/public/assets/models/characters/ 에 있으면 불러와 Rig로 돌려줘요.
- * 옷(과잠/학잠)을 입은 상태면 `{id}-{outfit}.glb`를 먼저 찾고, 없으면 `{id}.glb`를 써요.
- * 둘 다 없으면 null을 돌려주어 기존 코드 기반 캐릭터를 유지합니다.
+ * 옷(과잠/학잠)을 입은 상태면 그 옷 전용 `{id}-{outfit}.glb`, 무늬를 입힐 잠바 `{id}-varsity.glb` 순서로 찾고, 없으면 `{id}.glb`를 써요.
+ * 모두 없으면 null을 돌려주어 기존 코드 기반 캐릭터를 유지합니다.
  */
 export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null): Promise<Rig | null> {
-  const candidates = outfit ? [`${MODELS_BASE}/${id}-${outfit}.glb`, `${MODELS_BASE}/${id}.glb`] : [`${MODELS_BASE}/${id}.glb`];
-  for (const url of candidates) {
-    const gltf = await fetchGlb(url);
-    if (gltf) return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit)) || buildRigFromGltf(gltf, id);
+  const names = outfit ? [`${id}-${outfit}`, `${id}-varsity`, id] : [id];
+  for (const name of names) {
+    const gltf = await fetchGlb(`${MODELS_BASE}/${name}.glb`);
+    if (!gltf) continue;
+    const jacket = name === `${id}-varsity` ? outfit : null;
+    return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit, jacket)) || buildRigFromGltf(gltf, id, jacket);
   }
   return null;
 }
