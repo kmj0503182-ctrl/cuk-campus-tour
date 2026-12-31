@@ -9,6 +9,7 @@ import {
   OSM_COPYRIGHT_URL,
   floorText,
   ELEVATORS,
+  NICHOLS_DOORS,
   SURVEY_2026,
   MEMO_BUILDING,
   DEFAULT_NICKNAME,
@@ -112,6 +113,7 @@ export function TourApp() {
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
+  const [passFor, setPassFor] = useState<{ id: string; next: string | null } | null>(null); // 니콜스관 1층을 지나갈지 묻고 있는 문
   const [enterFor, setEnterFor] = useState<string | null>(null); // 들어갈지 묻고 있는 건물
   const [character, setCharacter] = useState<CharacterId>("short");
   const [outfit, setOutfit] = useState<OutfitId | null>(null); // 입고 있는 학잠이나 과잠
@@ -167,6 +169,7 @@ export function TourApp() {
             {
               onBuilding: (id) => openBuilding(id),
               onElevator: (id, dir) => setLiftFor({ id, dir }),
+              onPass: (id, next) => setPassFor({ id, next }),
               onEnter: (id) => setEnterFor(id),
               onNotice: (text) => setToast(text),
               onCaution: (kind) => setCaution(kind),
@@ -292,8 +295,8 @@ export function TourApp() {
   }, [season, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && enterFor === null && resume === null && indoor === null && photo === null);
-  }, [dialog, liftFor, enterFor, resume, indoor, photo, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && passFor === null && enterFor === null && resume === null && indoor === null && photo === null);
+  }, [dialog, liftFor, passFor, enterFor, resume, indoor, photo, status]);
 
   // 실내에 있는 동안 바깥 장면은 그리지 않아요
   useEffect(() => {
@@ -594,6 +597,17 @@ export function TourApp() {
         onNo={() => {
           sceneRef.current?.cancelPending();
           setLiftFor(null);
+        }}
+      />
+      <PassDialog
+        door={passFor}
+        onYes={(to) => {
+          sceneRef.current?.passThrough(to);
+          setPassFor(null);
+        }}
+        onNo={() => {
+          sceneRef.current?.cancelPending();
+          setPassFor(null);
         }}
       />
       <EnterDialog
@@ -990,6 +1004,32 @@ function ElevatorDialog({
             {cfg.side.yes}
           </button>
         )}
+      </div>
+    </dialog>
+  );
+}
+
+function PassDialog({ door, onYes, onNo }: { door: { id: string; next: string | null } | null; onYes: (to: string) => void; onNo: () => void }) {
+  const ref = useDialog(door !== null, onNo);
+  const here = NICHOLS_DOORS.find((d) => d.id === door?.id) ?? NICHOLS_DOORS[0];
+  // 길을 안내하던 중이면 가던 길에 맞는 문 하나만 보여 줘요
+  const outs = NICHOLS_DOORS.filter((d) => d !== here && (!door?.next || d.id === door.next));
+  return (
+    <dialog ref={ref} className="ct-dialog ct-dialog--lift" aria-labelledby="ct-pass-title" aria-describedby="ct-pass-desc">
+      <h2 id="ct-pass-title">{glue("니콜스관 1층 안으로 지나가시겠습니까?")}</h2>
+      <p id="ct-pass-desc" className="ct-lift-desc">
+        {glue(`${here.name}에 도착했어요. 1층 출입구 세 곳은 안에서 이어져 있어요. 건물이 닫힌 시간에는 지나갈 수 없어요.`)}
+      </p>
+      <div className="ct-form-actions ct-pass-actions">
+        {outs.map((d, i) => (
+          <button key={d.id} type="button" className="ct-lift-yes" onClick={() => onYes(d.id)} autoFocus={i === 0}>
+            {glue(`${d.name}${d.name.endsWith("문") ? "으로" : "로"} 나가기`)}
+            <small>{glue(d.hint)}</small>
+          </button>
+        ))}
+        <button type="button" className="ct-cancel" onClick={onNo}>
+          아니요
+        </button>
       </div>
     </dialog>
   );

@@ -253,6 +253,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
     shrub(-35.55, -12.98, 0.24, 98, 0.25);
     block(-35.8, -35.4, -13.35, -12.55);
     flush(null);
+    ctx.label("다솔관 옆 보행길 · 급경사, 휠체어 진입 불가", new THREE.Vector3(-35.9, ground(-35.9, -18.5) + 1.7, -18.5));
     ctx.label("차단기 안쪽 길", new THREE.Vector3(-44, ground(-44, -11) + 1.7, -11));
   }
 

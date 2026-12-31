@@ -984,3 +984,7 @@
 .ct-slide :is(input:not([type="radio"]), textarea) { box-sizing: border-box; max-width: 100%; }
 .ct-root[data-contrast="high"] .ct-dock-btn:not([aria-expanded="true"]) { color: #000; }
 .ct-root[data-contrast="high"] .ct-dock .ct-count { background: #000; color: #fff; }
+
+/* 니콜스관 1층 통과: 나갈 문을 고르는 단추 */
+.ct-pass-actions { flex-direction: column; align-items: stretch; }
+.ct-pass-actions small { display: block; margin-top: 2px; font-size: 0.82rem; font-weight: 400; opacity: 0.9; }
