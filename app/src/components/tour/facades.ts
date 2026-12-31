@@ -1,6 +1,7 @@
 // 현장 사진(2026-12-23)에 나온 건물의 외벽 무늬와 출입구·지붕·기둥 같은 특징.
 // 사진에 없는 건물(밤비노관 등)은 일부러 문을 그리지 않았어요. 위치를 확인한 뒤 더해 주세요.
 import * as THREE from "three";
+import type { Plant } from "./grove";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BUILDINGS, type FacadeKind } from "../../lib/campus-data";
 import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
@@ -8,7 +9,7 @@ import { GROVE_FLOOR, GROVE_PINES, LOT, LOT_DRIVE, LOT_WALK, SIDE_DOOR_Y, SIDE_P
 
 type Pt = [number, number];
 // 소나무 잎 덩어리 하나: 가운데, 반지름(가로·세로), 방향, 색, 같은 나무끼리 같은 번호
-export type Needle = { at: [number, number, number]; r: number; ry: number; yaw: number; hex: string; tree: number };
+export type Needle = { at: [number, number, number]; r: number; ry: number; yaw: number; hex: string };
 type Pane = [number, number, number, number];
 
 // 문 높이(칸). 캐릭터 키가 약 1.46칸이라 머리 위로 여유가 남게 잡았어요.
@@ -227,15 +228,14 @@ export type FacadeContext = {
   pickables: THREE.Object3D[];
   props: Pt[][];
   post: (x: number, z: number, r: number) => void; // 둥근 시설물: 캐릭터 가운데가 r 안으로 못 들어와요
-  tree: (trunk: number, crownY: number, rx: number, ry: number) => number; // 나무에 다가갈 수 있는 거리
   polys: Record<string, Pt[]>;
   tops: Record<string, number>; // 건물 지붕 높이
   ground: (x: number, z: number) => number;
   floor: number;
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
-  leafy: [number, number, number, number, number][]; // 낙엽수 잎 덩어리: 가운데 x·y·z, 반지름, 세로 반지름
-  needles: Needle[]; // 소나무 잎 덩어리
+  plant: Plant; // 나무 심기(grove.ts)
+  needles: Needle[]; // 전나무 잎 덩어리
   flats: { poly: Pt[]; y: number | ((x: number, z: number) => number); step?: boolean }[]; // 높이가 정해진 바닥
   label: (text: string, at: THREE.Vector3) => void;
   table: (x: number, z: number, yaw: number, lift: number, wood: string) => void; // 앉을 수 있는 4인용 탁자
@@ -493,17 +493,7 @@ export function buildFacades(ctx: FacadeContext) {
     ];
     shrubs.forEach(([x, z, r], i) => ball(["#6F9A45", "#5E8A3F", "#7DA84E"][i % 3], x, r * 0.42, z, r, 0.75));
     const pines: [number, number, number][] = [[-27.8, -25.1, 1], [-27.9, -29.6, 1.1], [-26.7, -32.4, 0.9], [-21.3, -24.7, 0.95], [-22.1, -28.1, 0.8], [-21.2, -30.6, 1.1], [-23.1, -32.2, 0.75]];
-    pines.forEach(([x, z, s], i) => {
-      const h = 2.3 * s;
-      const lean = (i % 2 ? 1 : -1) * 0.12;
-      const trunk = new THREE.CylinderGeometry(0.06 * s, 0.11 * s, h, 7);
-      trunk.translate(0, h / 2, 0);
-      trunk.rotateZ(lean);
-      trunk.translate(x, y, z);
-      put("#7A4E3A", trunk);
-      const dx = -Math.sin(lean) * h;
-      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.72], [0.5, 0.8, 0.2, 0.52], [-0.45, 0.86, -0.25, 0.55]]) ctx.needles.push({ at: [x + dx * oy + ox * s, y + h * oy, z + oz * s], r: r * s, ry: r * s * 0.5, yaw: i + ox, hex: i % 2 ? "#4F7A4A" : "#5A8550", tree: 1100 + i });
-    });
+    for (const [x, z, s] of pines) ctx.plant("pine", x, z, s, { y });
     for (const [x, z] of [[-26.2, -26.2], [-22.9, -26.4], [-26.3, -29.8], [-23.4, -31]] as Pt[]) {
       cube("#3B3F42", x, y, z, 0.1, 0.36, 0.1);
       cube("#E9E4D2", x, y + 0.36, z, 0.09, 0.08, 0.09);
@@ -1028,16 +1018,7 @@ export function buildFacades(ctx: FacadeContext) {
   }
   flush("lot");
   // 숲의 소나무와 전나무
-  GROVE_PINES.forEach(([x, z, s], i) => {
-    const y = ground(x, z);
-    const trunk = new THREE.CylinderGeometry(0.08 * s, 0.16 * s, 2.6 * s, 6);
-    trunk.translate(x, y + 1.3 * s, z);
-    put("#7A5641", trunk);
-    const hex = ["#4F7A4A", "#5A8550", "#456F48"][i % 3];
-    for (const [h, r, ry] of [[1.55, 1.05, 0.55], [2.3, 0.8, 0.5], [2.95, 0.5, 0.5]]) ctx.needles.push({ at: [x, y + h * s, z], r: r * s, ry: ry * s, yaw: i + h, hex, tree: 1300 + i });
-    ctx.post(x, z, ctx.tree(0.16 * s, 1.55 * s, 1.05 * s, 0.55 * s));
-  });
-  flush(null);
+  for (const [x, z, s] of GROVE_PINES) ctx.plant("pine", x, z, s);
 
   // ===== 첨단학과클러스터 (3996·3997, 시설조사 사진 3-1-1의 16~20): 벽돌 단층, 짙은 지붕선, 굴뚝, 1m쯤 높은 주차장 =====
   if (polys.cluster) {

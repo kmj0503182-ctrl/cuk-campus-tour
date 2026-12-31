@@ -15,8 +15,9 @@ import { ANDREA_GAP, DECK_BENCHES, SUNKEN_CUTS, andreaClear, forecourtDrop } fro
 import { SeasonEvents } from "./season-events";
 import { Cats } from "./cats";
 import { BRIDGE } from "./glass-bridge";
-import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
-import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
+import { buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
+import { Grove, type Plant } from "./grove";
+import { LOOKS, Seasons, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
 import { CameraRig, OUTDOOR } from "./camera-rig";
 import { LabelFit } from "./label-fit";
@@ -194,12 +195,6 @@ function inside(poly: Pt[], x: number, z: number) {
 
 type Post = { x: number; z: number; r: number };
 
-// 나무에 다가갈 수 있는 거리: 줄기, 또는 머리 높이(1칸)까지 내려온 잎 중 넓은 쪽 + 몸 너비
-function treeReach(trunk: number, crownY: number, rx: number, ry: number) {
-  const k = Math.max(0, crownY - 1) / ry;
-  return Math.max(trunk + 0.2, k < 1 ? rx * 0.85 * Math.sqrt(1 - k * k) + 0.1 : 0);
-}
-
 function edgeDist(poly: Pt[], x: number, z: number) {
   let best = Infinity;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -363,8 +358,8 @@ export class CampusScene {
   private seasons!: Seasons;
   private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
   private cats!: Cats; // 비르투스관·다솔관 길의 고양이 두 마리
-  private leafy: [number, number, number, number, number][] = []; // 낙엽수 잎 덩어리
-  private needles: Needle[] = []; // 소나무 잎 덩어리
+  private grove!: Grove; // 벚나무·소나무·단풍나무
+  private needles: Needle[] = []; // 전나무 잎 덩어리
   private seeThrough!: SeeThrough; // 캐릭터를 가리는 건물·나무를 비쳐 보이게 해요
   // 앉는 자리. stand: 앉기 전과 일어난 뒤에 서는 곳, table: 같은 탁자의 자리끼리 같은 번호
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
@@ -422,6 +417,7 @@ export class CampusScene {
     const h = container.clientHeight || 1;
     const lowEnd = w < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
     this.lowEnd = lowEnd;
+    this.grove = new Grove(lowEnd);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 1.75));
@@ -472,7 +468,6 @@ export class CampusScene {
     buildFacades({
       scene: this.scene,
       post: (x, z, r) => this.addPost(x, z, r),
-      tree: treeReach,
       pickables: this.pickables,
       props: this.props,
       polys: GEO.buildings,
@@ -482,7 +477,7 @@ export class CampusScene {
       platforms: this.platforms,
       walkways: this.walkways,
       flats: this.flats,
-      leafy: this.leafy,
+      plant: this.plant,
       needles: this.needles,
       label: (text, at) => this.addLabel(text, at, "lift"),
       table: (x, z, yaw, lift, wood) => this.addTable(x, z, yaw, lift, wood),
@@ -494,7 +489,7 @@ export class CampusScene {
     buildRoads({
       scene: this.scene,
       post: (x, z, r) => this.addPost(x, z, r),
-      tree: treeReach,
+      plant: this.plant,
       props: this.props,
       ground: terrainY,
       light: this.lowEnd,
@@ -515,7 +510,7 @@ export class CampusScene {
     this.buildEntries();
     this.buildTrees();
     this.buildForest();
-    buildLeafy(this.scene, this.leafy);
+    this.grove.build(this.scene);
     buildNeedles(this.scene, this.needles);
     this.buildAvatar();
     this.loadYellow();
@@ -3220,29 +3215,24 @@ export class CampusScene {
     for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-58.7, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
 
-  // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
+  private plant: Plant = (kind, x, z, s, o) => {
+    const r = this.grove.plant(kind, x, o?.y ?? terrainY(x, z), z, s, o);
+    if (r > 0) this.addPost(x, z, this.besideSeat(x, z, r));
+  };
+
+  // 잎이 지는 나무 고르기: 넓게 퍼지는 벚나무는 건물과 시설에서 떨어진 자리에만, 나머지는 작은 단풍나무
+  private leafKind(x: number, z: number, i: number) {
+    const tight = [...this.solids, ...this.props].some((p) => edgeDist(p, x, z) < 1.9);
+    return tight || i % 5 < 2 ? "maple" : "cherry";
+  }
+
+  // 숲. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
     const all = (GEO.forest ?? []).filter(([x, z]) => !(dasolFront(x, z) || pinewoodClear(x, z) || andreaClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || fieldWalkClear(x, z) || rotcLotClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
-    const geo = new THREE.IcosahedronGeometry(1.25, 0);
-    const crown = new THREE.InstancedMesh(geo, markSnow(mat("#ffffff"), 1), list.length);
-    const greens = ["#5E9A63", "#6FAE6C", "#4F8A58", "#7DB474", "#668F55"];
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const e = new THREE.Euler();
-    list.forEach(([x, z, sc], i) => {
-      e.set(0, (i * 2.399) % (Math.PI * 2), 0);
-      q.setFromEuler(e);
-      m.compose(new THREE.Vector3(x, terrainY(x, z) + 1.4 * sc, z), q, new THREE.Vector3(sc, sc * 1.25, sc));
-      crown.setMatrixAt(i, m);
-      crown.setColorAt(i, new THREE.Color(greens[i % greens.length]));
-      this.addPost(x, z, this.besideSeat(x, z, treeReach(0, 1.4 * sc, 1.25 * sc, 1.56 * sc)));
-    });
-    crown.receiveShadow = true;
-    markLeaves(crown, 1.25);
-    this.scene.add(crown);
+    list.forEach(([x, z, s], i) => this.plant(this.leafKind(x, z, i), x, z, s));
   }
 
   private buildTrees() {
@@ -3268,23 +3258,7 @@ export class CampusScene {
       inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = [...GEO.trees, ...GROVE_TREES].filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
-    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.24, 1.2, 6), mat("#8A5E3C"), list.length);
-    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 0), markSnow(mat("#ffffff"), 1), list.length);
-    const greens = ["#7FBF8E", "#9ACD8A", "#6FAE84", "#B4D98F", "#F2B8A0"];
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    list.forEach(([x, z, s], i) => {
-      const y = terrainY(x, z);
-      m.compose(new THREE.Vector3(x, y + 0.6 * s, z), q, new THREE.Vector3(s, s, s));
-      trunk.setMatrixAt(i, m);
-      m.compose(new THREE.Vector3(x, y + 1.8 * s, z), q, new THREE.Vector3(s, s * 1.15, s));
-      crown.setMatrixAt(i, m);
-      crown.setColorAt(i, new THREE.Color(greens[i % 11 === 0 ? 4 : i % 4]));
-      this.addPost(x, z, this.besideSeat(x, z, treeReach(0.24 * s, 1.8 * s, 1.1 * s, 1.26 * s)));
-    });
-    trunk.castShadow = crown.castShadow = true;
-    markLeaves(crown, 1.1);
-    this.scene.add(trunk, crown);
+    list.forEach(([x, z, s], i) => this.plant(this.leafKind(x, z, i), x, z, s));
   }
 
   private addLabel(text: string, at: THREE.Vector3, kind = "building") {
@@ -3473,6 +3447,7 @@ export class CampusScene {
     for (const m of this.sideMats) m.emissiveIntensity = look.glow;
     this.lampMat.emissiveIntensity = look.lamp;
     this.seasons.set(season);
+    this.grove.set(season);
     this.events?.set(season);
     this.walkGrid = null;
     this.midGrid.clear();
@@ -3997,6 +3972,7 @@ export class CampusScene {
     }
 
     this.seasons.update(dt, this.controls.target);
+    this.grove.update(this.controls.target, this.camera);
     this.events?.update(t);
     {
       const p = this.avatar.position;

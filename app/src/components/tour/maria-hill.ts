@@ -327,18 +327,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       put(["#5F7F45", "#6F8648", "#577540"][k % 3], g);
       ctx.post(x, z, 0.4);
     }
-    for (const [x, z, s] of [[-7.4, -4.6, 1], [-6.1, -0.4, 1.1], [-4.6, 2.2, 0.9], [-1.6, -5.2, 0.9], [1.2, -0.6, 1]]) {
-      const y = ground(x, z);
-      const trunk = new THREE.CylinderGeometry(0.08 * s, 0.13 * s, 1.9 * s, 7);
-      trunk.translate(x, y + 0.8 * s, z);
-      put("#6B5443", trunk);
-      for (const [ox, oy, oz, q] of [[0, 2.3, 0, 0.75], [0.4, 1.95, 0.2, 0.5], [-0.38, 2, -0.2, 0.52]]) {
-        const g = new THREE.IcosahedronGeometry(q * s, 0);
-        g.translate(x + ox * s, y + oy * s, z + oz * s);
-        put(oy > 2.1 ? "#8FAE6A" : "#7F9F5E", g);
-      }
-      ctx.post(x, z, 0.35);
-    }
+    for (const [x, z, s] of [[-7.4, -4.6, 1], [-6.1, -0.4, 1.1], [-4.6, 2.2, 0.9], [-1.6, -5.2, 0.9], [1.2, -0.6, 1]]) ctx.plant("maple", x, z, s, { reach: 0.35 });
     // 니콜스관 벽 앞 벽돌 화단
     const y = ground(-4.8, 8.6);
     cube("#A9553F", -4.72, y - 0.1, 8.75, 0.66, 0.32, 1.7);
@@ -357,15 +346,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     mound.scale(1.25, 0.3, 0.85);
     mound.translate(mx, my + 0.02, mz);
     put("#9A7F60", mound);
-    const trunk = new THREE.CylinderGeometry(0.1, 0.16, 2.6, 7);
-    trunk.translate(mx, my + 1.4, mz);
-    put("#6B5443", trunk);
-    for (const [ox, oy, oz, r] of [[0, 3.1, 0, 0.85], [0.5, 2.6, 0.2, 0.55], [-0.45, 2.7, -0.2, 0.6]]) {
-      const g = new THREE.IcosahedronGeometry(r, 0);
-      g.translate(mx + ox, my + oy, mz + oz);
-      put(oy > 3 ? "#8FAE6A" : "#7F9F5E", g);
-    }
-    ctx.post(mx, mz, 1.15);
+    ctx.plant("cherry", mx, mz, 1, { y: my + 0.24, reach: 1.15 });
     const [sx, sz] = [0.9, 10];
     cube("#B9BFC4", sx, my, sz, 0.05, 0.7, 0.05);
     cube("#F2F1EA", sx, my + 0.62, sz, 0.5, 0.3, 0.05);
@@ -530,27 +511,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       ctx.label("성모동산 나무 계단", new THREE.Vector3(lx, ground(lx, lz) + 1.6, lz));
     }
 
-    const pine = (x: number, z: number, s: number, k: number) => {
-      const y = ground(x, z);
-      const lean = (rand(k * 7) - 0.5) * 0.24;
-      const h = 2.9 * s;
-      const trunk = new THREE.CylinderGeometry(0.07 * s, 0.13 * s, h + 0.4, 7);
-      trunk.translate(0, h / 2 - 0.2, 0);
-      trunk.rotateZ(lean);
-      trunk.translate(x, y, z);
-      put("#8A5B42", trunk);
-      const wrap = new THREE.CylinderGeometry(0.145 * s, 0.15 * s, 0.3, 9);
-      wrap.translate(0, 0.85, 0);
-      wrap.rotateZ(lean);
-      wrap.translate(x, y, z);
-      put("#D9BE7C", wrap);
-      for (const [ox, oy, oz, r] of [[0, 1, 0, 0.95], [0.55, 0.8, 0.25, 0.7], [-0.5, 0.84, -0.3, 0.72], [0.1, 1.17, -0.1, 0.62]]) {
-        const hex = ["#4F7A4A", "#5C8650", "#456E44"][(k + Math.round(oy * 9)) % 3];
-        ctx.needles.push({ at: [x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s], r: r * s * 1.15, ry: r * s * 0.5, yaw: k + ox, hex, tree: 1000 + k });
-      }
-      ctx.post(x, z, 0.42);
-    };
-    ([[22.6, 5, 1], [23.4, 7.4, 1.1], [23.9, 9.9, 0.95], [21.9, 2.6, 0.9], [19.2, 15.3, 1.1], [22.3, 15.4, 1.05]] as [number, number, number][]).forEach(([x, z, s], k) => pine(x, z, s, k));
+    ([[22.6, 5, 1], [23.4, 7.4, 1.1], [23.9, 9.9, 0.95], [21.9, 2.6, 0.9], [19.2, 15.3, 1.1], [22.3, 15.4, 1.05]] as [number, number, number][]).forEach(([x, z, s]) => ctx.plant("pine", x, z, s, { wrap: true }));
 
     // 성모상 (사진 4014): 둥근 후광, 가슴의 성심, 앞으로 모은 두 손, 곧게 떨어지는 옷자락. 낮은 흙 둔덕 위에서 들머리 쪽을 봐요
     {

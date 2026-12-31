@@ -74,14 +74,6 @@ export function buildAccessDetails(kit: FacadeKit) {
     const v = Math.sin(n * 91.7) * 43758.5453;
     return v - Math.floor(v);
   };
-  const tree = (x: number, z: number, s: number) => {
-    const y = ground(x, z);
-    const t = new THREE.CylinderGeometry(0.06 * s, 0.1 * s, 1.1 * s, 5);
-    t.translate(x, y + 0.5 * s, z);
-    put("#7A5238", t);
-    ctx.leafy.push([x, y + 1.55 * s, z, 0.75 * s, 0.64 * s]);
-    ctx.post(x, z, ctx.tree(0.1 * s, 1.55 * s, 0.75 * s, 0.64 * s));
-  };
   const bush = (x: number, z: number, r: number, hex = "#5F8A4C") => {
     const g = new THREE.IcosahedronGeometry(r, 0);
     g.scale(1.2, 0.8, 1);
@@ -264,7 +256,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     drape("#D9B795", 4, 19.6, -40, -36.3);
     drape("#A7ABAB", dx - 1, dx + 1, -40, -28.6, 0.05);
     for (const s of [-1, 1]) for (let z = -36; z < -28.6; z += 0.8) cube("#C9CCCB", dx + s * 1.07, ground(dx + s, z + 0.4) - 0.08, z + 0.4, 0.12, 0.17, 0.79);
-    for (const [x, z, s] of [[9.6, -34.6, 1.1], [8.2, -32.2, 1.2], [10, -30.6, 0.95], [6.6, -34.8, 1.15], [6.2, -31.2, 1], [14.9, -34.8, 1], [15.3, -31.6, 1.15], [14.4, -29.9, 0.9]]) tree(x, z, s);
+    for (const [x, z, s] of [[9.6, -34.6, 1.1], [8.2, -32.2, 1.2], [10, -30.6, 0.95], [6.6, -34.8, 1.15], [6.2, -31.2, 1], [14.9, -34.8, 1], [15.3, -31.6, 1.15], [14.4, -29.9, 0.9]]) ctx.plant(s > 1.1 ? "cherry" : "maple", x, z, s);
     for (let z = -35.6; z < -29.4; z += 0.9) for (const s of [-1, 1]) bush(dx + s * 1.65, z, 0.36, z > -31.5 && s > 0 ? "#C04F8C" : "#4F7F3B");
     for (const s of [-0.95, 0.95]) stopper(dx + s, -28.4, "#F1F1EC", 0.34);
     for (const s of [-0.74, 0.5]) {
@@ -436,7 +428,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     for (let k = 0; k < 11; k++) {
       const x = -34.2 + k * 1.6;
       if (x > gap[0] - 0.9 && x < gap[1] + 0.3) continue;
-      tree(x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14);
+      ctx.plant("maple", x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14);
       for (const o of [0, 0.7]) {
         const r = new THREE.DodecahedronGeometry(0.2 + rand(k + o * 9) * 0.08, 0);
         r.scale(1.5, 0.75, 0.9);

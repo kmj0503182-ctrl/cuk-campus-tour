@@ -7,6 +7,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 export type TreeKind = "cherry" | "pine" | "maple";
 export type TreeParts = {
   wood: THREE.BufferGeometry;
+  twig: THREE.BufferGeometry | null; // 잎이 지면 드러나는 잔가지
   leaf: THREE.BufferGeometry;
   snow: THREE.BufferGeometry; // 겨울에만 보여요
   bark: string;
@@ -150,7 +151,8 @@ const tidy = (list: THREE.BufferGeometry[]) => {
   return g;
 };
 
-function assemble(trunk: Branch[], boughs: Branch[], small: Branch[], clumps: Clump[], detail: number, bark: string, evergreen: boolean, foot: number, forks = 0): TreeParts {
+type Grain = { detail: number; lite: boolean };
+function assemble(trunk: Branch[], boughs: Branch[], small: Branch[], clumps: Clump[], { detail, lite }: Grain, bark: string, evergreen: boolean, foot: number, forks = 0): TreeParts {
   const fit = (list: Branch[]) =>
     list
       .map(({ path: [a, b, c], r }) => {
@@ -160,31 +162,35 @@ function assemble(trunk: Branch[], boughs: Branch[], small: Branch[], clumps: Cl
       .filter((b) => hidden(b, clumps));
   small = fit(small);
   if (forks) small = [...small, ...fit(small.flatMap((b, i) => twigs(b, i + 3, forks, 0.5)))];
-  const all = [...boughs, ...small];
+  // 멀리서 보는 나무(lite)는 마디와 모서리를 줄여요
+  const stick = (b: Branch, end: number, steps: number, sides: number, flare = 0) => limb(b.path, b.r, b.r * end, lite ? Math.ceil(steps / 2) : steps, lite ? Math.max(3, sides - 3) : sides, 0, flare);
+  const shade = (g: THREE.BufferGeometry) => paint(g, (p) => 0.82 + 0.18 * smooth(p.y, 0, 0.5));
   const wood = tidy([
-    ...trunk.map((b) => limb(b.path, b.r, b.r * (trunk.length > 1 ? 0.16 : 0.42), 9, 8, 0, 0.55)),
-    ...boughs.map((b) => limb(b.path, b.r, b.r * 0.35, 4, 6)),
-    ...small.map((b) => limb(b.path, b.r, b.r * 0.3, 2, 4)),
+    ...trunk.map((b) => stick(b, trunk.length > 1 ? 0.16 : 0.42, 9, 8, 0.55)),
+    ...boughs.map((b) => stick(b, 0.35, 4, 6)),
   ]);
-  paint(wood, (p) => 0.82 + 0.18 * smooth(p.y, 0, 0.5));
+  shade(wood);
+  const twig = small.length ? shade(tidy(small.map((b) => stick(b, 0.3, 2, 4)))) : null;
   const lumps = clumps.map((c, i) => clump(c, i + 1, detail));
-  const drift = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  const drift = new THREE.SphereGeometry(1, lite ? 8 : 14, lite ? 2 : 5, 0, Math.PI * 2, 0, Math.PI / 2);
   drift.deleteAttribute("uv");
   drift.scale(foot, foot * 0.24, foot * 0.92);
   const snow = tidy([
     drift,
-    ...(evergreen ? lumps.map((g) => snowOn(g, 0.075)) : all.map((b) => limb(b.path, Math.max(b.r * 0.95, 0.017), Math.max(b.r * 0.4, 0.01), 4, 5, 0.75))),
+    ...(evergreen ? lumps.map((g) => snowOn(g, 0.075)) : (lite ? boughs : [...boughs, ...small]).map((b) => limb(b.path, Math.max(b.r * 0.95, 0.017), Math.max(b.r * 0.4, 0.01), lite ? 2 : 3, lite ? 3 : 4, 0.75))),
   ]);
   paint(snow, () => 1);
   const [low, high] = [Math.min(...clumps.map((c) => c.at[1])) - 0.4, Math.max(...clumps.map((c) => c.at[1])) + 0.4];
   // 아래와 안쪽은 어둡게, 햇빛 받는 위는 밝게
   const leaf = tidy(lumps.map((g) => paint(g, (p, n) => 0.7 + 0.16 * smooth(p.y, low, high) + 0.14 * smooth(n.y, -0.5, 0.8))));
-  return { wood, leaf, snow, bark, evergreen };
+  return { wood, twig, leaf, snow, bark, evergreen };
 }
 
-const BUILD: Record<TreeKind, (detail: number) => TreeParts> = {
+const PINE_TRUNK: Branch = { path: [[-0.12, -0.1, 0], [0.02, 0.5, 0.02], [0.2, 1.1, 0.06], [0.06, 1.75, 0], [-0.1, 2.3, -0.05], [0.04, 2.8, 0]], r: 0.17 };
+
+const BUILD: Record<TreeKind, (grain: Grain) => TreeParts> = {
   // 큰 나무: 낮게 갈라져 옆으로 넓게 퍼지는 벚나무
-  cherry(detail) {
+  cherry(grain) {
     const trunk: Branch[] = [{ path: [[0, -0.1, 0], [0.03, 0.45, 0.02], [-0.04, 0.95, 0], [0.02, 1.45, -0.05]], r: 0.25 }];
     const boughs: Branch[] = [
       { path: [[-0.02, 0.85, 0], [-0.5, 1.4, 0.12], [-1.05, 1.85, 0.2], [-1.4, 2.1, 0.15]], r: 0.14 },
@@ -200,11 +206,11 @@ const BUILD: Record<TreeKind, (detail: number) => TreeParts> = {
       { at: [-0.05, 2.85, 0.02], size: [1.02, 0.86, 0.95], flat: 0.75, puffs: 15 },
       { at: [-0.1, 2.12, -0.82], size: [0.84, 0.62, 0.68], flat: 0.72, puffs: 12 },
       { at: [0.12, 2.02, 0.78], size: [0.8, 0.6, 0.64], flat: 0.72, puffs: 12 },
-    ], detail, "#7D6255", false, 0.62, 2);
+    ], grain, "#7D6255", false, 0.62, 2);
   },
   // 가운데 나무: 줄기가 굽고 잎이 구름처럼 층층이 얹힌 소나무
-  pine(detail) {
-    const trunk: Branch[] = [{ path: [[-0.12, -0.1, 0], [0.02, 0.5, 0.02], [0.2, 1.1, 0.06], [0.06, 1.75, 0], [-0.1, 2.3, -0.05], [0.04, 2.8, 0]], r: 0.17 }];
+  pine(grain) {
+    const trunk = [PINE_TRUNK];
     const boughs: Branch[] = [
       { path: [[0.2, 1.05, 0.06], [0.55, 1.28, 0.12], [0.92, 1.4, 0.14]], r: 0.085 },
       { path: [[0.14, 1.45, 0.03], [-0.3, 1.68, 0.12], [-0.74, 1.8, 0.16]], r: 0.08 },
@@ -219,10 +225,10 @@ const BUILD: Record<TreeKind, (detail: number) => TreeParts> = {
       { at: [0.62, 2.3, 0.26], size: [0.56, 0.36, 0.48], flat: 0.4, puffs: 11 },
       { at: [-0.42, 2.44, -0.12], size: [0.54, 0.36, 0.5], flat: 0.42, puffs: 11 },
       { at: [0.06, 2.84, 0], size: [0.68, 0.46, 0.58], flat: 0.42, puffs: 13 },
-    ], detail, "#A0674A", true, 0.5);
+    ], grain, "#A0674A", true, 0.5);
   },
   // 작은 나무: 밑동에서 세 줄기로 갈라지는 달걀꼴 단풍나무
-  maple(detail) {
+  maple(grain) {
     const trunk: Branch[] = [
       { path: [[0, -0.08, 0], [0.02, 0.35, 0], [0.05, 0.8, 0.02], [0.02, 1.35, 0]], r: 0.115 },
       { path: [[-0.03, 0.05, 0], [-0.16, 0.42, 0.04], [-0.32, 0.85, 0.08], [-0.42, 1.25, 0.1]], r: 0.085 },
@@ -242,9 +248,24 @@ const BUILD: Record<TreeKind, (detail: number) => TreeParts> = {
       { at: [0.36, 1.16, 0.02], size: [0.46, 0.44, 0.46], flat: 0.75, puffs: 11 },
       { at: [0.0, 1.14, -0.28], size: [0.46, 0.42, 0.4], flat: 0.75, puffs: 11 },
       { at: [0.04, 1.06, 0.3], size: [0.42, 0.36, 0.36], flat: 0.75, puffs: 10 },
-    ], detail, "#75594A", false, 0.4);
+    ], grain, "#75594A", false, 0.4);
   },
 };
 
-// detail: 잎의 촘촘함. 가까이 볼 나무는 4, 멀리 있거나 낮은 사양에서는 2
-export const buildTree = (kind: TreeKind, detail = 4) => BUILD[kind](detail);
+// detail: 잎의 촘촘함(가까이 3, 낮은 사양 2, 멀리 1). lite: 줄기와 눈도 성기게
+export const buildTree = (kind: TreeKind, detail = 4, lite = false) => BUILD[kind]({ detail, lite });
+
+// 캐릭터를 가리는지 따질 때만 쓰는 가장 성긴 모양
+export function hitShape(kind: TreeKind) {
+  const { wood, twig, leaf, snow } = BUILD[kind]({ detail: 0, lite: true });
+  twig?.dispose();
+  snow.dispose();
+  return tidy([wood, leaf]);
+}
+
+// 줄기를 두른 띠(볏짚 싸개). 줄기가 굽은 대로 따라가요. 소나무에만 써요
+export function trunkRing(y0: number, y1: number) {
+  const curve = new THREE.CatmullRomCurve3(PINE_TRUNK.path.map(vec));
+  const at = (y: number) => curve.getPoints(60).reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a)).toArray() as V3;
+  return limb([at(y0), at((y0 + y1) / 2), at(y1)], PINE_TRUNK.r * 1.08, PINE_TRUNK.r * 0.98, 2, 9);
+}

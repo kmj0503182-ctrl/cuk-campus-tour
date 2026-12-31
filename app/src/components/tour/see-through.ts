@@ -174,7 +174,9 @@ export class SeeThrough {
       if (skip.includes(o) || o.userData.bench) return;
       if (o instanceof THREE.Mesh) {
         const group = this.groups[o === ground ? 1 : 0];
-        group.tris.add(o);
+        // 잘게 나뉜 나무는 따로 준 성긴 모양으로 따져요(null이면 건너뛰어요)
+        const shape = o.userData.hitShape as THREE.Mesh | null | undefined;
+        if (shape !== null) group.tris.add(shape ?? o);
         for (const m of (Array.isArray(o.material) ? o.material : [o.material]) as THREE.Material[]) {
           if (seen.has(m)) continue;
           seen.add(m);
