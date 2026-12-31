@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "./icons";
 
-// 글씨 크기, 고대비, 시점 고정, 흩날리는 꽃잎·낙엽·눈. 이 기기에서 기억해요
-export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean; snap: boolean; falling: boolean };
+// 글씨 크기, 고대비, 흩날리는 꽃잎·낙엽·눈. 이 기기에서 기억해요
+export type ViewSettings = { text: "base" | "large" | "xlarge"; contrast: boolean; falling: boolean };
 
 const VIEW_KEY = "cuk-tour-view";
 const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = [
@@ -13,7 +13,7 @@ const TEXT_SIZES: { id: ViewSettings["text"]; name: string; scale: number }[] = 
 ];
 
 export function useViewSettings() {
-  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false, snap: true, falling: false });
+  const [view, setView] = useState<ViewSettings>({ text: "base", contrast: false, falling: false });
 
   useEffect(() => {
     let saved: Partial<ViewSettings> | null = null;
@@ -25,7 +25,6 @@ export function useViewSettings() {
     setView({
       text: TEXT_SIZES.find((t) => t.id === saved?.text)?.id ?? "base",
       contrast: typeof saved?.contrast === "boolean" ? saved.contrast : window.matchMedia("(prefers-contrast: more)").matches,
-      snap: typeof saved?.snap === "boolean" ? saved.snap : true,
       // 움직임 줄이기를 켠 기기에서는 직접 켤 때만 날려요
       falling: typeof saved?.falling === "boolean" ? saved.falling : !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     });
@@ -89,13 +88,6 @@ export function ViewDialog({ open, view, onChange, onClose }: { open: boolean; v
         <span>
           <strong>고대비</strong>
           <small>글과 버튼의 색을 더 또렷하게 해요</small>
-        </span>
-        <i aria-hidden="true" />
-      </button>
-      <button type="button" className="ct-switch" role="switch" aria-checked={view.snap} onClick={() => onChange({ snap: !view.snap })}>
-        <span>
-          <strong>시점 자동 맞춤</strong>
-          <small>손을 떼면 어중간한 각도와 크기를 반듯하게 맞춰요</small>
         </span>
         <i aria-hidden="true" />
       </button>

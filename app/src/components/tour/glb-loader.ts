@@ -81,6 +81,25 @@ function hasSkin(gltf: GLTF) {
   return found;
 }
 
+// 어깨에 앞뒤로 도는 축을 끼워요. 바퀴를 밀 때 rotation.x만 바꾸면 팔과 손이 함께 움직여요
+function armPivots(root: THREE.Object3D) {
+  root.updateWorldMatrix(true, true);
+  return ["LeftArm", "RightArm"].flatMap((name) => {
+    const arm = root.getObjectByName(name);
+    if (!arm?.parent) return [];
+    const base = new THREE.Group();
+    const pivot = new THREE.Group();
+    arm.parent.add(base);
+    base.position.copy(arm.position);
+    // 축이 몸의 좌우 방향을 따르게
+    base.quaternion.copy(arm.parent.getWorldQuaternion(new THREE.Quaternion()).invert()).multiply(root.getWorldQuaternion(new THREE.Quaternion()));
+    base.add(pivot);
+    base.updateWorldMatrix(true, true);
+    pivot.attach(arm);
+    return [pivot];
+  });
+}
+
 // 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 기존 휠체어에 태워요
 function buildRider(gltf: GLTF, outfit: OutfitId | null): Rig | null {
   const rider = buildRigFromGltf(gltf, "wheel");
@@ -92,7 +111,7 @@ function buildRider(gltf: GLTF, outfit: OutfitId | null): Rig | null {
   rider.pose("ride");
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
-  return { ...rig, arms: [], dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel") };
+  return { ...rig, arms: armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel") };
 }
 
 function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
