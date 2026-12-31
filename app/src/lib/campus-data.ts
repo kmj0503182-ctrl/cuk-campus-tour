@@ -33,7 +33,7 @@ export type Building = {
   homepage?: { label: string; href: string }; // 공식 홈페이지
   heightNote?: string; // 층수 안내에 덧붙일 메모
   baseAt?: [number, number]; // 층수를 세기 시작하는 지면 위치(월드 좌표). 없으면 건물 둘레에서 가장 높은 지면
-  front?: [number, number]; // 건물 바로가기로 도착하는 출입구 앞(월드 좌표). 없으면 자동 계산
+  front?: [number, number]; // 지도·건물 찾기로 도착하는 출입구 앞(월드 좌표). 없으면 자동 계산
   wall: string;
   roof: string;
 };
@@ -754,7 +754,7 @@ export const BUILDINGS: Building[] = [
   },
   {
     id: "convention",
-    mapNo: "",
+    mapNo: "3",
     name: "성심컨벤션센터",
     shortName: "컨벤션센터",
     intro: "신데렐라 계단을 사이에 두고 유리 다리로 김수환관과 이어진 컨벤션센터예요. 정문 쪽 엘리베이터가 이 건물에 있어요.",
@@ -770,7 +770,7 @@ export const BUILDINGS: Building[] = [
   },
   {
     id: "intl",
-    mapNo: "",
+    mapNo: "21",
     name: "국제교류관",
     shortName: "국제교류관",
     intro: "다솔관 가까이에 있는 건물이에요.",
@@ -783,7 +783,7 @@ export const BUILDINGS: Building[] = [
   },
   {
     id: "paul",
-    mapNo: "",
+    mapNo: "20",
     name: "바오로관",
     shortName: "바오로관",
     intro: "국제교류관 옆에 있는 건물이에요.",

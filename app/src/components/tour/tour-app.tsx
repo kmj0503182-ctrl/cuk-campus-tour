@@ -19,6 +19,7 @@ import {
 } from "../../lib/campus-data";
 import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
+import { CAMPUS_MAP, MAP_PINS, MAP_VIEW, pinAt } from "../../lib/campus-map";
 import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Caution, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
@@ -108,7 +109,6 @@ export function TourApp() {
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [season, setSeason] = useState<Season>("spring"); // 화면이 열리면 지난번에 고른 계절이나 지금 계절로 바꿔요
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [navOpen, setNavOpen] = useState(true);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
@@ -124,6 +124,7 @@ export function TourApp() {
   const developing = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const mapBtnRef = useRef<HTMLButtonElement>(null);
   const [view, changeView] = useViewSettings();
   const [music, toggleMusic] = useSeasonMusic(season, () => setToast("음악을 틀 수 없어요. 잠시 뒤 다시 눌러 주세요"));
   const gateRef = useRef<Spot | null>(null); // 정문 시작 자리
@@ -155,7 +156,6 @@ export function TourApp() {
 
   // 3D 장면은 브라우저에서만 불러옵니다.
   useEffect(() => {
-    if (window.matchMedia("(max-width: 899px)").matches) setNavOpen(false);
     let disposed = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     import("./campus-scene")
@@ -350,6 +350,11 @@ export function TourApp() {
 
   const active = BUILDINGS.find((b) => b.id === activeId) ?? null;
   const closeDialog = useCallback(() => setDialog(null), []);
+  const pickPlace = (id: string) => {
+    setDialog(null);
+    openBuilding(id, true);
+    returnFocusRef.current = mapBtnRef.current; // 창이 닫히니 안내를 닫으면 지도 버튼으로 돌아가요
+  };
   const inVarsity = outfit !== null && outfit !== "school";
   const wear = (next: OutfitId | null) => {
     setOutfit(next);
@@ -368,7 +373,7 @@ export function TourApp() {
         data-tour-stage="1"
         tabIndex={0}
         role="region"
-        aria-label="3D 캠퍼스 지도. 화살표 키나 W, A, S, D 키로 아바타를 움직일 수 있어요. 건물 정보는 건물 바로가기 목록에서도 볼 수 있어요."
+        aria-label="3D 캠퍼스 지도. 화살표 키나 W, A, S, D 키로 아바타를 움직일 수 있어요. 건물 정보는 아래 지도·건물 찾기에서도 볼 수 있어요."
       />
 
       {status !== "ready" && (
@@ -379,7 +384,7 @@ export function TourApp() {
             <p>
               이 기기에서는 3D 지도를 열 수 없어요.
               <br />
-              왼쪽 건물 바로가기 목록으로 건물 안내를 볼 수 있어요.
+              아래 지도·건물 찾기에서 건물 안내를 볼 수 있어요.
             </p>
           )}
         </div>
@@ -414,39 +419,6 @@ export function TourApp() {
           </button>
         </div>
       </header>
-
-      <nav className={`ct-nav ${navOpen ? "is-open" : ""}`} aria-label="건물 바로가기">
-        <button
-          type="button"
-          className="ct-nav-toggle"
-          aria-expanded={navOpen}
-          aria-controls="ct-nav-list"
-          onClick={() => setNavOpen((v) => !v)}
-        >
-          <Icon kind={navOpen ? "shut" : "open"} size={18} /> 건물 바로가기
-        </button>
-        <ol id="ct-nav-list" className="ct-nav-list" hidden={!navOpen}>
-          {BUILDINGS.map((b, i) => (
-            <li key={b.id}>
-              <button
-                type="button"
-                className={activeId === b.id ? "is-active" : ""}
-                aria-current={activeId === b.id ? "true" : undefined}
-                onClick={() => {
-                  openBuilding(b.id, true);
-                  // 휴대폰에서는 건물 카드와 겹치지 않게 목록을 접어요
-                  if (window.matchMedia("(max-width: 899px)").matches) setNavOpen(false);
-                }}
-              >
-                <span className="ct-nav-num" aria-hidden="true">
-                  {i + 1}
-                </span>
-                <span>{glue(b.name)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
-      </nav>
 
       {active && (
         <BuildingCard
@@ -499,11 +471,9 @@ export function TourApp() {
                 {memos.length}
               </span>
             </button>
-            <button type="button" className="ct-dock-btn ct-map-btn" onClick={() => setDialog("map")}>
+            <button type="button" className="ct-dock-btn ct-map-btn" ref={mapBtnRef} onClick={() => setDialog("map")}>
               <Icon kind="map" size={20} />
-              <span>
-                <span className="ct-long">전체 </span>지도
-              </span>
+              <span className="ct-menu-name">지도·건물 찾기</span>
             </button>
             <button type="button" className="ct-dock-btn" disabled={status !== "ready"} onClick={() => void takePhoto(() => sceneRef.current?.takePhoto())}>
               <Icon kind="camera" size={20} /> 인증샷
@@ -635,7 +605,7 @@ export function TourApp() {
         }}
         onNo={() => setEnterFor(null)}
       />
-      <MapDialog open={dialog === "map"} onClose={closeDialog} sceneRef={sceneRef} />
+      <MapDialog open={dialog === "map"} onClose={closeDialog} onPick={pickPlace} activeId={activeId} sceneRef={sceneRef} />
       <CharacterDialog
         open={dialog === "character"}
         current={character}
@@ -1046,28 +1016,52 @@ function EnterDialog({ planId, onYes, onNo }: { planId: string | null; onYes: ()
   );
 }
 
+const PLACES = [...BUILDINGS].sort((a, b) => Number(a.mapNo) - Number(b.mapNo)); // 학교 지도 번호 순서
+const LEGEND: [string, string][] = [
+  ["me", "지금 내 위치"],
+  ["steep", "급한 경사로 (전동휠체어 권장)"],
+  ["elevator", "승강기"],
+  ["lift", "리프트"],
+  ["stairs", "계단"],
+  ["gate", "바리게이트"],
+  ["charge", "전동휠체어 충전"],
+  ["rest", "장애학생용 휴게실"],
+  ["nurse", "보건실"],
+  ["bus", "버스정류장"],
+];
+const viewPct = (x: number, y: number) => ({ left: `${((x - MAP_VIEW.x) / MAP_VIEW.w) * 100}%`, top: `${((y - MAP_VIEW.y) / MAP_VIEW.h) * 100}%` });
+
+// 지도와 건물 목록을 한 창에. 지도의 번호나 목록의 이름을 누르면 그 건물로 가요
 function MapDialog({
   open,
   onClose,
+  onPick,
+  activeId,
   sceneRef,
 }: {
   open: boolean;
   onClose: () => void;
+  onPick: (id: string) => void;
+  activeId: string | null;
   sceneRef: React.RefObject<CampusScene | null>;
 }) {
   const ref = useDialog(open, onClose);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  const [mapInfo, setMapInfo] = useState<{ href: string; width: number; height: number } | null>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [lit, setLit] = useState<string | null>(null); // 가리키고 있는 건물
+  const [zoomed, setZoomed] = useState(false);
   useEffect(() => {
     if (!open) return;
+    setLit(null);
     let alive = true;
     let timer = 0;
-    import("./campus-scene").then(({ toMapRatio, MAP_IMAGE }) => {
+    import("./campus-scene").then(({ toMapRatio }) => {
       if (!alive) return;
-      setMapInfo(MAP_IMAGE);
       const tick = () => {
         const p = sceneRef.current?.getPosition();
-        if (p) setPos(toMapRatio(p.x, p.z));
+        if (!p) return;
+        const r = toMapRatio(p.x, p.z);
+        setPos({ x: r.left * CAMPUS_MAP.width, y: r.top * CAMPUS_MAP.height });
       };
       tick();
       timer = window.setInterval(tick, 500);
@@ -1077,31 +1071,118 @@ function MapDialog({
       window.clearInterval(timer);
     };
   }, [open, sceneRef]);
+  // 크게 볼 때는 내 위치가 가운데 오게
+  useEffect(() => {
+    const pane = paneRef.current;
+    if (!pane || !zoomed) return;
+    const at = pos ?? { x: MAP_VIEW.x + MAP_VIEW.w / 2, y: MAP_VIEW.y + MAP_VIEW.h / 2 };
+    pane.scrollLeft = ((at.x - MAP_VIEW.x) / MAP_VIEW.w) * pane.scrollWidth - pane.clientWidth / 2;
+    pane.scrollTop = ((at.y - MAP_VIEW.y) / MAP_VIEW.h) * pane.scrollHeight - pane.clientHeight / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 크기를 바꾼 순간에만 옮겨요
+  }, [zoomed]);
+  // 번호 표시가 작아서, 누른 곳에서 가장 가까운 건물을 골라요
+  const nearest = (e: React.MouseEvent<HTMLDivElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const scale = box.width / MAP_VIEW.w;
+    const x = MAP_VIEW.x + (e.clientX - box.left) / scale;
+    const y = MAP_VIEW.y + (e.clientY - box.top) / scale;
+    let best = Math.max(24 / scale, 42);
+    let id: string | null = null;
+    for (const key of Object.keys(MAP_PINS)) {
+      const [px, py] = pinAt(key, zoomed);
+      const d = Math.hypot(px - x, py - y);
+      if (d < best) {
+        best = d;
+        id = key;
+      }
+    }
+    return id;
+  };
   return (
     <dialog ref={ref} className="ct-dialog ct-dialog--map" aria-labelledby="ct-map-title">
       <div className="ct-browse-head">
-        <h2 id="ct-map-title">전체 캠퍼스 지도</h2>
-        <button type="button" className="ct-x" onClick={onClose} aria-label="전체 지도 닫기">
+        <h2 id="ct-map-title" tabIndex={-1} data-first>
+          지도·건물 찾기
+        </h2>
+        <button type="button" className="ct-x" onClick={onClose} aria-label="지도·건물 찾기 닫기">
           <Icon kind="close" size={18} />
         </button>
       </div>
-      <div className="ct-map-wrap">
-        {mapInfo && (
-          <img
-            src={mapInfo.href}
-            width={mapInfo.width}
-            height={mapInfo.height}
-            alt="가톨릭대학교 성심교정 배리어프리 캠퍼스맵. 건물 번호, 급한 경사로, 승강기 위치가 표시되어 있어요."
-          />
-        )}
-        {pos && (
-          <span className="ct-map-me" style={{ left: `${pos.left * 100}%`, top: `${pos.top * 100}%` }}>
-            <span className="ct-map-dot" aria-hidden="true" />
-            <span className="ct-map-tag">지금 여기</span>
-          </span>
-        )}
+      <div className="ct-map-body">
+        <div className="ct-map-side">
+          <div className="ct-map-frame">
+            <div className="ct-map-pane" ref={paneRef} data-zoomed={zoomed}>
+              <div
+                className="ct-map-wrap"
+                data-lit={lit ? "" : undefined}
+                onClick={(e) => {
+                  const id = nearest(e);
+                  if (id) onPick(id);
+                }}
+                onMouseMove={(e) => setLit(nearest(e))}
+                onMouseLeave={() => setLit(null)}
+              >
+                <img
+                  src={CAMPUS_MAP.href}
+                  width={CAMPUS_MAP.width}
+                  height={CAMPUS_MAP.height}
+                  alt="가톨릭대학교 성심교정 배리어프리 캠퍼스맵. 건물 번호와 급한 경사로, 승강기, 리프트, 계단 위치가 표시되어 있어요. 건물은 아래 목록에서도 고를 수 있어요."
+                />
+                {/* 같은 건물을 목록에서 고를 수 있어 화면 낭독기에는 읽히지 않게 해요 */}
+                {PLACES.map((b) => (
+                  <span key={b.id} className="ct-map-pin" aria-hidden="true" data-lit={lit === b.id || undefined} data-active={activeId === b.id || undefined} style={viewPct(...pinAt(b.id, zoomed))}>
+                    {b.mapNo}
+                    {lit === b.id && <em data-below={MAP_PINS[b.id][1] < 200 || undefined}>{b.shortName}</em>}
+                  </span>
+                ))}
+                {pos && (
+                  <span className="ct-map-me" style={viewPct(pos.x, pos.y)}>
+                    <span className="ct-map-dot" aria-hidden="true" />
+                    <span className="ct-map-tag">지금 여기</span>
+                  </span>
+                )}
+              </div>
+            </div>
+            <button type="button" className="ct-map-zoom" aria-pressed={zoomed} onClick={() => setZoomed((v) => !v)}>
+              {zoomed ? "작게 보기" : "크게 보기"}
+            </button>
+          </div>
+        </div>
+        <ol className="ct-place-list" aria-label="건물 목록">
+          {PLACES.map((b) => (
+            <li key={b.id}>
+              <button
+                type="button"
+                className={activeId === b.id ? "is-active" : ""}
+                aria-current={activeId === b.id ? "true" : undefined}
+                data-lit={lit === b.id || undefined}
+                onClick={() => onPick(b.id)}
+                onMouseEnter={() => setLit(b.id)}
+                onMouseLeave={() => setLit(null)}
+                onFocus={() => setLit(b.id)}
+                onBlur={() => setLit(null)}
+              >
+                <span className="ct-place-num" aria-hidden="true">
+                  {b.mapNo}
+                </span>
+                <span>{glue(b.name)}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="ct-map-note">
+          <ul>
+            {LEGEND.map(([kind, name]) => (
+              <li key={kind}>
+                <i data-kind={kind} aria-hidden="true" /> {name}
+              </li>
+            ))}
+          </ul>
+          <a href={CAMPUS_MAP.href} target="_blank" rel="noopener noreferrer">
+            학교 지도 원본 보기
+          </a>
+        </div>
       </div>
-      <p className="ct-map-note">빨간 점이 지금 내 위치예요. 노란 길은 급한 경사로, 하늘색 칸은 승강기·리프트예요.</p>
     </dialog>
   );
 }
@@ -1122,7 +1203,7 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div>
           <dt>건물 안내</dt>
-          <dd>건물을 누르거나 ‘건물 바로가기’에서 골라요.</dd>
+          <dd>건물을 누르거나 ‘지도·건물 찾기’에서 지도의 번호나 이름을 골라요.</dd>
         </div>
         <div>
           <dt>동그라미</dt>

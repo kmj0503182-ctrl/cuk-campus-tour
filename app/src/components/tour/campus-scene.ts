@@ -122,7 +122,6 @@ export function toMapRatio(x: number, z: number) {
   const m = GEO.map;
   return { left: (m.origin[0] + x * m.pxPerUnit) / m.width, top: (m.origin[1] + z * m.pxPerUnit) / m.height };
 }
-export const MAP_IMAGE = GEO.map;
 
 // 출입구 층 관계로 만든 계단식 단 높이(칸). 높이 단계(levelAt) 판정은 이 값으로 해요.
 function tierY(x: number, z: number) {
@@ -439,7 +438,7 @@ export class CampusScene {
     ld.style.pointerEvents = "none";
     ld.setAttribute("aria-hidden", "true");
     container.appendChild(ld);
-    this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
+    this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
     this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 0.6, { ...OUTDOOR, close: CLOSE_UP }, (from, to) => this.reach(from, to));
