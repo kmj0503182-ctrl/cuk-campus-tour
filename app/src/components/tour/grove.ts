@@ -11,7 +11,7 @@ export type PlantOptions = {
   wrap?: boolean; // 겨울 볏짚 싸개
   reach?: number; // 다가갈 수 있는 거리를 직접 정할 때
 };
-export type Plant = (kind: TreeKind, x: number, z: number, s: number, o?: PlantOptions) => void;
+export type Plant = (kind: TreeKind | "mix", x: number, z: number, s: number, o?: PlantOptions) => void;
 type Tree = { m: THREE.Matrix4; x: number; z: number; hue: number; near: boolean; seen: boolean; wrap: boolean };
 
 // 시트에서 정한 크기에 곱하는 비율. 큰 나무와 가운데 나무는 건물과 학생을 가리지 않게 줄였어요(높이 약 4.0m·3.7m·3.3m)
@@ -56,6 +56,41 @@ export class Grove {
     const m = new THREE.Matrix4().makeRotationY(x * 1.7 + z * 2.3).scale(new THREE.Vector3(k * slim, k / Math.sqrt(slim), k * slim)).setPosition(x, y, z);
     this.list[kind].push({ m, x, z, hue: n * 7 + (n >> 2), near: false, seen: true, wrap: !!o.wrap });
     return o.reach ?? reachOf(kind, k * slim);
+  }
+
+  // 종류가 정해지지 않은 자리에 세 나무를 섞어요. 둘레에 같은 나무가 적고, 큰 벚나무끼리는 붙지 않게 골라요
+  mix(spots: { x: number; z: number; gap: number }[]): TreeKind[] {
+    const kinds = ["cherry", "pine", "maple"] as const;
+    const share = { cherry: 0.37, pine: 0.25, maple: 0.38 };
+    const room = { cherry: 1.9, pine: 1.5, maple: 0 }; // 건물·시설에서 이만큼 떨어져야 심어요
+    const fixed = kinds.flatMap((kind) => this.list[kind].map(({ x, z }) => ({ x, z, kind })));
+    const picked: (TreeKind | null)[] = spots.map(() => null);
+    const count = { cherry: 0, pine: 0, maple: 0 };
+    const around = spots.map((a, i) => {
+      const near = (b: { x: number; z: number }) => Math.max(0, 1 - Math.hypot(a.x - b.x, a.z - b.z) / 7);
+      return {
+        fixed: fixed.map((b) => ({ kind: b.kind, w: near(b) })).filter((b) => b.w > 0),
+        spots: spots.map((b, j) => ({ j, w: j === i ? 0 : near(b) })).filter((b) => b.w > 0),
+      };
+    });
+    // 한 번 훑어 정한 뒤, 둘레가 다 찬 상태에서 몇 번 더 고쳐요
+    for (let turn = 0; turn < 6; turn++)
+      spots.forEach(({ gap }, i) => {
+        const old = picked[i];
+        if (old) count[old]--;
+        let best: TreeKind = "maple";
+        let least = Infinity;
+        for (const kind of kinds) {
+          if (gap < room[kind]) continue;
+          let cost = (count[kind] / share[kind] / spots.length) * 2;
+          for (const b of around[i].fixed) if (b.kind === kind) cost += b.w * b.w * 3;
+          for (const b of around[i].spots) if (picked[b.j] === kind) cost += b.w * b.w * (kind === "cherry" ? 4 : 3);
+          if (cost < least) [least, best] = [cost, kind];
+        }
+        picked[i] = best;
+        count[best]++;
+      });
+    return picked as TreeKind[];
   }
 
   // 다 심은 뒤 한 번. 비침 효과와 계절 셰이더를 입히기 전에 불러요

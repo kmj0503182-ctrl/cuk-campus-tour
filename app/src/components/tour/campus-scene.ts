@@ -510,6 +510,7 @@ export class CampusScene {
     this.buildEntries();
     this.buildTrees();
     this.buildForest();
+    this.plantMixed();
     this.grove.build(this.scene);
     buildNeedles(this.scene, this.needles);
     this.buildAvatar();
@@ -3215,15 +3216,22 @@ export class CampusScene {
     for (const [x, z] of [[-59.6, 13.9], [-46.2, 14], [-58.7, 8.9], [-46.2, 8.9]]) this.addLamp(x, z);
   }
 
+  private mixed: { x: number; z: number; s: number }[] = []; // 종류를 나중에 정할 자리
   private plant: Plant = (kind, x, z, s, o) => {
+    if (kind === "mix") {
+      this.mixed.push({ x, z, s });
+      return;
+    }
     const r = this.grove.plant(kind, x, o?.y ?? terrainY(x, z), z, s, o);
     if (r > 0) this.addPost(x, z, this.besideSeat(x, z, r));
   };
 
-  // 잎이 지는 나무 고르기: 넓게 퍼지는 벚나무는 건물과 시설에서 떨어진 자리에만, 나머지는 작은 단풍나무
-  private leafKind(x: number, z: number, i: number) {
-    const tight = [...this.solids, ...this.props].some((p) => edgeDist(p, x, z) < 1.9);
-    return tight || i % 5 < 2 ? "maple" : "cherry";
+  // 정해진 나무를 다 심은 뒤, 남은 자리에 둘레와 어울리는 나무를 골라 심어요
+  private plantMixed() {
+    const shapes = [...this.solids, ...this.props];
+    const spots = this.mixed.map((t) => ({ ...t, gap: Math.min(...shapes.map((p) => edgeDist(p, t.x, t.z))) }));
+    this.grove.mix(spots).forEach((kind, i) => this.plant(kind, spots[i].x, spots[i].z, spots[i].s));
+    this.mixed = [];
   }
 
   // 숲. 낮은 사양 기기에서는 절반만.
@@ -3232,7 +3240,7 @@ export class CampusScene {
     const all = (GEO.forest ?? []).filter(([x, z]) => !(dasolFront(x, z) || pinewoodClear(x, z) || andreaClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || fieldWalkClear(x, z) || rotcLotClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
-    list.forEach(([x, z, s], i) => this.plant(this.leafKind(x, z, i), x, z, s));
+    for (const [x, z, s] of list) this.plant("mix", x, z, s);
   }
 
   private buildTrees() {
@@ -3258,7 +3266,7 @@ export class CampusScene {
       inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
     const list = [...GEO.trees, ...GROVE_TREES].filter(([x, z]) => !clear([x, z]) && !this.solids.some((p) => inside(p, x, z) || edgeDist(p, x, z) < 1.5));
-    list.forEach(([x, z, s], i) => this.plant(this.leafKind(x, z, i), x, z, s));
+    for (const [x, z, s] of list) this.plant("mix", x, z, s);
   }
 
   private addLabel(text: string, at: THREE.Vector3, kind = "building") {

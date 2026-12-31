@@ -393,6 +393,6 @@ export function buildRoads(ctx: RoadContext) {
         const off = side * (4.2 + row * 2.4 + r * 1.4);
         const [x, z] = at(i, off);
         if (line.some((p) => Math.hypot(p.x - x, p.z - z) < 3.7) || ctx.yellow.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.4) || !ctx.free(x, z, 1.5)) continue;
-        ctx.plant(r < 0.5 ? "pine" : r < 0.74 ? "cherry" : "maple", x, z, 0.95 + rand(i + row * 7 + side) * 0.4);
+        ctx.plant("mix", x, z, 0.95 + rand(i + row * 7 + side) * 0.4);
       }
 }
