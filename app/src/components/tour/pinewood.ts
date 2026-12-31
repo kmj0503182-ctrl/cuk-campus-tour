@@ -27,11 +27,11 @@ const inside = (poly: Pt[], x: number, z: number) => {
   return hit;
 };
 // 길 가운데줄에서 가장 가까운 점과 거리
-const toRoad = (x: number, z: number) => {
+const toRoad = (x: number, z: number, line = GATE_ROAD) => {
   let best = { d: Infinity, x: 0, z: 0 };
-  for (let i = 0; i + 1 < GATE_ROAD.length; i++) {
-    const [ax, az] = GATE_ROAD[i];
-    const [bx, bz] = GATE_ROAD[i + 1];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [ax, az] = line[i];
+    const [bx, bz] = line[i + 1];
     const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
     const [px, pz] = [ax + (bx - ax) * t, az + (bz - az) * t];
     const d = Math.hypot(px - x, pz - z);
@@ -50,9 +50,16 @@ export function gateRoadY(x: number, z: number, y: number, raw: (x: number, z: n
   return y + (raw(r.x, -9.8) - y) * k * start;
 }
 
-// 다솔관 서쪽 찻길의 가운데줄(남 → 북). 다솔길 아래 끝에서 갈라져 다솔관과 바오로관 사이로 올라가요 (사진 4150·4151)
+// 다솔관 서쪽 보행길의 가운데줄(남 → 북). 다솔길 아래 끝에서 갈라져 다솔관 입구 옆으로 올라가요 (사진 4150·4151, 사용자 확인)
 const SIDE_ROAD: Pt[] = [[-36.15, -15.5], [-35.95, -17.6], [-35.75, -21], [-35.75, -30], [-35.75, -37.6]];
 const SIDE_HALF = 0.8;
+// 다솔길 아래 끝에서 차단기 앞으로 내려가는 두 길 (사진 4148, 사용자 확인):
+// 곧장 내려가는 벽돌 계단과, 바위 화단 뒤로 돌아 차단기를 지나는 가파른 길(계단 위 → 차단기 안쪽)
+const STEPS = { x0: -37.65, x1: -35.9, z0: -12.4, z1: -13.65, n: 8 };
+const LOOP: Pt[] = [[-36.9, -14.85], [-39.2, -15], [-41.3, -14.85], [-42.45, -13.95], [-42.6, -12.8], [-42.1, -11.6]];
+const LOOP_HALF = 0.68;
+// 다솔길 차단기의 가로막대: x 자리에서 from부터 to까지. 리모컨으로 열 수 없어 닫혀 있을 수도 있어요 (사용자 확인)
+export const DASOL_BAR = { x: -38.9, from: -11.05, to: -13.65 };
 
 // 지형 격자는 차단기 북쪽과 다솔관 앞을 두 칸 만에 한 층 넘게 솟게 그려 절벽처럼 보여요.
 // 사진처럼 길을 따라 고르게 오르도록 솟은 땅만 깎아요. 낮은 땅을 돋우지는 않아요. 기울기는 어림이에요
@@ -63,8 +70,17 @@ export function dasolSideY(x: number, z: number, y: number, raw: (x: number, z: 
   const side = raw(x, -9.8) + 0.6 * smoothstep(-z, 12.4, 14.4) + 0.21 * Math.max(0, -14.8 - z);
   const front = z > -15 ? y : raw(x, -15) + 1.8 * smoothstep(-z, 15.7, 17.1); // 다솔관 남쪽 화단
   const k = smoothstep(x, -34.4, -33.4) * smoothstep(z, -20.5, -18);
-  return Math.min(y, side + (front - side) * k);
+  const h = Math.min(y, side + (front - side) * k);
+  // 벽돌 계단 위쪽은 차단기 앞보다 한 단 높아요. 다솔길이 그보다 높아지는 데까지만 돋워요
+  if (z < -17 || z > -12.4) return h;
+  const clamp = (t: number) => Math.max(0, Math.min(1, t));
+  const up = Math.max(clamp((-z - 12.52) / 1.12), z <= -12.5 ? clamp((x + 35.58) / 1.12) : 0);
+  return h + Math.max(0, raw(x, -9.8) + 0.6 - h) * up;
 }
+
+// 노란색은 아니지만 휠체어로 오르기 가파른 길
+export const steepWalk = (x: number, z: number) =>
+  (z < -13 && toRoad(x, z, LOOP).d < LOOP_HALF) || toRoad(x, z, SIDE_ROAD).d < SIDE_HALF;
 
 export const inWoods = (x: number, z: number) => inside(WOODS, x, z);
 export const woodsGreen = (x: number, z: number) => inside(GRASS, x, z);
@@ -190,21 +206,50 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       mesh.receiveShadow = true;
       scene.add(mesh);
     };
-    for (const [pts, half] of [[GATE_ROAD, ROAD_HALF], [SIDE_ROAD, SIDE_HALF]] as [Pt[], number][]) {
+    for (const [pts, half] of [[GATE_ROAD, ROAD_HALF], [SIDE_ROAD, SIDE_HALF], [LOOP, LOOP_HALF]] as [Pt[], number][]) {
       const curve = line(pts);
       strip(curve, "#7C7E80", -half, half, 0.08, 0.35);
-      for (const s of [-1, 1]) strip(curve, "#C6C7C2", s * half - 0.06, s * half + 0.06, 0.12, 0.5);
+      if (pts !== LOOP) for (const s of [-1, 1]) strip(curve, "#C6C7C2", s * half - 0.06, s * half + 0.06, 0.12, 0.5);
     }
     // 차단기 앞 아스팔트 (4148·4149)
-    drape("#77756F", -38.25, -35.6, -12.1, -9.65, 0.05);
+    drape("#77756F", -38.25, -35.6, -12.45, -9.65, 0.05);
     drape("#77756F", -35.6, -34.3, -10.85, -9.65, 0.05);
     flush(null);
-    // 차단봉 옆 바위와 산울타리
-    [[-39.5, -14.1, 0.34], [-40.2, -13.75, 0.42], [-41, -13.55, 0.36], [-41.8, -13.4, 0.42], [-42.6, -13.2, 0.32]].forEach(([a, b, r], k) => {
-      rock(a, b, r, k + 80, 0.05);
-      shrub(a - 0.2, b - 0.55, 0.42, k + 3, 0.35);
-      ctx.post(a, b, r + 0.1);
-    });
+
+    // ===== 1번: 벽돌 계단 여덟 단. 맨 위와 맨 아래 단 끝은 노란색이고, 양옆은 비스듬한 벽돌 턱 (4148·4149) =====
+    {
+      const { x0, x1, z0, z1, n } = STEPS;
+      const mid = (x0 + x1) / 2;
+      const low = ground(mid, z0) + 0.05;
+      const rise = (ground(mid, z1) + 0.05 - low) / n;
+      const run = (z0 - z1) / n;
+      for (let k = 0; k < n; k++) {
+        const y = low + rise * (k + 1);
+        const z = z0 - run * (k + 0.5);
+        cube(k % 2 ? "#74443A" : "#7E4B3F", mid, y - 0.6, z, x1 - x0, 0.6, run + 0.005);
+        cube(k === 0 || k === n - 1 ? "#E5B02F" : "#5C342D", mid, y - 0.02, z + run / 2 - 0.02, x1 - x0, 0.026, 0.05);
+        for (const x of [x0, x1]) cube("#8A4F41", x, y - 0.6, z, 0.17, 0.72, run + 0.005);
+      }
+      ctx.flats.push({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y: (_, z) => low + rise * Math.min(n, Math.floor((z0 - z) / run) + 1), step: true });
+      for (const x of [x0, x1]) block(x - 0.08, x + 0.08, z1, z0);
+      flush(null);
+      ctx.label("벽돌 계단 · 휠체어는 차단기 쪽으로 돌아가기", v(mid, low + 2, z0));
+    }
+    // 계단과 차단기 안쪽 길 사이의 바위 화단. 2번 길이 이 뒤로 돌아가요
+    drape("#7B6A4C", -41, -37.7, -13.95, -13.1, 0.06);
+    drape("#7B6A4C", -39.4, -37.7, -13.15, -12.4, 0.13);
+    drape("#7B6A4C", -35.85, -35.35, -13.6, -12.52, 0.06);
+    for (let k = 0; k < 6; k++) {
+      const a = -38.15 - k * 0.52;
+      rock(a, -13.2 - (k % 2) * 0.08, 0.3 + rand(k * 2.7) * 0.08, k + 80, 0.05);
+      shrub(a - 0.1, -13.72, 0.38, k + 3, 0.18);
+    }
+    block(-41.05, -37.8, -13.95, -13.1);
+    // 계단 오른쪽, 골목 옹벽이 시작되는 모퉁이
+    [[-35.6, -12.75, 0.24], [-35.62, -13.2, 0.2]].forEach(([a, b, r], k) => rock(a, b, r, k + 95, 0.1));
+    shrub(-35.55, -12.98, 0.24, 98, 0.25);
+    block(-35.8, -35.4, -13.35, -12.55);
+    flush(null);
     ctx.label("차단기 안쪽 길", new THREE.Vector3(-44, ground(-44, -11) + 1.7, -11));
   }
 
@@ -237,7 +282,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
     if (k % 2) rock(-37.3, sz + 0.3, 0.15 + rand(k * 4.3) * 0.1, k + 150);
   }
   block(-38.1, -37.2, -19.4, -16.2); // 더 북쪽은 바오로관·국제교류관으로 드나드는 자리라 비워요
-  [[-33.2, -16.45, 0.8], [-30.4, -16.4, 0.72], [-27.4, -16.45, 0.78], [-24.3, -16.4, 0.7], [-39.6, -16.3, 1], [-38.4, -17.4, 0.85], [-40.6, -14.9, 0.9]].forEach(([a, b, s], k) => pine(a, b, s, 700 + k * 7));
+  [[-33.2, -16.45, 0.8], [-30.4, -16.4, 0.72], [-27.4, -16.45, 0.78], [-24.3, -16.4, 0.7], [-39.8, -16.6, 0.9], [-38.4, -17.4, 0.85]].forEach(([a, b, s], k) => pine(a, b, s, 700 + k * 7));
 
   const pitch = 2.35;
   for (let i = 0; i < 16; i++)
@@ -245,7 +290,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       const k = i * 31 + j * 17;
       const tx = -71 + (i + (j % 2) * 0.5) * pitch + (rand(k + 1) - 0.5) * 1.1;
       const tz = 5 - j * pitch * 0.9 + (rand(k + 2) - 0.5) * 1.1;
-      if (!inWoods(tx, tz) || toRoad(tx, tz).d < 1.9 || (tx > -41.2 && tz > -10)) continue;
+      if (!inWoods(tx, tz) || toRoad(tx, tz).d < 1.9 || toRoad(tx, tz, LOOP).d < 1.7 || (tx > -41.2 && tz > -10)) continue;
       const y = ground(tx, tz);
       const s = 0.95 + rand(k + 3) * 0.45;
       if (rand(k + 4) < 0.2) {

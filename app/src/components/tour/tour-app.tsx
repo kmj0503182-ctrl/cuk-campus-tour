@@ -479,8 +479,10 @@ export function TourApp() {
           <p>
             <Icon kind="warning" size={28} />
             <span>
-              <strong>{caution === "cobble" ? "주의: 울퉁불퉁한 돌길이에요" : "주의: 급한 경사로예요"}</strong>
-              휠체어로 이동하기 어려워요
+              <strong>
+                {caution === "barrier" ? "차단기가 닫혀 있을 수도 있어요" : caution === "cobble" ? "주의: 울퉁불퉁한 돌길이에요" : "주의: 급한 경사로예요"}
+              </strong>
+              {caution === "barrier" ? "마리아관 앞 차단기와 달리 리모컨으로 열 수 없어요. 안쪽 길은 가파르니 도와주는 사람과 함께 가세요" : "휠체어로 이동하기 어려워요"}
             </span>
           </p>
         )}

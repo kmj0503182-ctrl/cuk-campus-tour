@@ -7,15 +7,16 @@ import { buildCat, poseCat, type CoatId } from "./cat-model";
 
 // 길목 [x, z, 이어진 길목들]. 이어진 두 길목 사이는 곧게 걸어도 벽·난간·등에 걸리지 않아요
 export const SPOTS: Record<string, [x: number, z: number, next: string[]]> = {
-  westGate: [-37, -12.2, ["walkWest", "roadWest", "westYard", "laneWest"]],
+  westGate: [-36.8, -11.8, ["stairTop", "westYard", "laneWest"]],
+  stairTop: [-36.8, -14.6, ["westGate", "walkWest", "roadWest"]], // 벽돌 계단 위
   westYard: [-36, -8, ["westGate", "westNook"]],
   laneWest: [-35.2, -11.9, ["westGate", "laneEast"]], // 비르투스관 북쪽 골목
   laneEast: [-24.65, -11.9, ["laneWest", "alleyDeep"]], // 돌계단 아래
   westNook: [-35, 1.8, ["westYard"]], // 비르투스관 남서쪽 구석
-  walkWest: [-35.4, -13.2, ["westGate", "walkMid"]],
+  walkWest: [-34.9, -13.95, ["stairTop", "walkMid"]],
   walkMid: [-28.6, -13.2, ["walkWest", "walkEast"]],
   walkEast: [-22, -13.12, ["walkMid", "crossing"]],
-  roadWest: [-35, -14.8, ["westGate", "roadMid"]],
+  roadWest: [-35, -14.8, ["stairTop", "roadMid"]],
   roadMid: [-28, -15, ["roadWest", "roadEast"]],
   roadEast: [-22, -15, ["roadMid", "crossing"]],
   crossing: [-17.6, -13.4, ["walkEast", "roadEast", "plaza"]],

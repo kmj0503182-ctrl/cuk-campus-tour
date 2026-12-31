@@ -518,17 +518,15 @@ export function buildAccessDetails(kit: FacadeKit) {
     const by = ground(bx, bz);
     cube("#EFEFEC", bx, by, bz, 0.26, 0.78, 0.26);
     cube("#26292C", bx, by + 0.78, bz, 0.28, 0.1, 0.28);
-    cube("#F5F5F3", bx, by + 0.66, bz - 1.45, 0.05, 0.08, 2.6);
-    cube("#C33A44", bx, by + 0.69, bz - 1.45, 0.056, 0.02, 2.5);
     block(bx - 0.15, bx + 0.15, bz - 0.15, bz + 0.15);
-    block(bx - 0.03, bx + 0.03, bz - 2.75, bz - 0.15); // 내려온 차단봉
+    // 여닫히는 가로막대는 campus-scene.ts의 bars
     for (const [px, pz] of [[-38.3, -10.6], [-38.9, -13.7]] as Pt[]) {
       const q = ground(px, pz);
       for (let k = 0; k < 6; k++) cube(k % 2 ? "#E9B32C" : "#26292C", px, q + k * 0.13, pz, 0.1, 0.13, 0.1);
       block(px - 0.06, px + 0.06, pz - 0.06, pz + 0.06);
     }
     for (const [x, z] of [[-39.6, -10.2], [-40.5, -10], [-41.4, -9.9]] as Pt[]) bush(x, z, 0.45, x > -40 ? "#C93F7E" : "#6E9A4F");
-    ctx.label("다솔길 차단기", new THREE.Vector3(bx, by + 1.6, bz - 1));
+    ctx.label("다솔길 차단기 · 닫혀 있을 수도 있어요", new THREE.Vector3(bx, by + 1.6, bz - 1));
     flush(null);
   }
 

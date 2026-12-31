@@ -44,12 +44,14 @@ const paveLift = (x: number) => 0.07 - 0.036 * Math.min(1, Math.max(0, (x + 10.3
 const BARRIER = { x: -8.68, z: 14.6, from: 14.72, to: 16.72 };
 export const BARRIER_LINE: Pt[] = [[BARRIER.x - 0.03, BARRIER.from], [BARRIER.x + 0.03, BARRIER.from], [BARRIER.x + 0.03, 16.85], [BARRIER.x - 0.03, 16.85]];
 export const BARRIER_AT: Pt = [BARRIER.x, 15.8];
+export const barrierArmY = (ground: (x: number, z: number) => number) => ground(BARRIER.x, BARRIER.z) + 0.815;
 // 여닫히는 가로막대. rotation.x가 음수면 올라가요
-export function buildBarrierArm(ground: (x: number, z: number) => number) {
+// to가 from보다 작으면(북쪽으로 뻗으면) 양수일 때 올라가요
+export function buildBarrierArm(y: number, { x, from, to }: { x: number; from: number; to: number } = BARRIER) {
   const arm = new THREE.Group();
-  const len = BARRIER.to - BARRIER.from;
+  const len = to - from;
   const bar = (hex: string, w: number, h: number) => {
-    const g = new THREE.BoxGeometry(w, h, len);
+    const g = new THREE.BoxGeometry(w, h, Math.abs(len));
     g.translate(0, 0, len / 2);
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6 }));
     m.castShadow = true;
@@ -57,7 +59,7 @@ export function buildBarrierArm(ground: (x: number, z: number) => number) {
   };
   bar("#F4F5F5", 0.05, 0.07);
   bar("#C8443C", 0.056, 0.022);
-  arm.position.set(BARRIER.x, ground(BARRIER.x, BARRIER.z) + 0.815, BARRIER.from);
+  arm.position.set(x, y, from);
   return arm;
 }
 

@@ -15,7 +15,7 @@ import { ANDREA_GAP, DECK_BENCHES, SUNKEN_CUTS, andreaClear, forecourtDrop } fro
 import { SeasonEvents } from "./season-events";
 import { Cats } from "./cats";
 import { BRIDGE } from "./glass-bridge";
-import { buildLeafy, buildNeedles, dasolSideY, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
+import { buildLeafy, buildNeedles, DASOL_BAR, dasolSideY, gateRoadY, pinewoodClear, steepWalk, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
 import { CameraRig, OUTDOOR } from "./camera-rig";
@@ -24,7 +24,7 @@ import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, WALK_CUT, fieldPt, fieldWalkClear, fieldWalkY } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
-import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
+import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, barrierArmY, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
 import { PILOTI_CUT, onPiloti } from "./cafes";
 import { rotcLotClear } from "./rotc-lot";
 import { LANE_CUTS, cutGround } from "./virtus-stairs";
@@ -51,7 +51,7 @@ import {
   type Stair,
 } from "../../lib/campus-data";
 
-export type Caution = "steep" | "cobble" | null;
+export type Caution = "steep" | "cobble" | "barrier" | null;
 
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
@@ -92,6 +92,8 @@ const ELEV_SCALE = FLOOR / 1.1;
 const ENTRY_R = 0.8; // 실내로 들어가는 초록 동그라미의 반지름
 const dormDoor = (x: number, z: number) => x > -62.5 && x < -56 && z > 18.5 && z < 23; // 스테파노기숙사 입구 앞에는 나무를 심지 않아요
 const LIFT_R = 0.9; // 엘리베이터 파란 동그라미의 반지름. 이 안에 들어서야 탈지 물어요
+const BAR_MID = (DASOL_BAR.from + DASOL_BAR.to) / 2;
+const DASOL_LINE: Pt[] = [[DASOL_BAR.x - 0.03, DASOL_BAR.to], [DASOL_BAR.x + 0.03, DASOL_BAR.to], [DASOL_BAR.x + 0.03, DASOL_BAR.from], [DASOL_BAR.x - 0.03, DASOL_BAR.from]];
 const LIFT_REARM = LIFT_R + 0.6; // 이만큼 벗어났다가 다시 오면 또 물어요
 
 // 윤곽에서 x가 edge보다 큰 쪽(side 1)이나 작은 쪽(side -1)만 남겨요
@@ -359,6 +361,7 @@ export class CampusScene {
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private flats: { poly: Pt[]; y: number | ((x: number, z: number) => number); step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
   private barrier!: THREE.Group; // 마리아관 앞 주차 차단기의 가로막대
+  private dasolBar!: THREE.Group; // 다솔길 차단기의 가로막대
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
   private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
@@ -467,8 +470,9 @@ export class CampusScene {
     this.buildPhotoDetails();
     this.buildLandmarks();
     this.buildUnderpass();
-    this.barrier = buildBarrierArm(terrainY);
-    this.scene.add(this.barrier);
+    this.barrier = buildBarrierArm(barrierArmY(terrainY));
+    this.dasolBar = buildBarrierArm(terrainY(DASOL_BAR.x, -10.9) + 0.7, DASOL_BAR);
+    this.scene.add(this.barrier, this.dasolBar);
     buildFacades({
       scene: this.scene,
       post: (x, z, r) => this.addPost(x, z, r),
@@ -2227,7 +2231,7 @@ export class CampusScene {
   private isYellow(x: number, z: number) {
     const lot = lotSteep(x, z);
     if (lot !== null) return lot;
-    if (onSteepRoad(x, z)) return true;
+    if (onSteepRoad(x, z) || steepWalk(x, z)) return true;
     if (!this.yellow) return false;
     const { min, max } = GEO.ground;
     const { data, w, h } = this.yellow;
@@ -2255,10 +2259,12 @@ export class CampusScene {
     const rough = this.onWheels && !steep && onCobble(p.x, p.z);
     const pace = steep || rough ? (this.onWheels ? STEEP_PACE.wheel : STEEP_PACE.walk) : 1;
     this.pace += (pace - this.pace) * Math.min(1, dt * 5);
-    const on = this.onWheels && (steep || rough);
+    // 다솔길 차단기는 리모컨으로 열 수 없어요. 경사로 주의보다 먼저 알려요
+    const shut = this.onWheels && Math.hypot(p.x - DASOL_BAR.x, p.z - BAR_MID) < 4;
+    const on = this.onWheels && (steep || rough || shut);
     // 길 가장자리에서 깜빡이지 않게, 벗어난 뒤 잠깐 기다렸다 꺼요
     this.cautionHold = on ? 0.6 : Math.max(0, this.cautionHold - dt);
-    const show: Caution = !this.onWheels || this.cautionHold <= 0 ? null : on ? (steep ? "steep" : "cobble") : this.caution;
+    const show: Caution = !this.onWheels || this.cautionHold <= 0 ? null : on ? (shut ? "barrier" : steep ? "steep" : "cobble") : this.caution;
     if (show !== this.caution) {
       this.caution = show;
       this.cb.onCaution(show);
@@ -2344,7 +2350,7 @@ export class CampusScene {
     this.walkGrid = null;
     this.midGrid.clear();
     const at = this.avatar.position;
-    if (this.atBarrier(at.x, at.z)) at.x = BARRIER_AT[0] + 0.6;
+    if (this.atBarrier(at.x, at.z)) at.x = (at.x < -20 ? DASOL_BAR.x : BARRIER_AT[0]) + 0.6;
     this.dressAvatar();
   }
 
@@ -2776,6 +2782,19 @@ export class CampusScene {
 
   private walkPath(steps: THREE.Vector3[]) {
     if (!steps.length) return;
+    // 다솔길 차단기를 지나는 길이면 떠나기 전에 미리 알려요
+    if (this.onWheels) {
+      let a: { x: number; z: number } = this.avatar.position;
+      for (const b of steps) {
+        const t = (DASOL_BAR.x - a.x) / (b.x - a.x);
+        const z = a.z + (b.z - a.z) * t;
+        if (t >= 0 && t <= 1 && z < DASOL_BAR.from && z > DASOL_BAR.to) {
+          this.cb.onNotice("다솔길 차단기를 지나가요. 마리아관 앞 차단기와 달리 리모컨으로 열 수 없어서 닫혀 있을 수도 있어요");
+          break;
+        }
+        a = b;
+      }
+    }
     this.walkTo(steps[0]);
     this.queue = steps.slice(1);
   }
@@ -3801,9 +3820,10 @@ export class CampusScene {
     return x >= b[0] - gap && x <= b[1] + gap && z >= b[2] - gap && z <= b[3] + gap;
   }
 
-  // 내려온 차단기. 휠체어를 이용하는 학생은 리모컨으로 열고 지나가요
+  // 내려온 차단기. 마리아관 쪽은 휠체어를 이용하는 학생이 리모컨으로 열고 지나가요.
+  // 다솔길 쪽은 리모컨이 없지만 휠체어로 오를 길이 여기뿐이라, 열려 있다고 보고 지나가게 하고 경고를 띄워요 (사용자 요청)
   private atBarrier(x: number, z: number) {
-    return !this.onWheels && this.near(BARRIER_LINE, x, z, 0.3) && (inside(BARRIER_LINE, x, z) || edgeDist(BARRIER_LINE, x, z) < 0.3);
+    return !this.onWheels && [BARRIER_LINE, DASOL_LINE].some((l) => this.near(l, x, z, 0.3) && (inside(l, x, z) || edgeDist(l, x, z) < 0.3));
   }
 
   private blocked(x: number, z: number) {
@@ -4001,7 +4021,10 @@ export class CampusScene {
     {
       const p = this.avatar.position;
       const open = this.onWheels && Math.hypot(p.x - BARRIER_AT[0], p.z - BARRIER_AT[1]) < 3 ? -1.4 : 0;
-      this.barrier.rotation.x += (open - this.barrier.rotation.x) * (this.reduced ? 1 : Math.min(1, dt * 7));
+      const ease = this.reduced ? 1 : Math.min(1, dt * 7);
+      this.barrier.rotation.x += (open - this.barrier.rotation.x) * ease;
+      const lift = this.onWheels && Math.hypot(p.x - DASOL_BAR.x, p.z - BAR_MID) < 3 ? 1.4 : 0;
+      this.dasolBar.rotation.x += (lift - this.dasolBar.rotation.x) * ease;
     }
     this.cats.update(dt, t, this.avatar.position);
     // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
