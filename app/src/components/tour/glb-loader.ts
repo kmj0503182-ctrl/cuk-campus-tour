@@ -6,11 +6,10 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { buildGait, type Gait } from "./glb-gait";
 import { buildPoser, type PoseName } from "./glb-pose";
 
-// characters.ts 기준 캐릭터 키(2.72). 장면에서 CHAR_SCALE(0.54)로 줄여 써요.
-const CHAR_HEIGHT = 2.72;
 const SEAT_LIFT = 0.2; // 휠체어 방석에 앉을 때 몸을 올리는 높이
 const MODELS_BASE = "/assets/models/characters";
 
@@ -115,12 +114,14 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
   let walkAction: THREE.AnimationAction | null = null;
   let idleAction: THREE.AnimationAction | null = null;
   let active: THREE.AnimationAction | null = null;
+  let gait: Gait | null = null;
 
   if (clips.length > 0 && id !== "wheel") {
     mixer = new THREE.AnimationMixer(cloned);
     const walkClip = pickClip(clips, /walk|run|move|stride/i) ?? clips[0];
     const idleClip = pickClip(clips, /idle|stand|breath/i);
     walkAction = mixer.clipAction(walkClip);
+    gait = buildGait(cloned, walkClip);
     idleAction = idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null;
     if (idleAction) {
       idleAction.play();
@@ -129,8 +130,11 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
   }
 
   let phase = 0;
+  let pace = 0; // 마지막으로 걷던 속도
 
   const pose = (name: PoseName | null) => {
+    gait?.before();
+    body.rotation.x = 0;
     mixer?.stopAllAction();
     active = null; // 일어나면 다음 update에서 다시 재생해요
     body.position.y = 0;
@@ -138,8 +142,9 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
     bend?.(name);
   };
 
-  const update = (dt: number, walking: boolean, reduced: boolean) => {
+  const update = (dt: number, walking: boolean, reduced: boolean, speed: number) => {
     if (posed) return;
+    gait?.before();
     if (mixer && walkAction) {
       const want = walking && !reduced ? walkAction : idleAction;
       if (want !== active) {
@@ -150,11 +155,18 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
         }
         active = want;
       }
+      const rate = gait?.rate(speed) ?? 1;
+      if (walking) walkAction.setEffectiveTimeScale(rate);
       if (active) mixer.update(reduced ? 0 : dt); // 움직임 줄이기에서는 선 자세로 멈춰 있어요
       else if (walkAction) {
         walkAction.stop();
       }
-      body.position.y = 0;
+      if (!gait) return;
+      // 빨리 갈수록 몸을 조금 숙이고, 멈추면 서서히 펴요
+      const weight = walkAction.isRunning() ? walkAction.getEffectiveWeight() : 0;
+      if (walking) pace = speed;
+      gait.after(pace, weight);
+      body.rotation.x = Math.min(0.14, pace * 0.03) * weight;
       return;
     }
 

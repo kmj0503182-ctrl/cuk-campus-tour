@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
-import { CHAR_SCALE, FIT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, CHAR_SCALE, FIT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
@@ -366,6 +366,7 @@ export class CampusScene {
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
   private tables: { x: number; z: number; yaw: number; y: number; wood: string }[] = [];
   private seatGoal = -1; // 눌러서 고른 자리
+  private gaitSpeed = 0; // 지금 걷는 속도(1초에 키의 몇 배). 발걸음 빠르기를 맞춰요
   private pace = 1; // 급경사로에서 서서히 느려져요
   private stride = 0;
   private resting: Rig | null = null; // 휠체어에서 벤치로 옮겨 앉은 몸. 휠체어(rig)는 그동안 벤치 옆에 있어요
@@ -3814,7 +3815,9 @@ export class CampusScene {
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
       const push = Math.hypot(this.stick.x, this.stick.y);
-      move.normalize().multiplyScalar((this.target ? 6 : 4.6) * this.pace * dt * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1)).clampLength(0, reach);
+      const speed = (this.target ? 6 : 4.6) * this.pace * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1);
+      this.gaitSpeed = speed / (CHAR_HEIGHT * CHAR_SCALE);
+      move.normalize().multiplyScalar(speed * dt).clampLength(0, reach);
       const p = this.avatar.position;
       let moved = false;
       let atStep = false;
@@ -3917,7 +3920,7 @@ export class CampusScene {
     this.stride += dt * (0.35 + 0.65 * this.pace);
     const st = this.stride;
     if (this.rig.update) {
-      this.rig.update(dt, walking && !this.seated, this.reduced);
+      this.rig.update(dt, walking && !this.seated, this.reduced, this.gaitSpeed);
     } else {
       if (this.onWheels) {
         const push = walking && !this.reduced ? Math.sin(st * 6) * 0.16 : 0;

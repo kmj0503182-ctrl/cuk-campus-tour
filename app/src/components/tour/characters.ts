@@ -12,6 +12,7 @@ import type { PoseName } from "./glb-pose";
 export type CharacterId = "short" | "long" | "wheel";
 // 차와 길에 견줘 사람과 문이 너무 커 보여서 0.54에서 22% 줄였어요(사용자 확인, 2026-12-31)
 export const CHAR_SCALE = 0.42;
+export const CHAR_HEIGHT = 2.72; // 줄이기 전 키
 // 0.54일 때 맞춘 치수(의자·탁자·가로등·시점 거리)를 지금 크기로 바꾸는 비율
 export const FIT = CHAR_SCALE / 0.54;
 
@@ -29,7 +30,7 @@ export type Rig = {
   shins: THREE.Object3D[]; // 무릎 아래
   arms: THREE.Object3D[]; // 어깨 관절
   wheels: THREE.Object3D[]; // 휠체어 바퀴: 큰 바퀴, 앞바퀴 순서로 번갈아
-  update?: (dt: number, walking: boolean, reduced: boolean) => void; // GLB 등 자체 애니메이션 갱신
+  update?: (dt: number, walking: boolean, reduced: boolean, speed: number) => void; // GLB 등 자체 애니메이션 갱신. speed: 1초에 가는 거리(키의 몇 배)
   dispose?: () => void; // AnimationMixer 등 추가 자원 정리
   pose?: (name: PoseName | null) => void; // 뼈대가 든 GLB를 앉히거나 눕혀요. null이면 다시 서요
   rest?: () => Rig; // 휠체어에서 옮겨 앉거나 침대에 누울 때 쓸 몸을 같은 GLB로 하나 더 만들어요

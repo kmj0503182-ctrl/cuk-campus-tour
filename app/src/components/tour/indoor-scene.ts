@@ -4,7 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
-import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { CameraRig } from "./camera-rig";
 import { buildDesks, buildSign } from "./indoor-furniture";
@@ -15,6 +15,7 @@ type V2 = { x: number; z: number };
 type Box = { x1: number; z1: number; x2: number; z2: number };
 
 const PERSON = 0.64; // 캐릭터 모델을 사람 키(약 1.7m)로 줄이는 비율
+const SPEED = 3.6; // 걷는 속도(m/s)
 const WALL_H = 1.15; // 안이 보이게 벽을 낮게 잘라 그려요
 const WALL_T = 0.2;
 const BODY = 0.34; // 벽과 가구에서 떨어지는 거리(m)
@@ -696,7 +697,7 @@ export class IndoorScene {
   private tick = () => {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const p = this.avatar.position;
-    const step = 3.6 * dt;
+    const step = SPEED * dt;
     let mx = 0;
     let mz = 0;
     if (this.lying) {
@@ -719,8 +720,9 @@ export class IndoorScene {
     }
     const len = Math.hypot(mx, mz);
     let walking = false;
+    const pace = this.pushing && !this.keys.size ? Math.max(0.35, Math.min(1, len)) : 1; // 막대를 살짝 밀면 천천히 걸어요
     if (len > 0.001) {
-      const go = this.keys.size ? step : this.pushing ? step * Math.max(0.35, Math.min(1, len)) : Math.min(step, len);
+      const go = this.pushing ? step * pace : Math.min(step, len);
       mx *= go / len;
       mz *= go / len;
       const free = !this.blocked(p.x, p.z);
@@ -737,7 +739,7 @@ export class IndoorScene {
     }
     if (walking || this.bedGoal >= 0) this.tryLie();
     if (!this.path.length) this.marker.visible = false;
-    this.animate(dt, walking);
+    this.animate(dt, walking, pace);
 
     const want = new THREE.Vector3(p.x, 1, p.z).sub(this.controls.target).multiplyScalar(this.opts.reducedMotion ? 1 : 1 - Math.pow(0.002, dt));
     this.controls.target.add(want);
@@ -766,16 +768,16 @@ export class IndoorScene {
     }
   };
 
-  private animate(dt: number, walking: boolean) {
+  private animate(dt: number, walking: boolean, pace: number) {
     if (this.rig.update) {
-      this.rig.update(dt, walking, this.opts.reducedMotion);
+      this.rig.update(dt, walking, this.opts.reducedMotion, (SPEED * pace) / (CHAR_HEIGHT * PERSON));
       return;
     }
     const { legs, shins, arms, wheels, body } = this.rig;
     if (walking) this.stride += dt;
     const move = walking && !this.opts.reducedMotion;
     if (this.wheels) {
-      if (walking) this.rolled += (3.6 * dt) / PERSON;
+      if (walking) this.rolled += (SPEED * dt) / PERSON;
       for (const a of arms) a.rotation.x = move ? Math.sin(this.stride * 6) * 0.16 : 0;
       wheels.forEach((w, i) => (w.rotation.x = this.rolled / (i % 2 === 0 ? 0.53 : 0.155)));
       return;
