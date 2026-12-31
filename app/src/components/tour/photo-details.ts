@@ -18,7 +18,7 @@ export type DetailTools = {
 // 니콜스관 서쪽 벽돌길: 믿음의길에서 돌계단을 올라 다솔길까지 이어져요
 const PATH = { x: -38.2, half: 1.35, stair: [8.9, 7.1] as Pt, end: -9.6, lift: 0.5 };
 // 밤비노관 3층 출입구 앞 바닥 높이와 진입로
-export const BAMBINO = { deck: 9.62, path: [-18.95, -17.2] as Pt };
+export const BAMBINO = { deck: 9.62, path: [-18.95, -16.95] as Pt };
 
 // 니콜스관 학생생활상담소 쪽 출입구 가운데와 앞마당 반폭 (4254·4255). GPS 두 점의 가운데로 잡은 자리예요
 export const COUNSEL = { x: -28.8, half: 1.9 };
@@ -238,57 +238,123 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     flush(null);
   }
 
-  // ===== 밤비노관 3층 출입구: 남색 벽과 이름, 바깥 계단, 난간 있는 진입로 (4154) =====
+  // ===== 밤비노관 3층 출입구 (4154): 콘크리트 기둥벽, 평평한 지붕과 옥상 난간, 남색 벽을 따라 내려오는 옥상 계단, 아래층으로 가는 계단 =====
+  // 건물 벽(o = 0) 안쪽은 보이지 않으니 모두 바깥(o > 0)에 만들어요. 크기는 사진 비율로 잡은 어림값이에요
   if (polys.bambino) {
     const D = BAMBINO.deck;
     const f = frame([-17, -7.3], [-19.6, -9.5], [0.65, -0.76]);
-    const top = Math.max(tops.bambino, D + 2.35);
+    const T = tops.bambino;
     const y0 = ground(-18, -8.6) - 0.3;
-    // 언덕 쪽으로 난 출입구 덩어리
-    box(f, "#EFEEE8", f.len / 2, y0, -0.6, f.len, D - y0, 1.2);
-    box(f, "#EFEEE8", f.len / 2, D, -0.75, f.len, top - D, 0.9);
-    box(f, "#C9C6BC", f.len / 2, top, -0.72, f.len + 0.1, 0.09, 1);
-    // 남색 벽(바깥에서 볼 때 오른쪽)과 이름. frame의 u는 바깥에서 볼 때 왼쪽에서 오른쪽
-    const nu = f.len - 1.05;
-    box(f, "#22377A", nu, D, -0.27, 1.9, top - D + 0.55, 0.14);
-    sign(f, "8 밤비노관", nu, top + 0.22, -0.17, 0.42, "#E3E5EA");
-    // 문과 그 위 노출 콘크리트 처마, 왼쪽 기둥벽
-    door(f, 0.95, D, -0.28, 0.94, 2, "#7F9A95");
-    box(f, "#D8D5CB", 0.95, D + DOOR_H + 0.1, 0.1, 1.75, 0.14, 1);
-    box(f, "#B9B5AA", 0.08, D - 0.4, 0.1, 0.22, top - D + 0.5, 1);
-    solid(f, 0, 0.2, -0.3, 0.6);
-    // 벽을 따라 옥상으로 오르는 계단
-    for (let k = 0; k < 8; k++) box(f, "#E9E7DF", f.len - 0.15 - k * 0.22, D + 0.55 + k * 0.2, 0.02, 0.24, 0.16, 0.42);
-    box(f, "#E9E7DF", f.len - 0.05, D + 0.46, 0.02, 0.5, 0.1, 0.5);
-    for (let k = 0; k <= 4; k++) box(f, "#26292C", f.len - 0.15 - k * 0.42, D + 0.72 + k * 0.38, 0.24, 0.03, 0.5, 0.03);
-    // 문 앞 바닥과 길에서 들어오는 3층 통로. 위로 걸어 들어갈 수 있어요 (2026-12-29 사용자 확인)
     const [px0, px1] = BAMBINO.path;
-    const porch: Pt[] = [f.world(0.2, -0.28), f.world(f.len, -0.28), f.world(f.len, 0.95), f.world(0.2, 0.95)];
-    const way = rect(px0, px1, -12.6, -9.2);
-    ctx.flats.push({ poly: porch, y: D }, { poly: way, y: D });
-    for (const poly of [porch, way]) {
-      const g = new THREE.ExtrudeGeometry(new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: 0.22, bevelEnabled: false });
-      g.rotateX(-Math.PI / 2);
-      g.translate(0, D - 0.2, 0);
-      put("#BDB9AE", g);
-    }
-    // 길을 받치는 콘크리트 옹벽: 뒷마당 쪽 두 면
-    const yard = ground(-21, -11) - 0.3;
-    cube("#B4B0A5", px0 - 0.12, yard, -11, 0.26, D - 0.02 - yard, 3.1);
-    cube("#B4B0A5", -16, yard, -7.72, 1.7, D + 0.22 - yard, 0.3);
-    const rail = (a: Pt, b: Pt) => {
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const r = frame(a, b, [1, 0]);
-      for (const h of [0.2, 0.36, 0.55]) box(r, "#26292C", len / 2, D + h, 0, len, 0.03, 0.03);
-      for (let k = 0; k <= Math.round(len / 0.6); k++) box(r, "#26292C", (len * k) / Math.round(len / 0.6), D, 0, 0.035, 0.57, 0.035);
+    const [WHITE, RAW, NAVY, BLACK] = ["#EFEEE8", "#A8A397", "#1E3272", "#26292C"];
+    const NU = [1.6, 2.75] as const; // 남색 벽의 왼쪽·오른쪽 끝
+    const OUT = 0.24; // 남색 벽이 튀어나온 만큼(지붕 끝선을 가려요)
+    const WELL = { u: 1.9, o: 0.58 }; // 아래층 계단이 시작하는 자리와 폭
+    // 옆에서 본 모양(u, 높이)을 o0~o1 두께로 세운 덩어리
+    const slab = (hex: string, pts: Pt[], o0: number, o1: number) => {
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y))), { depth: o1 - o0, bevelEnabled: false });
+      g.translate(0, 0, o0);
+      put(hex, g, f.m);
     };
-    const corner = f.world(f.len, 0.95);
-    const inner = f.world(0.2, 0.95);
-    rail([px0, -12.5], [px0, corner[1]]);
-    rail([px1, -12.5], [px1, -9.4]);
-    rail([px1, -9.4], inner);
-    rail([-16.8, -7.9], [-15.3, -7.9]);
-    ctx.props.push(rect(px0 - 0.06, px0, -12.5, corner[1]), rect(px1, px1 + 0.06, -12.5, -9.4), [[px1, -9.4], inner, [inner[0] + 0.05, inner[1] + 0.05], [px1 + 0.06, -9.4]]);
+    // 오른쪽으로 내려가는 계단: 위는 단, 아래는 비스듬한 한 덩어리
+    const flight = (hex: string, u0: number, u1: number, ya: number, yb: number, n: number, o0: number, o1: number) => {
+      const [run, drop] = [(u1 - u0) / n, (ya - yb) / n];
+      const pts: Pt[] = [[u0, ya]];
+      for (let k = 0; k < n; k++) pts.push([u0 + run * k, ya - drop * (k + 1)], [u0 + run * (k + 1), ya - drop * (k + 1)]);
+      slab(hex, [...pts, [u1, yb - 0.14], [u0, ya - 0.2]], o0, o1);
+    };
+    // 검은 난간: 굵은 손잡이와 가는 가로줄 네 개. 높이가 다르면 비스듬히 이어요
+    const rail = (a: Pt, b: Pt, ya = D, yb = ya) => {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const at = new THREE.Matrix4().makeRotationY(-Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(a[0], 0, a[1]);
+      const bar = (h: number, t: number) => {
+        const g = new THREE.BoxGeometry(Math.hypot(len, yb - ya), t, t);
+        g.rotateZ(Math.atan2(yb - ya, len));
+        g.translate(len / 2, (ya + yb) / 2 + h, 0);
+        put(BLACK, g, at);
+      };
+      bar(0.56, 0.045);
+      for (const h of [0.12, 0.23, 0.34, 0.45]) bar(h, 0.016);
+      const n = Math.max(1, Math.round(len / 0.45));
+      for (let k = 0; k <= n; k++) {
+        const g = new THREE.BoxGeometry(0.03, 0.56, 0.03);
+        g.translate((len * k) / n, ya + ((yb - ya) * k) / n + 0.28, 0);
+        put(BLACK, g, at);
+      }
+    };
+
+    // 흰 벽과 남색 벽. 남색 벽은 지붕 위로 솟고 이름이 붙어요
+    box(f, WHITE, NU[0] / 2, y0, 0.03, NU[0], T - y0, 0.06);
+    box(f, NAVY, (NU[0] + NU[1]) / 2, y0, OUT / 2, NU[1] - NU[0], T + 0.64 - y0, OUT);
+    box(f, WHITE, (NU[1] + f.len) / 2, y0, OUT / 2, f.len - NU[1], T + 0.5 - y0, OUT);
+    sign(f, "8 밤비노관", (NU[0] + NU[1]) / 2 + 0.03, T + 0.4, OUT + 0.02, 0.27, "#E3E5DA");
+    // 문: 유리문과 열어 둔 옥빛 문짝, 오른쪽에 소화전
+    door(f, 0.95, D, 0.06, 0.84, 2, "#7F9A95");
+    box(f, "#A9D6CB", 0.47, D + 0.04, 0.28, 0.025, DOOR_H - 0.36, 0.4);
+    box(f, "#1F4E9E", 0.47, D + DOOR_H * 0.42, 0.28, 0.035, 0.07, 0.4);
+    box(f, "#C6CAC8", 1.5, D + 0.62, 0.08, 0.14, 0.36, 0.05);
+    box(f, "#B5322E", 1.5, D + 0.7, 0.11, 0.07, 0.07, 0.02);
+    for (const [u, o, h] of [[1.44, 0.09, 1.12], [2.3, OUT + 0.03, 0.62], [3.05, OUT + 0.03, 0.3]]) box(f, "#D5D3C8", u, D + h, o, 0.07, 0.14, 0.07);
+
+    // 왼쪽 노출 콘크리트 기둥벽과 파란 안내판
+    box(f, RAW, -0.09, y0, 1.02, 0.18, T + 0.42 - y0, 0.84);
+    for (const o of [0.74, 0.92, 1.1, 1.28]) box(f, "#979287", 0.002, D - 0.1, o, 0.008, T + 0.4 - D, 0.02);
+    const side = frame(f.world(0, 0.6), f.world(0, 1.44), [-0.763, -0.646]);
+    const su = side.u(...f.world(0, 1.24));
+    box(side, "#22409C", su, D + 0.66, 0.012, 0.3, 0.38, 0.02);
+    sign(side, "밤비노관", su, D + 0.94, 0.028, 0.08, "#FFFFFF");
+    box(side, "#C9D2EA", su, D + 0.84, 0.024, 0.26, 0.012, 0.01);
+
+    // 문 위 평평한 지붕과 보. 지붕 위에는 옥상 난간
+    const EDGE = 0.86;
+    box(f, WHITE, NU[0] / 2, T - 0.13, EDGE / 2, NU[0], 0.14, EDGE);
+    box(f, WHITE, 1.18, T - 0.27, EDGE / 2, 0.16, 0.15, EDGE - 0.02);
+    // 옥상에서 남색 벽을 따라 내려오는 계단과 오른쪽 참
+    const LAND = T - 0.94;
+    flight(WHITE, NU[0], NU[1], T + 0.01, LAND, 9, OUT, EDGE);
+    box(f, WHITE, (NU[1] + f.len + 0.12) / 2, LAND - 0.12, (OUT + EDGE) / 2, f.len + 0.12 - NU[1], 0.12, EDGE - OUT);
+    box(f, WHITE, NU[1] + 0.08, LAND - 0.26, (OUT + EDGE) / 2, 0.16, 0.15, EDGE - OUT);
+    const lip = EDGE - 0.04;
+    rail(f.world(0.02, lip), f.world(NU[0], lip), T);
+    rail(f.world(NU[0], lip), f.world(NU[1], lip), T, LAND);
+    rail(f.world(NU[1], lip), f.world(f.len + 0.08, lip), LAND);
+    rail(f.world(f.len + 0.08, lip), f.world(f.len + 0.08, OUT), LAND);
+
+    // 문 앞 바닥과 길에서 들어오는 3층 통로. 위로 걸어 들어갈 수 있어요 (2026-12-29 사용자 확인)
+    const turn = (f.world(0, WELL.o)[0] - px0) / (f.world(0, 0)[0] - f.world(1, 0)[0]); // 통로 바깥 모서리가 계단통과 만나는 자리
+    const bend: Pt = [px1, -9.4];
+    const pier: Pt = f.world(0, 1.42);
+    const deck: Pt[] = [[px0, -12.6], [px1, -12.6], bend, pier, f.world(0, 0), f.world(WELL.u, 0), f.world(WELL.u, WELL.o), f.world(turn, WELL.o)];
+    ctx.flats.push({ poly: deck, y: D });
+    const floor = new THREE.ExtrudeGeometry(new THREE.Shape(deck.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: 0.2, bevelEnabled: false });
+    floor.rotateX(-Math.PI / 2);
+    floor.translate(0, D - 0.18, 0);
+    put("#9C9086", floor);
+    // 길과 문 앞을 받치는 콘크리트 옹벽
+    const yard = ground(-21, -11) - 0.3;
+    const corner = f.world(turn, WELL.o);
+    cube("#B4B0A5", px0 - 0.06, yard, (corner[1] - 12.55) / 2, 0.14, D + 0.06 - yard, corner[1] + 12.55);
+    box(f, "#B4B0A5", (WELL.u + turn) / 2, y0, WELL.o + 0.03, turn - WELL.u, D + 0.06 - y0, 0.08);
+    box(f, "#B4B0A5", WELL.u - 0.04, y0, WELL.o / 2, 0.08, D - 0.01 - y0, WELL.o);
+    box(f, "#B4B0A5", 0.03, y0, 0.3, 0.06, D - 0.01 - y0, 0.6);
+    cube("#B4B0A5", -16, yard, -7.72, 1.7, D + 0.22 - yard, 0.3);
+    // 남색 벽 앞에서 아래층으로 내려가는 계단. 투어에서는 내려갈 수 없어요
+    const LOW = D - 1.15;
+    flight(WHITE, WELL.u, 3.15, D, LOW, 10, OUT, WELL.o);
+    box(f, "#B4B0A5", 3.4, y0 - 0.6, (OUT + WELL.o) / 2, 0.5, LOW + 0.6 - y0, WELL.o - OUT);
+    rail(f.world(WELL.u, OUT + 0.05), f.world(3.15, OUT + 0.05), D, LOW);
+
+    rail([px0, -12.5], corner);
+    rail(corner, f.world(WELL.u, WELL.o + 0.03));
+    rail([px1, -12.5], bend);
+    rail(bend, pier);
+    rail(f.world(0.03, 0.08), f.world(0.03, 0.6));
+    rail([-16, -7.9], [-15.3, -7.9]);
+    solid(f, NU[0], f.len, 0, OUT);
+    solid(f, WELL.u, f.len + 0.2, 0, WELL.o + 0.06);
+    solid(f, -0.18, 0.06, 0, 1.44);
+    solid(f, 0.45, 0.49, 0.08, 0.48);
+    ctx.props.push(rect(px0 - 0.06, px0, -12.5, corner[1]), rect(px1, px1 + 0.06, -12.5, bend[1]), [bend, pier, [pier[0] + 0.05, pier[1] + 0.05], [px1 + 0.06, bend[1]]]);
     block(-16.9, -15.2, -7.95, -7.85);
     drape("#A9A397", px0 - 0.1, px1 + 0.1, -12.95, -12.5, 0.05);
     ctx.label("밤비노관 3층 출입구 · 계단 없는 진입로", new THREE.Vector3(-18.1, D + 2.6, -9.6));
