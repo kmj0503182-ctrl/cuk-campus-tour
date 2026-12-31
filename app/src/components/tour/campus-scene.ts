@@ -15,7 +15,7 @@ import { ANDREA_GAP, DECK_BENCHES, SUNKEN_CUTS, andreaClear, forecourtDrop } fro
 import { SeasonEvents } from "./season-events";
 import { Cats } from "./cats";
 import { BRIDGE } from "./glass-bridge";
-import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
+import { buildLeafy, buildNeedles, dasolSideY, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
 import { CameraRig, OUTDOOR } from "./camera-rig";
@@ -148,7 +148,7 @@ function trendY(x: number, z: number) {
 const rawY = (x: number, z: number) => tierY(x, z) + trendY(x, z);
 
 function baseY(x: number, z: number) {
-  return gateRoadY(x, z, rawY(x, z), rawY);
+  return gateRoadY(x, z, dasolSideY(x, z, rawY(x, z), rawY), rawY);
 }
 
 // 대운동장 주차장은 남서쪽 스탠드 맨 윗단과 같은 높이예요 (2026-12-29 사용자 확인).

@@ -50,6 +50,22 @@ export function gateRoadY(x: number, z: number, y: number, raw: (x: number, z: n
   return y + (raw(r.x, -9.8) - y) * k * start;
 }
 
+// 다솔관 서쪽 찻길의 가운데줄(남 → 북). 다솔길 아래 끝에서 갈라져 다솔관과 바오로관 사이로 올라가요 (사진 4150·4151)
+const SIDE_ROAD: Pt[] = [[-36.15, -15.5], [-35.95, -17.6], [-35.75, -21], [-35.75, -30], [-35.75, -37.6]];
+const SIDE_HALF = 0.8;
+
+// 지형 격자는 차단기 북쪽과 다솔관 앞을 두 칸 만에 한 층 넘게 솟게 그려 절벽처럼 보여요.
+// 사진처럼 길을 따라 고르게 오르도록 솟은 땅만 깎아요. 낮은 땅을 돋우지는 않아요. 기울기는 어림이에요
+export function dasolSideY(x: number, z: number, y: number, raw: (x: number, z: number) => number) {
+  if (x < -58 || x > -20 || z > -10 || z < -42) return y;
+  if (x > -31 && z < -19.5) return y; // 다솔관 안쪽
+  const { smoothstep } = THREE.MathUtils;
+  const side = raw(x, -9.8) + 0.6 * smoothstep(-z, 12.4, 14.4) + 0.21 * Math.max(0, -14.8 - z);
+  const front = z > -15 ? y : raw(x, -15) + 1.8 * smoothstep(-z, 15.7, 17.1); // 다솔관 남쪽 화단
+  const k = smoothstep(x, -34.4, -33.4) * smoothstep(z, -20.5, -18);
+  return Math.min(y, side + (front - side) * k);
+}
+
 export const inWoods = (x: number, z: number) => inside(WOODS, x, z);
 export const woodsGreen = (x: number, z: number) => inside(GRASS, x, z);
 // 보행로와 솔숲 자리에는 원래 있던 나무를 심지 않아요
@@ -155,9 +171,9 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
 
   // ===== 차단기 안쪽 길 =====
   {
-    const curve = new THREE.CatmullRomCurve3(GATE_ROAD.map(([a, b]) => v(a, 0, b)));
     const [N, M] = [90, 6];
-    const strip = (hex: string, a: number, b: number, up: number, snow: number) => {
+    const line = (pts: Pt[]) => new THREE.CatmullRomCurve3(pts.map(([a, b]) => v(a, 0, b)));
+    const strip = (curve: THREE.CatmullRomCurve3, hex: string, a: number, b: number, up: number, snow: number) => {
       const g = new THREE.PlaneGeometry(1, 1, M, N);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -174,8 +190,15 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       mesh.receiveShadow = true;
       scene.add(mesh);
     };
-    strip("#7C7E80", -ROAD_HALF, ROAD_HALF, 0.08, 0.35);
-    for (const s of [-1, 1]) strip("#C6C7C2", s * ROAD_HALF - 0.06, s * ROAD_HALF + 0.06, 0.12, 0.5);
+    for (const [pts, half] of [[GATE_ROAD, ROAD_HALF], [SIDE_ROAD, SIDE_HALF]] as [Pt[], number][]) {
+      const curve = line(pts);
+      strip(curve, "#7C7E80", -half, half, 0.08, 0.35);
+      for (const s of [-1, 1]) strip(curve, "#C6C7C2", s * half - 0.06, s * half + 0.06, 0.12, 0.5);
+    }
+    // 차단기 앞 아스팔트 (4148·4149)
+    drape("#77756F", -38.25, -35.6, -12.1, -9.65, 0.05);
+    drape("#77756F", -35.6, -34.3, -10.85, -9.65, 0.05);
+    flush(null);
     // 차단봉 옆 바위와 산울타리
     [[-39.5, -14.1, 0.34], [-40.2, -13.75, 0.42], [-41, -13.55, 0.36], [-41.8, -13.4, 0.42], [-42.6, -13.2, 0.32]].forEach(([a, b, r], k) => {
       rock(a, b, r, k + 80, 0.05);
@@ -188,6 +211,34 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
   // ===== 나무: 소나무 사이사이에 낙엽수 =====
   const trunks: Item[] = [];
   const wraps: Item[] = [];
+  const pine = (tx: number, tz: number, s: number, k: number) => {
+    const y = ground(tx, tz);
+    trunks.push({ at: v(tx, y + 1.2 * s, tz), size: v(s, 2.7 * s, s), yaw: 0, tilt: (rand(k + 5) - 0.5) * 0.16, hex: "#8A5A40" });
+    wraps.push({ at: v(tx, y + 0.62 * s, tz), size: v(s, s, s), yaw: k, hex: "#C9A766" }); // 겨울 짚 싸개
+    [[0, 2.65, 0, 0.88], [0.45, 2.25, 0.22, 0.6], [-0.42, 2.1, -0.26, 0.56]].forEach(([ox, oy, oz, r], c) => {
+      ctx.needles.push({ at: [tx + ox * s, y + oy * s, tz + oz * s], r: r * 1.2 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: k });
+    });
+    ctx.post(tx, tz, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
+  };
+
+  // ===== 다솔관 모퉁이 화단: 바위를 앞세운 떨기나무 울타리와 소나무 (4150·4151). 포기마다의 자리는 어림 =====
+  for (let k = 0; k < 19; k++) {
+    const sx = -34.1 + k * 0.7;
+    shrub(sx, -16.72, 0.42 + rand(k * 2.9) * 0.1, k + 20, 0.05);
+    if (k % 2 === 0) rock(sx + 0.2, -16.2, 0.17 + rand(k * 3.7) * 0.1, k + 120);
+  }
+  block(-34.6, -21.2, -17.1, -16.15);
+  [[-34.75, -17.1], [-34.7, -17.9], [-34.65, -18.7]].forEach(([a, b], k) => shrub(a, b, 0.4, k + 45, 0.05));
+  block(-35.1, -34.3, -19.1, -16.8);
+  // 길 서쪽 (4151 왼쪽)
+  for (let k = 0; k < 4; k++) {
+    const sz = -16.6 - k * 0.8;
+    shrub(-37.75 - rand(k * 1.9) * 0.2, sz, 0.36 + rand(k * 2.3) * 0.1, k + 60, 0.03);
+    if (k % 2) rock(-37.3, sz + 0.3, 0.15 + rand(k * 4.3) * 0.1, k + 150);
+  }
+  block(-38.1, -37.2, -19.4, -16.2); // 더 북쪽은 바오로관·국제교류관으로 드나드는 자리라 비워요
+  [[-33.2, -16.45, 0.8], [-30.4, -16.4, 0.72], [-27.4, -16.45, 0.78], [-24.3, -16.4, 0.7], [-39.6, -16.3, 1], [-38.4, -17.4, 0.85], [-40.6, -14.9, 0.9]].forEach(([a, b, s], k) => pine(a, b, s, 700 + k * 7));
+
   const pitch = 2.35;
   for (let i = 0; i < 16; i++)
     for (let j = 0; j < 24; j++) {
@@ -203,13 +254,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
         ctx.post(tx, tz, ctx.tree(0.12 * s, 2.05 * s, 0.95 * s, 1.05 * s));
         continue;
       }
-      const lean = (rand(k + 5) - 0.5) * 0.16;
-      trunks.push({ at: v(tx, y + 1.2 * s, tz), size: v(s, 2.7 * s, s), yaw: 0, tilt: lean, hex: "#8A5A40" });
-      wraps.push({ at: v(tx, y + 0.62 * s, tz), size: v(s, s, s), yaw: k, hex: "#C9A766" }); // 겨울 짚 싸개
-      [[0, 2.65, 0, 0.88], [0.45, 2.25, 0.22, 0.6], [-0.42, 2.1, -0.26, 0.56]].forEach(([ox, oy, oz, r], c) => {
-        ctx.needles.push({ at: [tx + ox * s, y + oy * s, tz + oz * s], r: r * 1.2 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: k });
-      });
-      ctx.post(tx, tz, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
+      pine(tx, tz, s, k);
     }
   many(new THREE.DodecahedronGeometry(1, 0), rocks);
   many(new THREE.IcosahedronGeometry(1, 0), shrubs);
