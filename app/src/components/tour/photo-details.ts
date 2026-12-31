@@ -328,39 +328,11 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     flush("kimsuhwan");
   }
 
-  // ===== 마리아관 동쪽: 긴 경사로, 유리 계단실, 학생군사교육단 출입구 (4177~4179) =====
+  // ===== 마리아관 동쪽: 유리 계단실, 학생군사교육단 출입구 (4177~4179) =====
   if (polys.maria) {
     const top = tops.maria;
     const w = frame([-9.6, 14.8], [-9.1, 21.1], [1, 0]);
-    const L = 0.24;
-    // 문 앞 참과 경사로
-    const [z0, z1, z2] = [15.75, 17, 20.7];
-    const [x0, x1] = [-9.35, -8.15];
-    const cx = -8.62;
-    put("#A9A7A0", sheet(x0, x1, z0, z1, L));
-    platforms.push({ poly: rect(x0, x1, z0 + 0.12, z1), lift: L });
-    for (const r of [rect(x0, x1, z0 - 0.02, z0 + 0.12), rect(x1 - 0.1, x1 + 0.05, z0, z1)]) platforms.push({ poly: r, lift: L, step: true });
-    cube("#8E9094", (x0 + x1) / 2, ground(-8.7, z0) - 0.2, z0 + 0.03, x1 - x0, L + 0.19, 0.08);
-    walkways.push({ pts: [[cx, z2], [cx, z1]], half: 0.42, lift: 0.03, liftTo: L });
-    const n = 10;
-    for (let k = 0; k < n; k++) {
-      const z = z2 - ((z2 - z1) * (k + 0.5)) / n;
-      const y = ground(cx, z) + 0.03 + (L - 0.03) * ((k + 0.5) / n);
-      const len = (z2 - z1) / n + 0.02;
-      cube("#B9B9B5", cx, y - 0.3, z, 0.84, 0.3, len);
-      for (const s of [-1, 1]) {
-        const x = cx + s * 0.47;
-        cube("#7D8088", x, y - 0.35, z, 0.1, 0.45, len);
-        for (const h of [0.34, 0.56]) cube("#C4CACD", x, y + h, z, 0.035, 0.035, len);
-        if (k % 2 === 0) cube("#C4CACD", x, y, z, 0.035, 0.58, 0.035);
-      }
-    }
-    drape("#9A4A41", -8, -7.3, 15.2, 20.9, 0.035); // 붉은 보행 띠
-    drape("#E9E9E4", -7.3, -7.22, 15.2, 20.9, 0.037);
-    const du = w.u(-9.5, 16.35);
-    const dy = ground(-9.2, 16.35) + L;
-    door(w, du, dy, 0.03, 1.15, 2, "#A9AFB3");
-    box(w, "#EDEBE4", du, dy + DOOR_H + 0.03, 0.3, 1.6, 0.14, 0.6);
+    // 1층 출입구와 긴 경사로는 underpass.ts
     // 전 층 유리 계단실
     const gu = w.u(-9.2, 19.5);
     const gy = ground(-8.9, 19.5);

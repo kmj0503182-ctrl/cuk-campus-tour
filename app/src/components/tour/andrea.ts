@@ -18,6 +18,19 @@ const edgeAt = (e: Pt[], z: number) => {
   const [[a, p], [b, q]] = [e[i - 1], e[i]];
   return p + (q - p) * Math.min(1, Math.max(0, (z - a) / (b - a)));
 };
+// 붉은 마당과 마루광장 사이: 화단이 아니라 바닥이 한 층 가까이 꺼진 틈이에요. 두 바닥은 서로 떨어져 있어요 (사용자 확인 2026-12-31, 사진 4217·4224)
+// [z, x]로 적은 서쪽(마당·컨벤션센터 벽)과 동쪽(마루광장) 가장자리. depth는 어림
+const PIT = {
+  west: [[25.25, -32.1], [27.2, -32.3], [28.4, -32.85], [32.7, -32.95], [33.1, -32.92], [35.9, -30.32], [36.6, -30.36]] as Pt[],
+  east: [[25.25, -31.02], [30.5, -31.02], [33.5, -29.62], [36.6, -29.6]] as Pt[],
+  north: 25.25,
+  slope: 34.4, // 여기부터 솔밭 쪽으로 비탈져 올라와요
+  south: 36.6,
+  depth: 1.9,
+};
+// 꺼진 자리만큼 땅 면을 오려 내요 [x0, x1, z0, z1]. 틈 밖으로 남는 자리는 마당과 데크 바닥이 덮어요
+export const SUNKEN_CUTS: [number, number, number, number][] = [[-32.95, -29.6, 25.25, 34.3], [-32, -29.6, 34.3, 36.6]];
+
 // 데크와 둘레 화단: 자동으로 심는 나무가 들어오지 않아요
 export const andreaClear = (x: number, z: number) =>
   (z > 14 && z < 34.6 && x > edgeAt(LEFT, z) - 1 && x < edgeAt(RIGHT, z) + 2.6) || (z >= 34.6 && z < 42 && x > -30 && x < -12.4) || (x > -42 && x < -31 && z > 22 && z < 34);
@@ -204,7 +217,13 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
   }
 
   // 데크와 건물·마당 사이를 잇는 돌바닥
-  put("#A9A7A0", sheet(-39.75, -28.6, 21.4, 34.3, 0.02, 0.4));
+  put("#A9A7A0", sheet(-39.75, -28.6, 21.4, PIT.north, 0.02, 0.4));
+  for (let z = PIT.north; z < 34.29; z += 0.2263) {
+    const e = Math.min(34.3, z + 0.2263);
+    const [a, b] = [(z + e) / 2, 0.02];
+    put("#A9A7A0", sheet(-39.75, edgeAt(PIT.west, a), z, e, b, 0.4));
+    put("#A9A7A0", sheet(edgeAt(PIT.east, a), -28.6, z, e, b, 0.4));
+  }
   put("#A9A7A0", sheet(-18.8, -13.9, 14.6, 21.2, 0.02, 0.4));
   flush(null);
 
@@ -311,8 +330,10 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
   {
     const { lift: L, north, south, split, ramp } = MARIA_WAY;
     const wallX = (z: number) => -15.7 + ((z - 14.8) * 3.28) / 11.94; // 마리아관 서쪽 벽
-    const top = sheet(-18.7, wallX(south) + 0.1, north, south, L, 0.4);
-    put("#B5B6B2", top);
+    // 마리아관 1층의 비어 있는 자리(underpass.ts) 안으로는 들어가지 않아요
+    put("#B5B6B2", sheet(-18.7, -15.32, north, 16.7, L, 0.4));
+    put("#B5B6B2", sheet(-18.7, -14.45, 16.7, 18.6, L, 0.4));
+    put("#B5B6B2", sheet(-18.7, wallX(south) + 0.1, 18.6, south, L, 0.4));
     // 마루광장 바닥과 겹치는 자리에서는 이쪽 높이를 먼저 써요
     ctx.platforms.unshift({ poly: [[-18.8, north], [wallX(north) + 0.2, north], [wallX(south) + 0.2, south], [-18.8, south]], lift: L });
     // 데크 쪽 짙은 돌계단 두 단
@@ -416,8 +437,12 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
         }
     });
     const paving = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.95 });
-    // 마당은 컨벤션센터 뒷문 벽까지 이어져요
-    for (const yard of [sheet(-39.75, -31.05, 26.6, 32.75, 0.035, 0.5), sheet(-39.7, -33.3, 32.75, 33.45, 0.035, 0.5)]) {
+    // 마당은 컨벤션센터 뒷문 벽까지, 동쪽은 꺼진 틈 앞까지예요
+    const YARD_ROWS = Array.from({ length: 27 }, (_, i) => {
+      const [a, b] = [26.6 + (6.15 * i) / 27, 26.6 + (6.15 * (i + 1)) / 27];
+      return sheet(-39.75, edgeAt(PIT.west, (a + b) / 2), a, b, 0.035, 0.5);
+    });
+    for (const yard of [...YARD_ROWS, sheet(-39.7, -33.3, 32.75, 33.45, 0.035, 0.5)]) {
       const p = yard.attributes.position;
       const uv = yard.attributes.uv;
       for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
@@ -578,21 +603,31 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     flush("andrea");
   }
 
-  // ===== 마당과 마루광장 사이 화단 (4222·4141·4217): 낮은 턱과 회색 난간 안에 소나무·전나무·덤불 =====
+  // ===== 마당과 마루광장 사이의 꺼진 틈 (4217·4222·4224): 양쪽은 콘크리트 옹벽과 난간, 바닥에서 소나무·전나무가 올라와요 =====
   {
-    const west: Pt[] = [[25.1, -32.1], [27.2, -32.3], [28.4, -32.85], [34.3, -32.85]]; // [z, x]
-    const east: Pt[] = [[25.1, -31.05], [30.5, -31.05], [33.5, -29.7], [34.3, -29.7]];
-    const step = 0.92;
-    const soil = markSnow(new THREE.MeshStandardMaterial({ color: "#8A6E4C", roughness: 1 }), SNOW_SOIL);
-    for (let z = 25.1; z < 34.2; z += step) {
-      const c = z + step / 2;
-      const [a, b] = [edgeAt(west, c), edgeAt(east, c)];
-      const bed = new THREE.Mesh(sheet(a, b, z, z + step + 0.01, 0.1, 0.5), soil);
+    const { west, east, north, slope: rise, south, depth } = PIT;
+    // 바닥 높이. 남쪽 끝은 비탈로 솔밭 땅과 만나요
+    const floorY = (x: number, z: number) => ground(x, z) - depth * Math.min(1, Math.max(0, (south - z) / (south - rise)));
+    const soil = markSnow(new THREE.MeshStandardMaterial({ color: "#7D6446", roughness: 1 }), SNOW_SOIL);
+    {
+      const n = 26;
+      const g = new THREE.PlaneGeometry(1, 1, 5, n);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const z = north + ((south - north) * Math.floor(i / 6)) / n;
+        const [a, b] = [edgeAt(west, z) - 0.25, edgeAt(east, z) + 0.05];
+        const x = a + ((b - a) * (i % 6)) / 5;
+        p.setXYZ(i, x, floorY(x, z) + (i % 6 && i % 6 < 5 ? rand(i) * 0.09 : 0), z);
+      }
+      g.computeVertexNormals();
+      const bed = new THREE.Mesh(g, soil);
+      soil.side = THREE.DoubleSide;
       bed.receiveShadow = true;
       ctx.scene.add(bed);
-      block(a - 0.05, b, z, z + step);
     }
-    const edge = (e: Pt[], from: number, to: number) => {
+    for (let z = north; z < south - 0.05; z += 0.9) block(edgeAt(west, z + 0.45) - 0.05, edgeAt(east, z + 0.45), z, Math.min(south, z + 0.9));
+    // 옹벽. rail이면 위에 난간을 세워요
+    const edge = (e: Pt[], from: number, to: number, rail: boolean) => {
       for (let i = 1; i < e.length; i++) {
         const [z0, z1] = [Math.max(from, e[i - 1][0]), Math.min(to, e[i][0])];
         if (z1 <= z0) continue;
@@ -600,33 +635,63 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
         const n = Math.max(1, Math.round(f.len / 0.75));
         const w = f.len / n;
         for (let k = 0; k < n; k++) {
-          const y = ground(...f.world((k + 0.5) * w, 0));
-          box(f, "#B7B4AB", (k + 0.5) * w, y - 0.15, 0, w + 0.02, 0.32, 0.18);
+          const at = f.world((k + 0.5) * w, 0);
+          const y = ground(...at);
+          const lo = Math.min(floorY(...f.world(k * w, 0)), floorY(...f.world((k + 1) * w, 0))) - 0.15;
+          box(f, ["#9B9A92", "#A1A098", "#95948C"][k % 3], (k + 0.5) * w, lo, 0, w + 0.004, y - lo + 0.02, 0.18);
+          for (let h = y - 0.62; h > lo + 0.2; h -= 0.62) box(f, "#85847C", (k + 0.5) * w, h, 0, w + 0.004, 0.02, 0.186); // 거푸집 줄눈
+          box(f, "#C3C0B7", (k + 0.5) * w, y + 0.02, 0, w + 0.02, 0.15, 0.26);
+          if (!rail) continue;
           for (const h of [0.32, 0.46, 0.6, 0.76]) box(f, "#AEB7BD", (k + 0.5) * w, y + h, 0, w + 0.02, 0.03, 0.03);
           for (const u of k ? [k * w] : [0.03, f.len - 0.03]) box(f, "#98A3AA", u, y + 0.15, 0, 0.045, 0.62, 0.045);
         }
       }
     };
-    edge(west, 25.6, 32.7);
-    edge(east, 25.1, 33.45);
-    // 전나무: 위로 갈수록 좁아지는 잎 네 층
-    const fir = (x: number, z: number, s: number, k: number) => {
-      const y = ground(x, z);
-      const trunk = new THREE.CylinderGeometry(0.05 * s, 0.09 * s, 1.2 * s, 6);
-      trunk.translate(x, y + 0.5 * s, z);
-      put("#6E5442", trunk);
-      [[0.75, 0.62], [1.25, 0.5], [1.72, 0.36], [2.12, 0.21]].forEach(([h, r], c) =>
-        ctx.needles.push({ at: [x, y + h * s, z], r: r * s, ry: 0.42 * s, yaw: k + c, hex: ["#355C42", "#3B6446"][(k + c) % 2], tree: 1360 + k }),
-      );
-      ctx.post(x, z, ctx.tree(0.1 * s, 2.3 * s, 0.6 * s, 0.9 * s));
+    edge(west, north, 32.7, true);
+    edge(east, north, 33.5, true);
+    edge(east, 33.5, south, false);
+    // 북쪽 끝: 안드레아관 둥근 벽 밑의 기초
+    {
+      const [a, b] = [edgeAt(west, north), edgeAt(east, north)];
+      const lo = floorY(b, north) - 0.15;
+      cube("#95948C", (a + b) / 2, lo, north - 0.03, b - a + 0.2, ground(b, north) - lo + 0.06, 0.12);
+    }
+    // 바닥에 뿌리내린 나무. 위쪽만 두 바닥보다 높이 올라와요
+    const trunkTo = (x: number, z: number, hex: string, r: number) => {
+      const y = floorY(x, z);
+      const h = ground(x, z) - y + 0.4;
+      const g = new THREE.CylinderGeometry(r, r * 1.35, h, 7);
+      g.translate(x, y + h / 2 - 0.1, z);
+      put(hex, g);
     };
-    pine(-31.75, 28.1, 1.15, 31);
-    fir(-31.6, 26.5, 1.15, 1);
-    fir(-32.2, 29.9, 1, 2);
-    fir(-31.1, 32.7, 1.05, 3);
-    maple(-31.6, 31.2, 1.05);
-    maple(-31.45, 27.2, 1);
-    [[-31.75, 25.8], [-32, 27.5], [-31.4, 28.9], [-32.4, 28.9], [-31.5, 30.3], [-32.45, 30.8], [-32.4, 31.7], [-31.9, 32.3], [-30.4, 32.9], [-30.8, 31.9]].forEach(([x, z], k) => bush(x, z, 0.27 + rand(k + 60) * 0.1, ["#5F7F4A", "#7A7448", "#6A7F48"][k % 3]));
+    // 전나무: 위로 갈수록 좁아지는 잎. 바닥에서부터 자라요
+    const fir = (x: number, z: number, s: number, k: number) => {
+      const y = floorY(x, z);
+      const h = (ground(x, z) - y + 2.3 * s) / 6;
+      const trunk = new THREE.CylinderGeometry(0.05 * s, 0.1 * s, h * 5, 6);
+      trunk.translate(x, y + h * 2.4, z);
+      put("#6E5442", trunk);
+      [0.66, 0.62, 0.54, 0.43, 0.3, 0.17].forEach((r, c) =>
+        ctx.needles.push({ at: [x, y + h * (c + 0.75), z], r: r * s, ry: h * 0.82, yaw: k + c, hex: ["#355C42", "#3B6446"][(k + c) % 2], tree: 1360 + k }),
+      );
+    };
+    trunkTo(-31.75, 28.3, "#8A5A40", 0.14);
+    pine(-31.75, 28.3, 1.2, 31);
+    fir(-31.55, 26.3, 1, 1);
+    fir(-31.95, 30.3, 1, 2);
+    fir(-31.2, 33.2, 1.05, 3);
+    trunkTo(-31.5, 31.6, "#7A5238", 0.1);
+    maple(-31.5, 31.6, 1.05);
+    trunkTo(-31.6, 27.3, "#7A5238", 0.09);
+    maple(-31.6, 27.3, 0.9);
+    // 바닥의 떨기나무와 낙엽
+    [[-31.8, 25.7], [-32, 27.7], [-31.4, 29.1], [-32.4, 29.5], [-32.5, 31.2], [-31.2, 30.7], [-32.3, 32.2], [-30.6, 32.6], [-30.3, 33.9], [-30, 35]].forEach(([x, z], k) => {
+      const r = 0.27 + rand(k + 60) * 0.12;
+      const g = new THREE.IcosahedronGeometry(r, 0);
+      g.scale(1.2, 0.85, 1);
+      g.translate(x, floorY(x, z) + r * 0.45, z);
+      put(["#5F7F4A", "#7A7448", "#6A7F48"][k % 3], g);
+    });
     // 마루광장 쪽 난간 앞 네모난 회색 상자 (4217)
     cube("#A9ABA9", -30.7, ground(-30.7, 32.9) - 0.1, 32.15, 0.5, 0.62, 0.4);
     flush(null);
