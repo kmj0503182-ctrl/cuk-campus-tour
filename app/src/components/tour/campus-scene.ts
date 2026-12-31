@@ -295,6 +295,8 @@ const LOOK_Y = FIT;
 const SEAT_H = 0.4 * FIT;
 // 4인용 탁자: 상판 길이의 반, 가운데에서 의자까지 거리, 자리 사이 간격의 반
 const TABLE = { half: 0.8 * FIT, bench: 0.64 * FIT, seat: 0.4 * FIT, top: 0.68 * FIT };
+// 평지에서 걷는 속도(1초에 몇 칸). 발이 미끄러져 보이지 않는 빠르기예요. auto: 목적지까지 자동 이동, free: 직접 이동
+const WALK = { auto: 3, free: 2.3 };
 // 노란 급경사로에서의 빠르기(평지 = 1)
 const STEEP_PACE = { walk: 0.62, wheel: 0.28 };
 
@@ -3815,7 +3817,7 @@ export class CampusScene {
     const walking = move.lengthSq() > 0.0001;
     if (walking) {
       const push = Math.hypot(this.stick.x, this.stick.y);
-      const speed = (this.target ? 6 : 4.6) * this.pace * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1);
+      const speed = (this.target ? WALK.auto : WALK.free) * this.pace * (push > 0 && !this.keys.size ? Math.max(0.35, Math.min(1, push)) : 1);
       this.gaitSpeed = speed / (CHAR_HEIGHT * CHAR_SCALE);
       move.normalize().multiplyScalar(speed * dt).clampLength(0, reach);
       const p = this.avatar.position;

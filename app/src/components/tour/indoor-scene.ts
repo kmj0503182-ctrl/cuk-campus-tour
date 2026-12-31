@@ -15,7 +15,7 @@ type V2 = { x: number; z: number };
 type Box = { x1: number; z1: number; x2: number; z2: number };
 
 const PERSON = 0.64; // 캐릭터 모델을 사람 키(약 1.7m)로 줄이는 비율
-const SPEED = 3.6; // 걷는 속도(m/s)
+const SPEED = 2.7; // 걷는 속도(m/s)
 const WALL_H = 1.15; // 안이 보이게 벽을 낮게 잘라 그려요
 const WALL_T = 0.2;
 const BODY = 0.34; // 벽과 가구에서 떨어지는 거리(m)

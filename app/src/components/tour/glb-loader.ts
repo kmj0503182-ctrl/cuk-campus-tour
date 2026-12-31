@@ -166,7 +166,7 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
       const weight = walkAction.isRunning() ? walkAction.getEffectiveWeight() : 0;
       if (walking) pace = speed;
       gait.after(pace, weight);
-      body.rotation.x = Math.min(0.14, pace * 0.03) * weight;
+      body.rotation.x = Math.min(0.14, pace * 0.05) * weight;
       return;
     }
 

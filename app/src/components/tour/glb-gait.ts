@@ -46,8 +46,30 @@ export function buildGait(root: THREE.Object3D, clip: THREE.AnimationClip): Gait
   const cycle = clip.duration / Math.max(1, turns);
   const extra = new THREE.Quaternion();
 
+  // 발끝이 앞뒤로 오가는 폭을 재서, 원래 빠르기로 틀 때 땅을 미는 속도(1초에 키의 몇 배)를 구해요
+  const toe = root.getObjectByName("LeftToeBase") ?? root.getObjectByName("LeftFoot");
+  if (!toe) return null;
+  const height = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y;
+  const probe = new THREE.AnimationMixer(root);
+  probe.clipAction(clip).play();
+  const back = front.clone().invert();
+  let [near, far] = [Infinity, -Infinity];
+  for (let i = 0; i < 48; i++) {
+    probe.setTime((clip.duration * i) / 48);
+    root.updateWorldMatrix(true, true);
+    const z = toe.getWorldPosition(new THREE.Vector3()).applyQuaternion(back).z;
+    near = Math.min(near, z);
+    far = Math.max(far, z);
+  }
+  probe.stopAllAction();
+  probe.uncacheRoot(root);
+  const ground = (2 * (far - near)) / height / cycle;
+  if (!(ground > 0)) return null;
+  // 빠를수록 팔다리를 더 크게 흔들어요. 0.8이면 보폭이 1.5배쯤 돼요
+  const swell = (speed: number) => Math.min(0.8, speed * 0.4);
+
   return {
-    rate: (speed) => Math.max(1, Math.min(3, 1 + 0.42 * speed) * cycle),
+    rate: (speed) => Math.max(0.8, Math.min(3.4, speed / (ground * (1 + 0.63 * swell(speed))))),
     before: () => {
       for (const l of limbs) {
         if (l.saved) l.bone.quaternion.copy(l.saved);
@@ -55,7 +77,7 @@ export function buildGait(root: THREE.Object3D, clip: THREE.AnimationClip): Gait
       }
     },
     after: (speed, weight) => {
-      const grow = Math.min(0.8, speed * 0.2) * weight;
+      const grow = swell(speed) * weight;
       if (grow < 0.001) return;
       for (const l of limbs) {
         l.saved = l.bone.quaternion.clone();
