@@ -1,0 +1,83 @@
+// 뼈대가 든 캐릭터 .glb를 앉히고 눕혀요. 따로 만든 애니메이션 없이 뼈를 직접 접어요.
+// Meshy가 붙이는 뼈 이름(LeftUpLeg, RightForeArm …)을 써요. 하나라도 없으면 null을 돌려줘요.
+import * as THREE from "three";
+
+export type PoseName = "sit" | "lie" | "ride"; // ride: 휠체어에 탄 자세
+
+type V3 = [number, number, number];
+const SIDES = [[1, "Left"], [-1, "Right"]] as const;
+const NEED = SIDES.flatMap(([, n]) => ["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"].map((b) => n + b));
+
+/** root: 앞이 +z, 위가 +y인 모델. 돌려받은 함수에 null을 넣으면 처음 자세로 돌아가요 */
+export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => void) | null {
+  const bones = new Map<string, THREE.Object3D>();
+  root.traverse((o) => {
+    if (o instanceof THREE.Bone) bones.set(o.name, o);
+  });
+  if (NEED.some((n) => !bones.has(n))) return null;
+  const bone = (n: string) => bones.get(n)!;
+
+  // 모델 기준 방향으로 다뤄서, 캐릭터가 어디를 보고 있든 같은 자세가 나와요
+  const frame = new THREE.Quaternion();
+  const turnOf = (o: THREE.Object3D) => frame.clone().invert().multiply(o.getWorldQuaternion(new THREE.Quaternion()));
+  const setTurn = (o: THREE.Object3D, q: THREE.Quaternion) => {
+    o.quaternion.copy(turnOf(o.parent!).invert().multiply(q));
+    o.updateWorldMatrix(false, true);
+  };
+  const refresh = () => {
+    root.updateWorldMatrix(true, true);
+    root.getWorldQuaternion(frame);
+  };
+  const aim = (from: string, to: string, dir: V3) => {
+    const a = bone(from);
+    const now = bone(to).getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3()));
+    now.applyQuaternion(frame.clone().invert()).normalize();
+    setTurn(a, new THREE.Quaternion().setFromUnitVectors(now, new THREE.Vector3(...dir).normalize()).multiply(turnOf(a)));
+  };
+  // 다리가 짧고 옷이 길어서, 무릎이 옷자락에 묻히지 않게 엉덩이 관절을 앞으로 빼요(키에 대한 비율)
+  const slide = (n: string, up: number, front: number) => {
+    const o = bone(n);
+    const tall = height * root.getWorldScale(new THREE.Vector3()).y;
+    const p = o.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, up * tall, front * tall).applyQuaternion(frame));
+    o.position.copy(o.parent!.worldToLocal(p));
+    o.updateWorldMatrix(false, true);
+  };
+
+  refresh();
+  const height = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y / root.getWorldScale(new THREE.Vector3()).y;
+  const start = [...bones.values()].map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+  const feet = SIDES.map(([, n]) => turnOf(bone(`${n}Foot`)));
+
+  const arms = (upper: V3, fore: V3) => {
+    for (const [s, n] of SIDES) {
+      aim(`${n}Arm`, `${n}ForeArm`, [s * upper[0], upper[1], upper[2]]);
+      aim(`${n}ForeArm`, `${n}Hand`, [s * fore[0], fore[1], fore[2]]);
+    }
+  };
+  const legs = (thigh: V3, shin: V3, toe: number) =>
+    SIDES.forEach(([s, n], i) => {
+      aim(`${n}UpLeg`, `${n}Leg`, [s * thigh[0], thigh[1], thigh[2]]);
+      aim(`${n}Leg`, `${n}Foot`, [s * shin[0], shin[1], shin[2]]);
+      setTurn(bone(`${n}Foot`), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), toe).multiply(feet[i]));
+    });
+
+  return (name) => {
+    for (const { o, p, q, s } of start) {
+      o.position.copy(p);
+      o.quaternion.copy(q);
+      o.scale.copy(s);
+    }
+    refresh();
+    if (name === "sit") {
+      for (const [, n] of SIDES) slide(`${n}UpLeg`, -0.02, 0.21);
+      legs([0.1, 0.1, 1], [0, -1, 0.03], 0);
+      arms([0.42, -1, 0.3], [-0.1, -0.5, 0.9]);
+    } else if (name === "ride") {
+      for (const [, n] of SIDES) slide(`${n}UpLeg`, -0.05, 0.19);
+      legs([0.1, -0.7, 1], [0, -1, 0.3], -0.2);
+      arms([0.6, -1, 0.15], [0.25, -0.5, 0.85]); // 손이 팔걸이에 와요
+    } else if (name === "lie") {
+      arms([0.45, -1, 0.05], [0.12, -1, 0.1]);
+    }
+  };
+}

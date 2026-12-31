@@ -2440,7 +2440,7 @@ export class CampusScene {
   private leaveChair() {
     const b = this.benches[this.leftBench];
     if (!b) return;
-    this.resting = buildCharacter(this.character, this.outfit, true);
+    this.resting = this.rig.rest?.() ?? buildCharacter(this.character, this.outfit, true);
     this.avatar.add(this.resting.group);
     this.rig.person.visible = false;
     const [x, z] = this.parkSpot(b);
@@ -2468,6 +2468,7 @@ export class CampusScene {
   private sitPose() {
     if (this.onWheels && !this.resting) this.leaveChair();
     const rig = this.resting ?? this.rig;
+    if (rig.pose) return rig.pose("sit");
     for (const leg of rig.legs) {
       leg.rotation.x = -1.5;
       leg.position.z = 0.2;
@@ -2481,6 +2482,7 @@ export class CampusScene {
     if (!this.seated) return;
     this.seated = null;
     this.backToChair();
+    this.rig.pose?.(null);
     for (const g of [...this.rig.legs, ...this.rig.shins, ...this.rig.arms]) g.rotation.x = 0;
     for (const leg of this.rig.legs) leg.position.z = 0;
     const b = this.benches[this.leftBench];

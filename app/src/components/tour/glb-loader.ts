@@ -6,10 +6,12 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import type { CharacterId, Rig } from "./characters";
+import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { buildPoser, type PoseName } from "./glb-pose";
 
 // characters.ts 기준 캐릭터 키(2.72). 장면에서 CHAR_SCALE(0.54)로 줄여 써요.
 const CHAR_HEIGHT = 2.72;
+const SEAT_LIFT = 0.2; // 휠체어 방석에 앉을 때 몸을 올리는 높이
 const MODELS_BASE = "/assets/models/characters";
 
 const loader = new GLTFLoader();
@@ -74,6 +76,26 @@ function pickClip(clips: THREE.AnimationClip[], pattern: RegExp) {
   return clips.find((c) => pattern.test(c.name)) ?? null;
 }
 
+function hasSkin(gltf: GLTF) {
+  let found = false;
+  gltf.scene.traverse((o) => (found ||= o instanceof THREE.SkinnedMesh));
+  return found;
+}
+
+// 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 기존 휠체어에 태워요
+function buildRider(gltf: GLTF, outfit: OutfitId | null): Rig | null {
+  const rider = buildRigFromGltf(gltf, "wheel");
+  if (!rider.pose) return null;
+  const rig = buildCharacter("wheel", outfit);
+  const old = new THREE.Group();
+  old.add(...rig.person.children);
+  disposeRig({ ...rig, group: old });
+  rider.pose("ride");
+  rider.group.position.set(0, SEAT_LIFT, -0.12);
+  rig.person.add(rider.group);
+  return { ...rig, arms: [], dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel") };
+}
+
 function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
   const group = new THREE.Group();
   const person = new THREE.Group();
@@ -84,6 +106,9 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
   body.add(cloned);
   person.add(body);
   group.add(person);
+
+  const bend = buildPoser(cloned);
+  let posed = false;
 
   const clips = gltf.animations ?? [];
   let mixer: THREE.AnimationMixer | null = null;
@@ -105,15 +130,27 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
 
   let phase = 0;
 
+  const pose = (name: PoseName | null) => {
+    mixer?.stopAllAction();
+    active = null; // 일어나면 다음 update에서 다시 재생해요
+    body.position.y = 0;
+    posed = name !== null;
+    bend?.(name);
+  };
+
   const update = (dt: number, walking: boolean, reduced: boolean) => {
+    if (posed) return;
     if (mixer && walkAction) {
       const want = walking && !reduced ? walkAction : idleAction;
       if (want !== active) {
         if (active) active.fadeOut(0.18);
-        if (want) want.reset().fadeIn(0.18).play();
+        if (want) {
+          want.reset().play();
+          if (!reduced) want.fadeIn(0.18);
+        }
         active = want;
       }
-      if (active) mixer.update(dt);
+      if (active) mixer.update(reduced ? 0 : dt); // 움직임 줄이기에서는 선 자세로 멈춰 있어요
       else if (walkAction) {
         walkAction.stop();
       }
@@ -147,6 +184,7 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
     wheels: [],
     update,
     dispose,
+    ...(bend && { pose, rest: () => buildRigFromGltf(gltf, id) }),
   };
 }
 
@@ -159,7 +197,7 @@ export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | nu
   const candidates = outfit ? [`${MODELS_BASE}/${id}-${outfit}.glb`, `${MODELS_BASE}/${id}.glb`] : [`${MODELS_BASE}/${id}.glb`];
   for (const url of candidates) {
     const gltf = await fetchGlb(url);
-    if (gltf) return buildRigFromGltf(gltf, id);
+    if (gltf) return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit)) || buildRigFromGltf(gltf, id);
   }
   return null;
 }

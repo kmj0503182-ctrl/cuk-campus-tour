@@ -7,6 +7,7 @@ import {
 } from "./character-mesh";
 import { OUTFITS, bodyTexture, canvasTexture } from "./outfits";
 import type { OutfitId } from "../../lib/departments";
+import type { PoseName } from "./glb-pose";
 
 export type CharacterId = "short" | "long" | "wheel";
 // 차와 길에 견줘 사람과 문이 너무 커 보여서 0.54에서 22% 줄였어요(사용자 확인, 2026-12-31)
@@ -30,6 +31,8 @@ export type Rig = {
   wheels: THREE.Object3D[]; // 휠체어 바퀴: 큰 바퀴, 앞바퀴 순서로 번갈아
   update?: (dt: number, walking: boolean, reduced: boolean) => void; // GLB 등 자체 애니메이션 갱신
   dispose?: () => void; // AnimationMixer 등 추가 자원 정리
+  pose?: (name: PoseName | null) => void; // 뼈대가 든 GLB를 앉히거나 눕혀요. null이면 다시 서요
+  rest?: () => Rig; // 휠체어에서 옮겨 앉거나 침대에 누울 때 쓸 몸을 같은 GLB로 하나 더 만들어요
 };
 
 const SHOE = "#EDEFF2";

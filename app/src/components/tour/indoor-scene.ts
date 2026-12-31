@@ -566,7 +566,8 @@ export class IndoorScene {
     this.bedGoal = -1;
     this.leftBed = i;
     this.path = [];
-    const rig = buildCharacter(this.opts.character, this.opts.outfit, true);
+    const rig = this.rig.rest?.() ?? buildCharacter(this.opts.character, this.opts.outfit, true);
+    rig.pose?.("lie");
     this.lying = { rig, ready: false };
     // 휠체어는 침대 옆에 세워 두고, 걷는 캐릭터는 가방을 벗은 몸으로 바꿔요
     if (this.wheels) {
@@ -578,8 +579,8 @@ export class IndoorScene {
     this.avatar.position.set(b.x - b.head * 0.83, 0, b.z);
     this.avatar.rotation.y = (-b.head * Math.PI) / 2;
     rig.group.scale.setScalar(PERSON);
-    rig.group.position.y = BED.h + 0.15;
-    rig.group.rotation.x = -(Math.PI / 2 - 0.2); // 머리가 베개에 얹히게 살짝 들려요
+    rig.group.position.y = BED.h + (rig.pose ? -0.06 : 0.15); // GLB는 등이 얇고 가방을 메고 있어서, 가방이 침대에 묻히게 낮춰요
+    rig.group.rotation.x = -(Math.PI / 2 - (rig.pose ? 0.25 : 0.2)); // 머리가 베개에 얹히게 살짝 들려요
     this.avatar.add(rig.group);
     this.shade.visible = false;
     this.opts.onRest(true);
