@@ -326,22 +326,16 @@ export function TourApp() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && menuOpen) return setMenuOpen(false);
+      if (e.key === "Escape" && menuOpen && dialog === null && photo === null) {
+        setMenuOpen(false);
+        menuRef.current?.querySelector("button")?.focus();
+        return;
+      }
       if (e.key === "Escape" && activeId && dialog === null && photo === null) closeCard();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [activeId, dialog, photo, menuOpen, closeCard]);
-
-  // 메뉴 바깥을 누르면 접어요
-  useEffect(() => {
-    if (!menuOpen) return;
-    const away = (e: PointerEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", away);
-    return () => window.removeEventListener("pointerdown", away);
-  }, [menuOpen]);
 
   // 글씨 크기가 바뀌면 3D 이름표의 자리를 다시 재요
   useEffect(() => {
@@ -524,8 +518,8 @@ export function TourApp() {
               >
                 <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span className="ct-menu-name">꾸미기 및 설정</span>}
               </button>
-              {/* 하나를 고르면 접혀요 */}
-              <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기 및 설정" hidden={!menuOpen} onClick={() => setMenuOpen(false)}>
+              {/* 닫기를 누를 때까지 펼쳐 둬요. 마우스나 손가락으로 골랐으면 바로 걸을 수 있게 초점을 3D 화면으로 돌려요 */}
+              <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기 및 설정" hidden={!menuOpen} onClick={(e) => e.detail > 0 && backToStage()}>
                 <button type="button" disabled={status !== "ready"} onClick={() => setDialog("character")}>
                   <Icon kind="character" />
                   <span>캐릭터</span>
@@ -536,7 +530,6 @@ export function TourApp() {
                   data-on={outfit === "school"}
                   onClick={() => {
                     wear(outfit === "school" ? null : "school");
-                    backToStage();
                   }}
                 >
                   <Icon kind="jacket" />
@@ -549,7 +542,6 @@ export function TourApp() {
                   onClick={() => {
                     if (!inVarsity) return setDialog("varsity");
                     wear(null);
-                    backToStage();
                   }}
                 >
                   <Icon kind="varsity" />
@@ -561,7 +553,6 @@ export function TourApp() {
                   data-on={firstPerson}
                   onClick={() => {
                     setFirstPerson((v) => !v);
-                    backToStage();
                   }}
                 >
                   <Icon kind="eye" />
@@ -572,7 +563,6 @@ export function TourApp() {
                   data-on={music}
                   onClick={() => {
                     toggleMusic();
-                    backToStage();
                   }}
                 >
                   <Icon kind="music" />
@@ -585,7 +575,6 @@ export function TourApp() {
                     data-on={view.falling}
                     onClick={() => {
                       changeView({ falling: !view.falling });
-                      backToStage();
                     }}
                   >
                     <Icon kind={season} />

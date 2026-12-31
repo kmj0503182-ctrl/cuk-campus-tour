@@ -755,11 +755,11 @@
 .ct-character-list small { font-size: 0.8rem; color: var(--ct-ink-soft); }
 .ct-character-note { margin: 14px 0 0; font-size: 0.86rem; line-height: 1.55; color: var(--ct-ink-soft); }
 
-/* 손가락으로 끄는 이동 막대. 3인칭에서는 아래 버튼들 위에 놓여요 */
+/* 손가락으로 끄는 이동 막대. 아래 버튼들 위에 놓여요 */
 .ct-stick {
   position: absolute;
   left: max(18px, env(safe-area-inset-left));
-  bottom: 50px;
+  bottom: calc(100% + 12px);
   pointer-events: auto;
   width: 132px;
   height: 132px;
@@ -774,10 +774,10 @@
   -webkit-touch-callout: none;
 }
 .ct-stick span { width: 58px; height: 58px; border-radius: 50%; background: #fff; border: 2px solid rgb(11 42 111 / 0.55); box-sizing: border-box; box-shadow: 0 4px 12px rgb(7 28 77 / 0.35); }
-.ct-root[data-view="third"] .ct-stick { bottom: calc(100% + 12px); }
 @media (pointer: coarse) { .ct-stick { display: grid; } }
 /* 태블릿에서는 왼쪽 건물 목록과 범례를 비켜서 */
-@media (min-width: 900px) { .ct-root .ct-stick { left: 282px; bottom: calc(100% + 72px); } }
+@media (min-width: 900px) { .ct-root .ct-stick { left: 282px; } }
+@media (min-width: 900px) and (min-height: 481px) { .ct-root .ct-stick { bottom: calc(100% + 72px); } }
 
 /* 실내에서는 아래 안내판 바로 위 */
 .ct-root .ct-indoor .ct-stick { left: 4px; bottom: calc(100% + 12px); }
@@ -798,25 +798,18 @@
   .ct-caution strong { font-size: 0.92rem; }
   .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); }
 }
-/* 1인칭일 때는 휴대폰 아래쪽을 이동 막대에 내줘요 */
+/* 이동 막대가 아래 버튼들 위에 있는 휴대폰 */
 @media (pointer: coarse) and (max-width: 899px) {
-  .ct-root[data-view="first"] :is(.ct-write-btn, .ct-map-btn, .ct-legend) { display: none; }
-  .ct-root[data-view="first"] .ct-dock { display: grid; grid-template-columns: minmax(4.4rem, 1fr) max-content; width: max-content; margin: 0 12px 0 auto; }
-  .ct-root[data-view="third"] .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 316px); }
+  .ct-root[data-view="first"] .ct-legend { display: none; }
+  .ct-root[data-view] .ct-toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 316px); }
   .ct-root[data-card="open"] .ct-stick { visibility: hidden; }
-}
-/* 아주 좁은 휴대폰의 1인칭: 이동 막대와 겹치지 않게 이름을 두 줄로 */
-@media (pointer: coarse) and (max-width: 380px) {
-  .ct-root[data-view="first"] .ct-dock { grid-template-columns: max-content max-content; }
-  .ct-root[data-view="first"] .ct-dock-btn { padding-inline: 6px; }
-  .ct-root[data-view="first"] .ct-menu-name { width: 4.6em; white-space: normal; text-align: center; word-break: keep-all; }
 }
 /* 가로로 눕힌 휴대폰 */
 @media (max-height: 480px) {
   .ct-legend { display: none; }
   .ct-caution { top: calc(max(12px, env(safe-area-inset-top)) + 116px); }
-  .ct-stick { width: 104px; height: 104px; bottom: 26px; }
-  .ct-root[data-view="third"] .ct-toast { bottom: 96px; }
+  .ct-stick { width: 104px; height: 104px; }
+  .ct-root[data-view] .ct-toast { bottom: 96px; }
 }
 @media (max-width: 380px) { .ct-character-list { gap: 6px; } .ct-dialog--character { padding: 16px; } }
 
