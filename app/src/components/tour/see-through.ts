@@ -78,7 +78,8 @@ export class TriGrid {
   }
 
   // 선이 minY보다 높은 곳에서 무언가에 막히는지. label: 이름표를 볼 때. 보이는 앞면만 치고, skip 건물과 비쳐 보이는(open) 자리는 막지 않아요
-  hit(ray: THREE.Ray, far: number, minY: number, label?: { skip?: string; open: (at: THREE.Vector3) => boolean }) {
+  // best를 주면 멈추지 않고 가장 가까운 곳까지의 거리를 담아요
+  hit(ray: THREE.Ray, far: number, minY: number, label?: { skip?: string; open: (at: THREE.Vector3) => boolean }, best?: { far: number }) {
     const { origin: o, direction: d } = ray;
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
@@ -98,7 +99,10 @@ export class TriGrid {
         a.set(t[i], t[i + 1], t[i + 2]);
         b.set(t[i + 3], t[i + 4], t[i + 5]);
         c.set(t[i + 6], t[i + 7], t[i + 8]);
-        if (ray.intersectTriangle(a, b, c, !!label, at) && at.distanceTo(o) < far && at.y > minY && !label?.open(at)) return true;
+        if (ray.intersectTriangle(a, b, c, !!label, at) && at.distanceTo(o) < far && at.y > minY && !label?.open(at)) {
+          if (!best) return true;
+          far = best.far = at.distanceTo(o);
+        }
       }
       return false;
     };
@@ -291,6 +295,13 @@ export class SeeThrough {
       if (tris.hit(this.ray, far, feet.y + FOOT) && ++hits === 2) return true;
     }
     return false;
+  }
+
+  // 땅에 닿기까지의 거리(far까지 막히지 않으면 far)
+  toGround(ray: THREE.Ray, far: number) {
+    const best = { far };
+    this.groups[1].tris.hit(ray, far, -Infinity, undefined, best);
+    return best.far;
   }
 
   // 언덕이 이름표를 가리는지

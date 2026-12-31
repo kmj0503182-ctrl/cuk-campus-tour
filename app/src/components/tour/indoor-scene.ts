@@ -127,10 +127,10 @@ export class IndoorScene {
     // 세로로 긴 휴대폰 화면에서는 배치가 보이게 더 멀리서 봐요
     const back = container.clientWidth < container.clientHeight ? 1.75 : 1;
     this.camera.position.set(start.x, 13 * back, start.z + 11 * back);
-    const far = Math.hypot(12 * back + (back - 1), 11 * back);
     this.controls = new CameraRig(this.camera, el, opts.reducedMotion, () => 0, {
-      tilt: { min: 0.15, max: 1.12, stops: [0.3, 0.74] },
-      zoom: { min: 6, max: 48, stops: [11, far, 42] },
+      tilt: { min: 0.15, max: 1.12 },
+      zoom: { min: 6, max: 48 },
+      ahead: 0,
     });
     this.controls.target.set(start.x, 1, start.z);
     this.controls.sync();
@@ -173,11 +173,6 @@ export class IndoorScene {
       this.marker.visible = marked;
       draw();
     }
-  }
-
-  // 손을 떼면 높낮이와 줌이 가까운 단계에 멈출지
-  setViewSnap(on: boolean) {
-    this.controls.snapping = on;
   }
 
   // 인증샷을 보는 동안 멈춰요
@@ -778,7 +773,8 @@ export class IndoorScene {
     const move = walking && !this.opts.reducedMotion;
     if (this.wheels) {
       if (walking) this.rolled += (SPEED * dt) / PERSON;
-      for (const a of arms) a.rotation.x = move ? Math.sin(this.stride * 6) * 0.16 : 0;
+      const push = move ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
+      for (const a of arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12);
       wheels.forEach((w, i) => (w.rotation.x = this.rolled / (i % 2 === 0 ? 0.53 : 0.155)));
       return;
     }

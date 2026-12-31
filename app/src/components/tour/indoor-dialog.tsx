@@ -13,7 +13,6 @@ export function IndoorDialog({
   character,
   outfit,
   paused,
-  snap,
   onPhoto,
   onExit,
 }: {
@@ -21,7 +20,6 @@ export function IndoorDialog({
   character: CharacterId;
   outfit: OutfitId | null;
   paused: boolean;
-  snap: boolean; // 시점 자동 맞춤(화면 설정)
   onPhoto: (take: () => { shot: HTMLCanvasElement; place: string } | undefined) => void;
   onExit: () => void;
 }) {
@@ -66,10 +64,6 @@ export function IndoorDialog({
   useEffect(() => {
     if (state === "ready") scene.current?.setPaused(paused);
   }, [paused, state]);
-
-  useEffect(() => {
-    if (state === "ready") scene.current?.setViewSnap(snap);
-  }, [snap, state]);
 
   return (
     <dialog

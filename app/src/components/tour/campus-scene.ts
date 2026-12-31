@@ -18,7 +18,7 @@ import { BRIDGE } from "./glass-bridge";
 import { buildLeafy, buildNeedles, gateRoadY, pinewoodClear, woodsGreen } from "./pinewood";
 import { LOOKS, Seasons, markLeaves, markSnow } from "./seasons";
 import type { Season } from "../../lib/season";
-import { CameraRig } from "./camera-rig";
+import { CameraRig, OUTDOOR } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
@@ -289,8 +289,8 @@ export function frontPoint(b: Building): THREE.Vector3 {
   return new THREE.Vector3(best[0], terrainY(best[0], best[1]), best[1]);
 }
 
-// 캐릭터를 볼 때 카메라가 바라보는 높이(발에서)
-const LOOK_Y = FIT;
+// 캐릭터를 볼 때 카메라가 바라보는 높이(발에서). 키를 1.7m로 보면 1.8m, 머리 바로 위예요
+const LOOK_Y = (1.8 / 1.7) * CHAR_HEIGHT * CHAR_SCALE;
 // 벤치 앉는 높이(칸)
 const SEAT_H = 0.4 * FIT;
 // 4인용 탁자: 상판 길이의 반, 가운데에서 의자까지 거리, 자리 사이 간격의 반
@@ -441,7 +441,7 @@ export class CampusScene {
     this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
-    this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 3);
+    this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 0.6, OUTDOOR, (from, to) => this.reach(from, to));
 
     this.hemi = new THREE.HemisphereLight("#ffffff", "#A8D5A2", 1.6);
     this.scene.add(this.hemi);
@@ -539,7 +539,7 @@ export class CampusScene {
     this.controls.target.copy(start).add(new THREE.Vector3(0, LOOK_Y, 0));
     this.camera.position.set(
       start.x + gateOut[0] * 22 * FIT * far,
-      start.y + 16 * FIT * far,
+      start.y + LOOK_Y + 8.5 * FIT * far,
       start.z + gateOut[1] * 22 * FIT * far,
     );
     this.controls.sync();
@@ -2305,7 +2305,7 @@ export class CampusScene {
     const p = this.avatar.position;
     this.avatar.rotation.y = this.lookYaw;
     this.controls.target.set(p.x, p.y + LOOK_Y, p.z);
-    this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14 * FIT, p.y + 10 * FIT, p.z - Math.cos(this.lookYaw) * 14 * FIT);
+    this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14 * FIT, p.y + LOOK_Y + 5.4 * FIT, p.z - Math.cos(this.lookYaw) * 14 * FIT);
     this.controls.sync();
     this.clearView(true);
   }
@@ -2921,7 +2921,7 @@ export class CampusScene {
     const y = this.avatar.position.y;
     const far = (this.camera.aspect < 0.8 ? 1.4 : 1) * FIT;
     this.controls.target.set(x, y + LOOK_Y, z);
-    this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
+    this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + LOOK_Y + 7 * far, z - Math.cos(spot.yaw) * 18 * far);
     this.controls.sync();
     this.clearView(true);
     return true;
@@ -3510,11 +3510,6 @@ export class CampusScene {
     return new THREE.Vector3(px + 3.5, terrainY(px + 3.5, pz + 3.5), pz + 3.5);
   }
 
-  // 손을 떼면 높낮이와 줌이 가까운 단계에 멈출지
-  setViewSnap(on: boolean) {
-    this.controls.snapping = on;
-  }
-
   remeasureLabels() {
     this.fit.reset();
   }
@@ -3722,10 +3717,9 @@ export class CampusScene {
     const now = this.controls.aim;
     const views = [{ ...now, cost: 0 }];
     for (const zoom of [now.zoom, ...[17, 12.5, 8.5, 6.5, 5].filter((v) => v < now.zoom)]) {
-      for (const tilt of [now.tilt, 0.96, 0.7, 0.45, 1.1, 1.3]) {
-        if (tilt > 1.12 && zoom > 6.5) continue; // 지붕 밑처럼 낮은 데서만 바짝 눕혀 봐요
+      for (const tilt of [now.tilt, 1.1, 0.96, 0.8, 0.62, 1.22]) {
         for (let k = -11; k <= 12; k++) {
-          const cost = Math.abs(k) * 0.12 + Math.log(now.zoom / zoom) * 0.8 + Math.abs(tilt - now.tilt) * 0.9 + (tilt > 1.12 ? 1 : 0);
+          const cost = Math.abs(k) * 0.12 + Math.log(now.zoom / zoom) * 0.8 + Math.abs(tilt - now.tilt) * 0.9;
           views.push({ turn: now.turn + (k * Math.PI) / 12, tilt, zoom, cost });
         }
       }
@@ -3742,6 +3736,16 @@ export class CampusScene {
       }
     }
     if (best !== views[0]) this.controls.look(best, jump);
+  }
+
+  // 캐릭터에서 카메라 쪽으로 건물이나 언덕에 막히지 않고 갈 수 있는 거리. 나무와 시설물은 비침 효과에 맡겨요
+  private reach(from: THREE.Vector3, to: THREE.Vector3) {
+    if (!this.seeThrough) return Infinity; // 장면을 만드는 중
+    const dir = to.clone().sub(from);
+    const best = { far: dir.length() };
+    const ray = new THREE.Ray(from, dir.normalize());
+    this.walls.hit(ray, best.far, -Infinity, undefined, best);
+    return this.seeThrough.toGround(ray, best.far);
   }
 
   private snapCamera() {
@@ -3957,8 +3961,8 @@ export class CampusScene {
       this.rig.update(dt, walking && !this.seated, this.reduced, this.gaitSpeed);
     } else {
       if (this.onWheels) {
-        const push = walking && !this.reduced ? Math.sin(st * 6) * 0.16 : 0;
-        for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
+        const push = walking && !this.reduced ? (Math.sin(st * 6) - 1) * 0.1 : 0;
+        for (const a of arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12); // 팔걸이에 얹은 손을 앞으로 밀었다 당겨요
         wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
       } else if (!this.seated && legs.length >= 2 && shins.length >= 2) {
         const swing = walking && !this.reduced ? Math.sin((st * 11) / FIT) * 0.55 : 0;
