@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
-import { CHAR_HEIGHT, CHAR_SCALE, FIT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, CHAR_SCALE, FIT, NO_MODEL_NOTICE, disposeRig, type CharacterId, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
@@ -328,7 +328,7 @@ export class CampusScene {
   private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
-  private rig!: Rig;
+  private rig: Rig | null = null; // 첫 모델을 다 불러오기 전에는 비어 있어요
   private character: CharacterId = "short";
   private outfit: OutfitId | null = null; // 학잠이나 과잠
   private meLabel!: CSS2DObject;
@@ -2474,12 +2474,13 @@ export class CampusScene {
   private leaveChair() {
     const b = this.benches[this.leftBench];
     if (!b) return;
-    this.resting = this.rig.rest?.() ?? buildCharacter(this.character, this.outfit, true);
-    this.resting.group.visible = this.rig.group.visible; // 첫 모델을 불러오는 중이면 함께 숨겨요
-    this.avatar.add(this.resting.group);
-    this.rig.person.visible = false;
+    const chair = this.rig?.group;
+    const resting = this.rig?.rest?.();
+    if (!chair || !resting) return;
+    this.resting = resting;
+    this.avatar.add(resting.group);
+    this.rig!.person.visible = false;
     const [x, z] = this.parkSpot(b);
-    const chair = this.rig.group;
     this.scene.add(chair);
     chair.position.set(x, this.surfaceY(x, z), z);
     chair.rotation.y = b.yaw;
@@ -2487,7 +2488,7 @@ export class CampusScene {
   }
 
   private backToChair() {
-    if (!this.resting) return;
+    if (!this.resting || !this.rig) return;
     this.avatar.remove(this.resting.group);
     disposeRig(this.resting);
     this.resting = null;
@@ -2499,27 +2500,16 @@ export class CampusScene {
     this.rig.person.visible = true;
   }
 
-  // 옷자락에 무릎이 가리지 않게 다리를 조금 앞으로 빼요
   private sitPose() {
-    if (this.onWheels && !this.resting) this.leaveChair();
-    const rig = this.resting ?? this.rig;
-    if (rig.pose) return rig.pose("sit");
-    for (const leg of rig.legs) {
-      leg.rotation.x = -1.5;
-      leg.position.z = 0.2;
-    }
-    for (const shin of rig.shins) shin.rotation.x = 1.45;
-    for (const arm of rig.arms) arm.rotation.x = -0.55;
-    rig.body.position.y = 0;
+    if (this.rig?.wheels.length && !this.resting) this.leaveChair();
+    (this.resting ?? this.rig)?.pose?.("sit");
   }
 
   private standUp(step = true) {
     if (!this.seated) return;
     this.seated = null;
     this.backToChair();
-    this.rig.pose?.(null);
-    for (const g of [...this.rig.legs, ...this.rig.shins, ...this.rig.arms]) g.rotation.x = 0;
-    for (const leg of this.rig.legs) leg.position.z = 0;
+    this.rig?.pose?.(null);
     const b = this.benches[this.leftBench];
     if (step && b) {
       const [x, z] = b.stand;
@@ -3415,18 +3405,13 @@ export class CampusScene {
     this.scene.remove(this.meLabel);
     this.avatar.add(this.meLabel);
     this.labelList = this.labelList.filter((l) => l !== this.meLabel);
-    // 첫 모델을 불러오는 동안에는 예전 캐릭터가 비치지 않게 숨겨 둬요
-    this.rig = buildCharacter(this.character, this.outfit);
-    this.rig.group.visible = false;
-    this.avatar.add(this.rig.group);
     this.dressAvatar();
   }
 
   private avatarLoadSeq = 0;
   private disposed = false;
 
-  // 고른 캐릭터와 옷에 맞는 모델(.glb)로 갈아 끼워요. 다 불러올 때까지는 지금 모습을 그대로 두고,
-  // 파일이 없거나 못 불러왔을 때만 코드로 만든 캐릭터를 써요.
+  // 고른 캐릭터와 옷에 맞는 모델(.glb)로 갈아 끼워요. 다 불러올 때까지, 그리고 못 불러왔을 때는 지금 모습을 그대로 둬요.
   private dressAvatar() {
     const seq = ++this.avatarLoadSeq;
     const [id, outfit] = [this.character, this.outfit];
@@ -3437,11 +3422,17 @@ export class CampusScene {
           if (glbRig) disposeRig(glbRig);
           return;
         }
+        if (!glbRig) {
+          this.cb.onNotice(NO_MODEL_NOTICE);
+          return;
+        }
         this.backToChair();
-        this.avatar.remove(this.rig.group);
-        disposeRig(this.rig);
-        this.rig = glbRig ?? buildCharacter(id, outfit);
-        this.avatar.add(this.rig.group);
+        if (this.rig) {
+          this.avatar.remove(this.rig.group);
+          disposeRig(this.rig);
+        }
+        this.rig = glbRig;
+        this.avatar.add(glbRig.group);
         if (this.seated) this.sitPose();
       });
   }
@@ -3950,30 +3941,13 @@ export class CampusScene {
       this.cb.onEnter(e.id);
     }
 
-    const { legs, shins, arms, body, wheels } = this.rig;
     // 느려진 만큼 발걸음도 천천히
     this.stride += dt * (0.35 + 0.65 * this.pace);
-    const st = this.stride;
-    if (this.rig.update) {
-      this.rig.update(dt, walking && !this.seated, this.reduced, this.gaitSpeed);
-    } else {
-      if (this.onWheels) {
-        const push = walking && !this.reduced ? (Math.sin(st * 6) - 1) * 0.1 : 0;
-        for (const a of arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12); // 팔걸이에 얹은 손을 앞으로 밀었다 당겨요
-        wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
-      } else if (!this.seated && legs.length >= 2 && shins.length >= 2) {
-        const swing = walking && !this.reduced ? Math.sin((st * 11) / FIT) * 0.55 : 0;
-        legs[0].rotation.x = swing;
-        legs[1].rotation.x = -swing;
-        shins[0].rotation.x = Math.max(0, -swing) * 0.9;
-        shins[1].rotation.x = Math.max(0, swing) * 0.9;
-        // 팔은 같은 쪽 다리와 반대로
-        if (arms.length >= 2) {
-          arms[0].rotation.x = swing * 0.8;
-          arms[1].rotation.x = -swing * 0.8;
-        }
-      }
-      body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin((st * 11) / FIT)) * 0.08 : 0;
+    this.rig?.update?.(dt, walking && !this.seated, this.reduced, this.gaitSpeed);
+    if (this.rig?.wheels.length) {
+      const push = walking && !this.reduced ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
+      for (const a of this.rig.arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12); // 팔걸이에 얹은 손을 앞으로 밀었다 당겨요
+      this.rig.wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
     }
     this.checkCaution(dt);
 

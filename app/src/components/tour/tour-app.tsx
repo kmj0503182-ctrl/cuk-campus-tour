@@ -24,6 +24,7 @@ import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
 import type { CampusScene, Caution, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
+import type { Portraits } from "./glb-loader";
 import { MoveStick } from "./move-stick";
 import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
@@ -665,8 +666,8 @@ function CharacterDialog({
   onPick: (id: CharacterId) => void;
 }) {
   const ref = useDialog(open, onClose);
-  const cache = useRef<Record<string, Record<CharacterId, string>>>({});
-  const [pics, setPics] = useState<Record<CharacterId, string> | null>(null);
+  const cache = useRef<Record<string, Portraits>>({});
+  const [pics, setPics] = useState<Portraits>({});
   useEffect(() => {
     if (!open) return;
     const key = outfit ?? "none";
@@ -678,7 +679,7 @@ function CharacterDialog({
     import("./glb-loader")
       .then(({ renderPortraits }) => renderPortraits(outfit))
       .then((made) => {
-        cache.current[key] = made;
+        if (CHARACTER_LIST.every((c) => made[c.id])) cache.current[key] = made; // 빠진 그림이 있으면 다음에 다시 그려요
         if (alive) setPics(made);
       })
       .catch(() => undefined); // 그림을 못 그려도 이름으로 고를 수 있어요
@@ -698,7 +699,7 @@ function CharacterDialog({
         {CHARACTER_LIST.map((c) => (
           <li key={c.id}>
             <button type="button" aria-pressed={c.id === current} onClick={() => onPick(c.id)}>
-              <span className="ct-character-pic">{pics && <img src={pics[c.id]} alt="" width={120} height={140} />}</span>
+              <span className="ct-character-pic">{pics[c.id] && <img src={pics[c.id]} alt="" width={120} height={140} />}</span>
               <strong>{c.name}</strong>
               <small>{c.id === current ? "지금 이 모습" : c.note}</small>
             </button>

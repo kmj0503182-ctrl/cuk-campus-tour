@@ -1,12 +1,11 @@
 // Meshy AI · Tripo 3D · Blender에서 내보낸 .glb 모델을 불러와 캐릭터 Rig 또는 소품으로 맞춰 주는 로더.
-// app/public/assets/models/characters/{short,long,wheel}.glb 파일이 있으면 자동으로 갈아 끼우고,
-// 파일이 없으면 기존 코드 기반 캐릭터를 그대로 보여 줍니다.
+// 캐릭터는 app/public/assets/models/characters/{short,long,wheel}.glb 파일로만 보여 줘요. 셋 다 꼭 있어야 해요.
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import { CHARACTERS, CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHARACTERS, CHAR_HEIGHT, buildWheelchair, disposeRig, type CharacterId, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
 import { dressJacket } from "./glb-jacket";
 import { buildPoser, type PoseName } from "./glb-pose";
@@ -17,27 +16,34 @@ const MODELS_BASE = "/assets/models/characters";
 const loader = new GLTFLoader();
 // 성공한 원본 GLTF와 없는 파일(404)을 기억해 같은 경로를 반복 요청하지 않아요.
 const cache = new Map<string, Promise<GLTF | null>>();
+const RETRY_AFTER = [800, 2500]; // 못 받았을 때 다시 받기까지 기다리는 시간(ms)
+
+async function requestGlb(url: string): Promise<GLTF | null> {
+  const res = await fetch(url, { method: "HEAD" });
+  // 없는 파일이거나, SPA 폴백으로 index.html이 돌아오는 경우예요
+  if (res.status === 404 || (res.ok && (res.headers.get("content-type") ?? "").includes("text/html"))) return null;
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return loader.loadAsync(url);
+}
+
+async function requestWithRetry(url: string): Promise<GLTF | null> {
+  for (const wait of RETRY_AFTER) {
+    try {
+      return await requestGlb(url);
+    } catch {
+      await new Promise((done) => setTimeout(done, wait));
+    }
+  }
+  return requestGlb(url);
+}
 
 function fetchGlb(url: string): Promise<GLTF | null> {
   const hit = cache.get(url);
   if (hit) return hit;
-
-  const task = fetch(url, { method: "HEAD" })
-    .then((res) => {
-      const ct = res.headers.get("content-type") ?? "";
-      // SPA 폴백으로 index.html이 돌아오는 경우를 걸러요
-      if (!res.ok || ct.includes("text/html")) return null;
-      return new Promise<GLTF | null>((resolve) => {
-        loader.load(
-          url,
-          (gltf) => resolve(gltf),
-          undefined,
-          () => resolve(null),
-        );
-      });
-    })
-    .catch(() => null);
-
+  const task = requestWithRetry(url).catch(() => {
+    cache.delete(url); // 인터넷이 끊겨 못 받은 것은 기억하지 않고 다음에 다시 받아요
+    return null;
+  });
   cache.set(url, task);
   return task;
 }
@@ -101,14 +107,11 @@ function armPivots(root: THREE.Object3D) {
   });
 }
 
-// 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 기존 휠체어에 태워요
+// 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 코드 휠체어에 태워요
 function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null): Rig | null {
   const rider = buildRigFromGltf(gltf, "wheel", jacket);
   if (!rider.pose) return null;
-  const rig = buildCharacter("wheel", outfit);
-  const old = new THREE.Group();
-  old.add(...rig.person.children);
-  disposeRig({ ...rig, group: old });
+  const rig = buildWheelchair(outfit);
   rider.pose("ride");
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
@@ -211,9 +214,6 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId, jacket: OutfitId | null):
   return {
     group,
     person,
-    body,
-    legs: [],
-    shins: [],
     arms: [],
     wheels: [],
     update,
@@ -223,9 +223,9 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId, jacket: OutfitId | null):
 }
 
 /**
- * 캐릭터 .glb가 app/public/assets/models/characters/ 에 있으면 불러와 Rig로 돌려줘요.
+ * 캐릭터 .glb를 불러와 Rig로 돌려줘요.
  * 옷(과잠/학잠)을 입은 상태면 그 옷 전용 `{id}-{outfit}.glb`, 무늬를 입힐 잠바 `{id}-varsity.glb` 순서로 찾고, 없으면 `{id}.glb`를 써요.
- * 모두 없으면 null을 돌려주어 기존 코드 기반 캐릭터를 유지합니다.
+ * 몇 번 다시 받아도 모두 못 불러오면 null을 돌려줘요.
  */
 export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null): Promise<Rig | null> {
   const names = outfit ? [`${id}-${outfit}`, `${id}-varsity`, id] : [id];
@@ -238,27 +238,30 @@ export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | nu
   return null;
 }
 
+export type Portraits = Partial<Record<CharacterId, string>>;
+
 // 고르기 창에 보여 줄 캐릭터 그림. 잠깐 쓰는 작은 화면에 한 번씩 그려 그림으로 돌려줘요.
-/** 투어에 나오는 모델(.glb)로 그리고, 파일이 없는 캐릭터만 코드 모델로 그려요 */
-export async function renderPortraits(outfit: OutfitId | null): Promise<Record<CharacterId, string>> {
-  const rigs = await Promise.all(CHARACTERS.map(async (c) => (await tryLoadCharacterGlb(c.id, outfit)) ?? buildCharacter(c.id, outfit)));
-  const out = {} as Record<CharacterId, string>;
+/** 투어에 나오는 모델(.glb)로 그려요. 못 불러온 캐릭터는 빼고 돌려줘요 */
+export async function renderPortraits(outfit: OutfitId | null): Promise<Portraits> {
+  const rigs = await Promise.all(CHARACTERS.map((id) => tryLoadCharacterGlb(id, outfit)));
+  const out: Portraits = {};
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(240, 280, false);
   const camera = new THREE.PerspectiveCamera(30, 240 / 280, 0.1, 30);
   camera.position.set(1.9, 2.5, 6.2);
   camera.lookAt(0, 1.32, 0);
-  for (const [i, c] of CHARACTERS.entries()) {
+  for (const [i, id] of CHARACTERS.entries()) {
+    const rig = rigs[i];
+    if (!rig) continue;
     const scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight("#ffffff", "#D8E6D2", 2));
     const sun = new THREE.DirectionalLight("#FFF4E0", 2.2);
     sun.position.set(3, 5, 5);
     scene.add(sun);
-    const rig = rigs[i];
     rig.update?.(0.01, false, false, 0); // 팔을 벌린 처음 자세 대신 서 있는 자세로
     scene.add(rig.group);
     renderer.render(scene, camera);
-    out[c.id] = renderer.domElement.toDataURL("image/png");
+    out[id] = renderer.domElement.toDataURL("image/png");
     disposeRig(rig);
   }
   renderer.dispose();

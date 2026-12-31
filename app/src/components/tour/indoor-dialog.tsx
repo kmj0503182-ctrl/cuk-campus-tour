@@ -30,6 +30,7 @@ export function IndoorDialog({
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [roomId, setRoomId] = useState(plan.rooms[0].id);
   const [lying, setLying] = useState(false);
+  const [noModel, setNoModel] = useState(""); // 캐릭터를 못 불러왔을 때의 안내
   const room = plan.rooms.find((r) => r.id === roomId);
 
   useEffect(() => {
@@ -37,8 +38,9 @@ export function IndoorDialog({
     if (d && !d.open) d.showModal();
     stage.current?.focus();
     let gone = false;
+    setNoModel("");
     import("./indoor-scene")
-      .then(({ IndoorScene }) => {
+      .then(({ IndoorScene, NO_MODEL_NOTICE }) => {
         if (gone || !stage.current) return;
         scene.current = new IndoorScene(stage.current, plan, {
           character,
@@ -46,6 +48,7 @@ export function IndoorDialog({
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onRoom: setRoomId,
           onRest: setLying,
+          onNoModel: () => setNoModel(NO_MODEL_NOTICE),
           onExit,
         });
         setState("ready");
@@ -99,6 +102,7 @@ export function IndoorDialog({
       <section className="ct-indoor-info" aria-label="실내 안내">
         {state === "ready" && <MoveStick onMove={(x, y) => scene.current?.setStick(x, y)} />}
         <div role="status" aria-live="polite">
+          {noModel && <p>{noModel}</p>}
           <strong>{lying ? "간이 침대" : room?.name}</strong>
           <p>{lying ? `누워서 쉬는 중이에요. ${character === "wheel" ? "휠체어는 침대 옆에 세워 뒀어요. " : ""}다시 움직이면 일어나요.` : room?.note}</p>
         </div>

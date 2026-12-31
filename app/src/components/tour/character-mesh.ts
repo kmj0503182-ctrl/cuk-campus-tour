@@ -257,28 +257,6 @@ export function bands(origin: V3, axis: V3, profile: (t: number) => [h: number, 
   });
 }
 
-/** 점을 부드럽게 잇는 끈. up은 납작한 면이 보는 쪽이에요. */
-export function strap(points: V3[], wide: number, thick: number, up: (p: THREE.Vector3) => THREE.Vector3, color: string, weight: Weight, segs = 28, nu = 8): Part {
-  const line = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-  const c3 = (v: number): V3 => line.getPoint(clamp(v)).toArray() as V3;
-  return sheet(
-    nu,
-    segs,
-    (u, v) => {
-      const p = line.getPoint(clamp(v));
-      const t = line.getTangent(clamp(v));
-      const side = new THREE.Vector3().crossVectors(t, up(p)).normalize();
-      const n = new THREE.Vector3().crossVectors(side, t).normalize();
-      const end = Math.sqrt(clamp(Math.min(v, 1 - v) * segs * 0.5, 0.02, 1)); // 끝은 둥글게 오므려요
-      p.addScaledVector(side, Math.cos(u * Math.PI * 2) * wide * end).addScaledVector(n, Math.sin(u * Math.PI * 2) * thick * end);
-      return p.toArray() as V3;
-    },
-    (_, v) => c3(v),
-    () => color,
-    weight,
-  );
-}
-
 /** 만든 조각을 옮기고 돌려요(신발처럼 한 번 만든 모양을 기울일 때). */
 export function place(part: Part, m: THREE.Matrix4, weight?: Weight): Part {
   const v = new THREE.Vector3();

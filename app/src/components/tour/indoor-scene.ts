@@ -4,7 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
-import { CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, disposeRig, type CharacterId, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { CameraRig } from "./camera-rig";
 import { buildDesks, buildSign } from "./indoor-furniture";
@@ -23,6 +23,8 @@ const CELL = 0.25;
 const BED = { w: 0.8, l: 1.8, h: 0.42 }; // 간이 침대
 const SPOT_COLOR = { lift: "#3B78C2", toilet: "#7A5BB5", exit: "#1E8A4C", aed: "#C22F2F", gate: "#24508A" } as const;
 
+export { NO_MODEL_NOTICE } from "./characters";
+
 export class IndoorScene {
   private renderer: THREE.WebGLRenderer;
   private labels = new CSS2DRenderer();
@@ -31,7 +33,7 @@ export class IndoorScene {
   private controls: CameraRig;
   private clock = new THREE.Clock();
   private avatar = new THREE.Group();
-  private rig: Rig;
+  private rig: Rig | null = null; // 모델을 다 불러오기 전에는 비어 있어요
   private floor: THREE.Mesh;
   private tile: THREE.Texture;
   private solids: Box[] = [];
@@ -51,7 +53,6 @@ export class IndoorScene {
   private rolled = 0;
   private leaving = false;
   private wheels: boolean;
-  private rigReady = false; // 보여 줄 캐릭터 모델이 정해졌는지
   private shade: THREE.Mesh; // 발밑 그림자
   private beds: { x: number; z: number; head: 1 | -1; stand: V2; box: Box }[] = [];
   private bedMeshes: THREE.Mesh[] = [];
@@ -63,7 +64,7 @@ export class IndoorScene {
   constructor(
     private container: HTMLElement,
     private plan: IndoorPlan,
-    private opts: { character: CharacterId; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onExit: () => void },
+    private opts: { character: CharacterId; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onNoModel: () => void; onExit: () => void },
   ) {
     this.wheels = opts.character === "wheel";
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -95,13 +96,10 @@ export class IndoorScene {
       this.grid[i] = this.blocked(c.x, c.z) ? 1 : 0;
     }
 
-    this.rig = buildCharacter(opts.character, opts.outfit);
-    this.rig.group.scale.setScalar(PERSON);
-    this.rig.group.visible = false; // 모델을 불러오는 동안에는 예전 캐릭터가 비치지 않게 숨겨 둬요
     const shade = this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: "#3A2F25", transparent: true, opacity: 0.2, depthWrite: false }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
-    this.avatar.add(this.rig.group, shade);
+    this.avatar.add(shade);
     void tryLoadCharacterGlb(opts.character, opts.outfit)
       .catch(() => null)
       .then((glbRig) => {
@@ -109,16 +107,13 @@ export class IndoorScene {
           if (glbRig) disposeRig(glbRig);
           return;
         }
-        this.rigReady = true;
         if (!glbRig) {
-          this.rig.group.visible = true; // 모델이 없을 때만 코드로 만든 캐릭터를 써요
+          opts.onNoModel();
           return;
         }
         glbRig.group.scale.setScalar(PERSON);
-        this.avatar.remove(this.rig.group);
-        disposeRig(this.rig);
         this.rig = glbRig;
-        this.avatar.add(this.rig.group);
+        this.avatar.add(glbRig.group);
       });
     const start = this.at(plan.start);
     this.avatar.position.set(start.x, 0, start.z);
@@ -202,8 +197,10 @@ export class IndoorScene {
     window.removeEventListener("blur", this.onBlur);
     this.controls.dispose();
     this.getUp();
-    this.avatar.remove(this.rig.group);
-    disposeRig(this.rig);
+    if (this.rig) {
+      this.avatar.remove(this.rig.group);
+      disposeRig(this.rig);
+    }
     this.scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();
@@ -564,12 +561,12 @@ export class IndoorScene {
   }
 
   private lieOn(i: number) {
-    if (!this.rigReady) return;
+    const rig = this.rig?.rest?.();
+    if (!this.rig || !rig) return;
     const b = this.beds[i];
     this.bedGoal = -1;
     this.leftBed = i;
     this.path = [];
-    const rig = this.rig.rest?.() ?? buildCharacter(this.opts.character, this.opts.outfit, true);
     rig.pose?.("lie");
     this.lying = { rig, ready: false };
     // 휠체어는 침대 옆에 세워 두고, 걷는 캐릭터는 가방을 벗은 몸으로 바꿔요
@@ -590,15 +587,14 @@ export class IndoorScene {
   }
 
   private getUp() {
-    if (!this.lying) return;
+    if (!this.lying || !this.rig) return;
     this.avatar.remove(this.lying.rig.group);
     disposeRig(this.lying.rig);
     this.lying = null;
     this.avatar.add(this.rig.group);
     this.rig.group.position.set(0, 0, 0);
     this.rig.group.rotation.y = 0;
-    this.rig.group.visible = this.rigReady;
-    this.rig.person.visible = this.shade.visible = true;
+    this.rig.group.visible = this.rig.person.visible = this.shade.visible = true;
     const { head, stand } = this.beds[this.leftBed];
     this.avatar.position.set(stand.x, 0, stand.z);
     this.avatar.rotation.y = (head * Math.PI) / 2; // 통로 쪽을 봐요
@@ -772,28 +768,16 @@ export class IndoorScene {
   };
 
   private animate(dt: number, walking: boolean, pace: number) {
-    if (this.rig.update) {
-      this.rig.update(dt, walking, this.opts.reducedMotion, (SPEED * pace) / (CHAR_HEIGHT * PERSON));
-      return;
+    if (!this.rig) return;
+    this.rig.update?.(dt, walking, this.opts.reducedMotion, (SPEED * pace) / (CHAR_HEIGHT * PERSON));
+    if (!this.rig.wheels.length) return;
+    if (walking) {
+      this.stride += dt;
+      this.rolled += (SPEED * dt) / PERSON;
     }
-    const { legs, shins, arms, wheels, body } = this.rig;
-    if (walking) this.stride += dt;
-    const move = walking && !this.opts.reducedMotion;
-    if (this.wheels) {
-      if (walking) this.rolled += (SPEED * dt) / PERSON;
-      const push = move ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
-      for (const a of arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12);
-      wheels.forEach((w, i) => (w.rotation.x = this.rolled / (i % 2 === 0 ? 0.53 : 0.155)));
-      return;
-    }
-    const swing = move ? Math.sin(this.stride * 10) * 0.55 : 0;
-    legs[0].rotation.x = swing;
-    legs[1].rotation.x = -swing;
-    shins[0].rotation.x = Math.max(0, -swing) * 0.9;
-    shins[1].rotation.x = Math.max(0, swing) * 0.9;
-    arms[0].rotation.x = swing * 0.8;
-    arms[1].rotation.x = -swing * 0.8;
-    body.position.y = Math.abs(swing) * 0.12;
+    const push = walking && !this.opts.reducedMotion ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
+    for (const a of this.rig.arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12);
+    this.rig.wheels.forEach((w, i) => (w.rotation.x = this.rolled / (i % 2 === 0 ? 0.53 : 0.155)));
   }
 }
 
