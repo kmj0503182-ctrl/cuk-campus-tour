@@ -111,7 +111,7 @@ export function buildGlassBridge(kit: FacadeKit, t: DetailTools) {
     box(k, "#2F3336", k.len / 2, y + DOOR_H + 0.1, 0.32, k.len, 0.06, 0.7);
     const u = k.u(-45.08, 36);
     curtain(k, 0.1, k.len - 0.1, y, y + DOOR_H + 0.1, 0.03, 6, 2, ["#33444C", "#3D5058", "#2C3B42"], "#6E777A");
-    door(k, u, y, 0.08, 1.1, 2, "#A7AEB0");
+    door(k, u, y, 0.08, 0.86, 2, "#A7AEB0");
     const low = ground(-44.95, 34.6) - 0.2;
     post(k, "#E4E2DB", 0.38, low, 0.4, 0.2, y + DOOR_H + 0.12 - low, 16);
     solid(k, 0.18, 0.58, 0.2, 0.6);

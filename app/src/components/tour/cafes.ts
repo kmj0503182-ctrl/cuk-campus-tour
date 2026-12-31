@@ -260,24 +260,24 @@ export function buildCafes(kit: FacadeKit, t: DetailTools) {
     solid(f, b0, b1, 0, 0.3);
     // 카페 문: 검은 틀에 빨간 유리, 1847과 여는 시간 안내 그림
     const du = U(17);
-    const dw = 1.06;
+    const dw = 0.83;
     box(f, "#15171A", du, Y - 0.05, 0.07, dw + 0.16, DOOR_H + 0.17, 0.08);
     poster(f, du, Y + 0.04, 0.115, dw - 0.1, DOOR_H - 0.06, (c, W, H) => {
       c.fillStyle = "#6E1D19";
       c.fillRect(0, 0, W, H);
       c.fillStyle = "rgba(255,255,255,0.06)";
       c.fillRect(W * 0.08, 0, W * 0.2, H);
-      text(c, "1847", W / 2, H * 0.24, W * 0.34, "#F4E7DF");
-      text(c, "SALAD & SANDWICH", W / 2, H * 0.36, W * 0.085, "#F4E7DF", 700);
-      text(c, "Drink and Be Happy", W / 2, H * 0.47, W * 0.092, "#E9CFC4", 700);
+      text(c, "1847", W * 0.46, H * 0.24, W * 0.292, "#F4E7DF");
+      text(c, "SALAD & SANDWICH", W * 0.46, H * 0.36, W * 0.0731, "#F4E7DF", 700);
+      text(c, "Drink and Be Happy", W * 0.46, H * 0.47, W * 0.0791, "#E9CFC4", 700);
       c.strokeStyle = "#E9CFC4";
       c.lineWidth = 3;
-      for (let k = 0; k < 5; k++) c.strokeRect(W * (0.3 + (k % 3) * 0.15 + (k > 2 ? 0.075 : 0)), H * (k > 2 ? 0.635 : 0.56), W * 0.11, W * 0.11);
+      for (let k = 0; k < 5; k++) c.strokeRect(W * (0.255 + (k % 3) * 0.15 + (k > 2 ? 0.075 : 0)), H * (k > 2 ? 0.635 : 0.56), W * 0.11, W * 0.11);
     }, "andrea");
-    box(f, "#0E0F11", du + dw * 0.36, Y + 0.5, 0.16, 0.035, 0.95, 0.04);
+    box(f, "#0E0F11", du + dw * 0.4, Y + 0.42, 0.16, 0.03, 0.7, 0.04);
     // 테라스 쪽 둘째 문과 검은 배달 상자
     const eu = U(20.35);
-    kit.door(f, eu, Y, 0.05, 0.8, 1, "#17191B", null);
+    kit.door(f, eu, Y, 0.05, 0.63, 1, "#17191B", null);
     sign(f, "1847", eu, Y + 1.02, 0.12, 0.18, "#D8463C");
     for (let k = 0; k < 6; k++) box(f, "#1C1D20", U(21.1) - (k % 2) * 0.27, Y + Math.floor(k / 2) * 0.27, 0.2, 0.26, 0.255, 0.3);
     solid(f, U(21.1) - 0.42, U(21.1) + 0.14, 0, 0.36);

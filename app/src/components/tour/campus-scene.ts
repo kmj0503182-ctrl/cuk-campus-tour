@@ -1822,13 +1822,16 @@ export class CampusScene {
     const doorH = DOOR_H;
     box("#3A2F29", g1 - g0 + 0.3, 0.16, 1.1, (g0 + g1) / 2, doorY + doorH, q0 + 0.55);
     box("#8A8074", g1 - g0 + 0.12, 0.07, 0.1, (g0 + g1) / 2, doorY + doorH - 0.07, q0 + 0.05);
-    box("#8A8074", g1 - g0 + 0.12, 0.05, 0.1, (g0 + g1) / 2, doorY + 1.65, q0 + 0.05);
-    for (let k = 0; k <= 6; k++) box("#8A8074", 0.055, doorH, 0.1, g0 + ((g1 - g0) * k) / 6, doorY, q0 + 0.05);
+    box("#8A8074", g1 - g0 + 0.12, 0.05, 0.1, (g0 + g1) / 2, doorY + doorH - 0.34, q0 + 0.05);
+    const mid = (g0 + g1) / 2;
+    const bars = [g0, (g0 + mid - 0.44) / 2, mid - 0.44, mid, mid + 0.44, (g1 + mid + 0.44) / 2, g1];
+    for (const x of bars) box("#8A8074", 0.055, doorH, 0.1, x, doorY, q0 + 0.05);
     for (let k = 0; k < 6; k++) {
-      const x = g0 + ((g1 - g0) * (k + 0.5)) / 6;
-      box("#9CC3D2", (g1 - g0) / 6 - 0.05, doorH, 0.03, x, doorY, q0 + 0.03);
-      box("#1F4E9E", (g1 - g0) / 6 - 0.05, 0.07, 0.035, x, doorY + 0.86, q0 + 0.045);
-      if (k === 2 || k === 3) box("#23272C", 0.03, 0.5, 0.05, x + (k === 2 ? 0.19 : -0.19), doorY + 0.62, q0 + 0.08);
+      const x = (bars[k] + bars[k + 1]) / 2;
+      const bw = bars[k + 1] - bars[k] - 0.05;
+      box("#9CC3D2", bw, doorH, 0.03, x, doorY, q0 + 0.03);
+      box("#1F4E9E", bw, 0.07, 0.035, x, doorY + doorH * 0.46, q0 + 0.045);
+      if (k === 2 || k === 3) box("#23272C", 0.03, doorH * 0.27, 0.05, x + (k === 2 ? 0.14 : -0.14), doorY + doorH * 0.33, q0 + 0.08);
     }
     // 문 앞 노란 점형블록
     const ty = terrainY(-12.4, 8.95) + LAND;
@@ -1857,11 +1860,11 @@ export class CampusScene {
     this.addWallSign("믿음의길", e0 + 0.25, terrainY(e0 + 0.25, 11.25) + 1.45, 11.44);
     // 길 건너 마리아관 1층 출입구
     const my = terrainY(-13.2, 14.7);
-    box("#B9B6AE", 2.3, 0.1, 0.36, -13.2, my - 0.03, 14.62);
-    box("#9CC3D2", 1.9, DOOR_H, 0.04, -13.2, my + 0.07, 14.77);
-    for (let k = 0; k <= 4; k++) box("#8A8074", 0.05, DOOR_H, 0.07, -14.15 + k * 0.475, my + 0.07, 14.76);
-    box("#1F4E9E", 1.9, 0.07, 0.05, -13.2, my + 0.9, 14.75);
-    box("#3A2F29", 2.2, 0.12, 0.4, -13.2, my + 0.1 + DOOR_H, 14.62);
+    box("#B9B6AE", 1.85, 0.1, 0.36, -13.2, my - 0.03, 14.62);
+    box("#9CC3D2", 1.48, DOOR_H, 0.04, -13.2, my + 0.07, 14.77);
+    for (let k = 0; k <= 4; k++) box("#8A8074", 0.05, DOOR_H, 0.07, -13.94 + k * 0.37, my + 0.07, 14.76);
+    box("#1F4E9E", 1.48, 0.07, 0.05, -13.2, my + 0.07 + DOOR_H * 0.46, 14.75);
+    box("#3A2F29", 1.75, 0.12, 0.4, -13.2, my + 0.1 + DOOR_H, 14.62);
     this.addLabel("니콜스관 1층 출입구 · 경사로", new THREE.Vector3(-12.4, doorY + 1.5, 10.2), "lift");
 
     // 니콜스관 앞 벽돌 단: 지면을 따라 놓은 판 + 길 쪽 두 단

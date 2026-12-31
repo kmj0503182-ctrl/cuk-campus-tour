@@ -367,7 +367,7 @@ export function buildFacades(ctx: FacadeContext) {
     for (let k = 0; k <= bays; k++) box(f, metal, u - w / 2 + bw * k, y, o + 0.05, 0.06, DOOR_H, 0.07);
     box(f, metal, u, y + DOOR_H - 0.34, o + 0.05, w, 0.06, 0.07);
     box(f, metal, u, y + DOOR_H - 0.02, o + 0.05, w + 0.06, 0.07, 0.08);
-    for (const s of [-1, 1]) box(f, "#E3E6E8", u + s * 0.09, y + DOOR_H * 0.33, o + 0.1, 0.03, DOOR_H * 0.27, 0.03);
+    for (const s of [-1, 1]) box(f, "#E3E6E8", u + s * 0.07, y + DOOR_H * 0.33, o + 0.1, 0.03, DOOR_H * 0.27, 0.03);
   };
   // 유리벽: 창살 있는 큰 창
   const curtain = (f: Frame, u0: number, u1: number, y0: number, y1: number, o: number, cols: number, rows: number, glass: string[], metal: string) => {
@@ -540,7 +540,7 @@ export function buildFacades(ctx: FacadeContext) {
     const y = g0(f, u) + LIBRARY_DOOR.lift;
     box(f, "#DAD8D4", u, y - 0.7, 0.05, 6, 5.2 + 0.7, 0.2);
     curtain(f, u - 2.6, u + 2.6, y + 2.75, y + 5, 0.17, 8, 5, ["#5E8583", "#6E9693", "#557A7A", "#7DA39E"], "#3C4A4C");
-    door(f, u, y, 0.17, 3.2, 4, "#8A7A58", "#1F4E9E");
+    door(f, u, y, 0.17, 2.51, 4, "#8A7A58", "#1F4E9E");
     const hy = DOOR_H + 0.45; // 둥근 차양 밑 높이
     box(f, "#CFC9BC", u - 1.95, y, 0.3, 0.42, hy, 0.4);
     box(f, "#CFC9BC", u + 1.95, y, 0.3, 0.42, hy, 0.4);
@@ -579,7 +579,7 @@ export function buildFacades(ctx: FacadeContext) {
         curtain(r, c - 0.68, c + 0.68, dy + 1.6, dy + 2.95, 0.03, 3, 3, ["#8AA0A8", "#A2B5BB"], "#23292D");
       }
     }
-    door(r, uy, dy, 0.04, 2.1, 4, "#4A4F55");
+    door(r, uy, dy, 0.04, 1.65, 4, "#4A4F55");
     const bay: Pt[] = [];
     for (let k = 0; k <= 10; k++) {
       const a = (k / 10) * Math.PI;
@@ -613,7 +613,7 @@ export function buildFacades(ctx: FacadeContext) {
       solid(f, c - 0.21, c + 0.21, 0.74, 1.16);
     }
     box(f, "#2F3C3D", u, y, 0.03, 3.6, 2.7, 0.05);
-    door(f, u, y, 0.06, 2.6, 4, "#5B6668");
+    door(f, u, y, 0.06, 2.04, 4, "#5B6668");
     flush("michael");
   }
   if (polys["michael-lab"]) {
@@ -672,7 +672,7 @@ export function buildFacades(ctx: FacadeContext) {
     for (let j = -2; j <= 2; j++) box(f, "#5B6B74", u + j * 0.36, top - 0.95, 1.01, 0.12, 0.62, 0.03);
     box(f, "#8A4B38", u, g - 0.3, -0.75, 3.7, 2.85, 1.6);
     solid(f, u - 1.85, u + 1.85, -1.55, 0.05);
-    door(f, u, y + 0.02, 0.08, 2.2, 4, "#6E7579");
+    door(f, u, y + 0.02, 0.08, 1.72, 4, "#6E7579");
     for (const s of [-1, 1]) {
       post(f, "#D5D3CD", u + s * 1.85, g - 0.1, 0.75, 0.2, 2.62, 14);
       solid(f, u + s * 1.85 - 0.18, u + s * 1.85 + 0.18, 0.57, 0.93);
@@ -725,7 +725,7 @@ export function buildFacades(ctx: FacadeContext) {
     const r = frame([-14.13, -33.7], [-14.13, -24], [1, 0]);
     const ru = r.u(-14.13, -32);
     const ry = ground(-13.3, -32);
-    door(r, ru, ry, 0.03, 1.8, 3, "#6E7579");
+    door(r, ru, ry, 0.03, 1.41, 3, "#6E7579");
     disc(r, light, ru, ry + 2.72, 0.03, 0.5);
     disc(r, "#3E4A50", ru, ry + 2.72, 0.05, 0.4);
     for (let j = 0; j < 4; j++) {
@@ -805,7 +805,7 @@ export function buildFacades(ctx: FacadeContext) {
       prism(w, "#4A4A48", canopy(0.03), c1, c1 + 0.06);
       prism(w, "#8A6A3E", canopy(-0.05), c0 - 0.04, c0);
       sign(w, "학생미래인재관", uc, (c0 + c1) / 2, 1.33, 0.44, "#FFFFFF");
-      door(w, uc, dy, 0.06, 2.2, 4, "#3B4247");
+      door(w, uc, dy, 0.06, 1.72, 4, "#3B4247");
       for (const s of [-1, 1]) {
         box(w, "#CDB9A6", uc + s * 1.22, gy - 0.2, 1.12, 0.22, c0 - gy + 0.18, 0.22);
         solid(w, uc + s * 1.22 - 0.06, uc + s * 1.22 + 0.06, 1.1, 1.2);
@@ -838,8 +838,8 @@ export function buildFacades(ctx: FacadeContext) {
       const a = frame(p[9], p[10], [-1, 1]);
       const ay = g0(a, a.len / 2);
       box(a, "#3A302B", a.len / 2, ay - 0.1, 0.02, a.len - 0.5, DOOR_H + 0.4, 0.06);
-      curtain(a, 1.95, a.len - 0.95, ay + 0.02, ay + DOOR_H + 0.15, 0.06, 2, 3, ["#4E5E67", "#5E7079", "#43525A"], "#23282C");
-      door(a, 1.1, ay, 0.06, 1.4, 2, "#3B4247");
+      curtain(a, 1.8, a.len - 0.95, ay + 0.02, ay + DOOR_H + 0.15, 0.06, 2, 3, ["#4E5E67", "#5E7079", "#43525A"], "#23282C");
+      door(a, 1.1, ay, 0.06, 1.1, 2, "#3B4247");
       box(a, brick, a.len / 2, ay + DOOR_H + 0.2, 0.3, a.len - 0.3, 0.3, 0.6);
       ctx.label("학생미래인재관 출입구 · 바깥 계단 옆 유리문", new THREE.Vector3(...([a.world(1.1, 0.8)[0], ay + 2.7, a.world(1.1, 0.8)[1]] as [number, number, number])));
       // 서쪽 동 모서리의 붉은 바깥 계단: 벽을 따라 위층 테라스로. 위는 보이기만 해요
@@ -861,13 +861,13 @@ export function buildFacades(ctx: FacadeContext) {
       const b = frame(p[4], p[5], [0, 1]);
       const bu = 1.2;
       const by = g0(b, bu);
-      box(b, "#1E2225", bu, by - 0.1, 0.02, 1.5, DOOR_H + 0.3, 0.05);
-      door(b, bu, by, 0.04, 1.1, 2, "#565C60");
-      box(b, brick, bu, by + DOOR_H + 0.17, 0.28, 1.9, 0.34, 0.6);
-      box(b, brick, bu + 0.86, by - 0.1, 0.28, 0.2, DOOR_H + 0.35, 0.6);
-      box(b, brick, bu - 0.86, by - 0.1, 0.28, 0.2, DOOR_H + 0.35, 0.6);
-      solid(b, bu - 0.96, bu - 0.76, 0, 0.58);
-      solid(b, bu + 0.76, bu + 0.96, 0, 0.58);
+      box(b, "#1E2225", bu, by - 0.1, 0.02, 1.2, DOOR_H + 0.3, 0.05);
+      door(b, bu, by, 0.04, 0.86, 2, "#565C60");
+      box(b, brick, bu, by + DOOR_H + 0.17, 0.28, 1.6, 0.34, 0.6);
+      box(b, brick, bu + 0.7, by - 0.1, 0.28, 0.2, DOOR_H + 0.35, 0.6);
+      box(b, brick, bu - 0.7, by - 0.1, 0.28, 0.2, DOOR_H + 0.35, 0.6);
+      solid(b, bu - 0.8, bu - 0.6, 0, 0.58);
+      solid(b, bu + 0.6, bu + 0.8, 0, 0.58);
       ctx.label("학생미래인재관 출입구 · 장애인 주차구역 옆", new THREE.Vector3(...([b.world(bu, 0.8)[0], by + 2.7, b.world(bu, 0.8)[1]] as [number, number, number])));
     }
     // 정문 오른쪽 벽: 세로로 긴 유리창, 1층 짙은 창, 생울타리와 파란 장애인 주차면·표지 (4281)
@@ -922,7 +922,7 @@ export function buildFacades(ctx: FacadeContext) {
       }
       box(n, "#ABA9A2", c, y - 1.2, (O + 0.15) / 2, w - 0.4, 1.2, O + 0.15);
       ctx.flats.push({ poly: [n.world(ul + 0.2, 0), n.world(ur - 0.2, 0), n.world(ur - 0.2, O + 0.15), n.world(ul + 0.2, O + 0.15)], y });
-      door(n, ud, y, 0.08, 1.5, 3, "#C5CACD", null);
+      door(n, ud, y, 0.08, 1.18, 3, "#C5CACD", null);
       curtain(n, ud + 1.05, ud + 1.5, y + 0.75, y + 1.5, 0.1, 1, 1, ["#3F4E57"], "#23282C");
       // 길 끝 양쪽의 낮은 벽돌담. 왼쪽 담 위에는 난간이 이어져요
       const wall = (u0: number, u1: number, o: number, rail: boolean) => {
@@ -1047,9 +1047,9 @@ export function buildFacades(ctx: FacadeContext) {
     const D = Y + 0.18; // 문 앞 타일 바닥(계단 두 단 위)
     const dx = -2.6; // 문 가운데
     const du = f.u(dx, -27.3);
-    door(f, du, D, 0.05, 1.5, 2, "#33373D");
+    door(f, du, D, 0.05, 1.18, 2, "#33373D");
     // 앞으로 내려온 검은 차양과 벽의 이름
-    slab(f, "#23272C", [[du - 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.02], [du + 1.1, D + DOOR_H + 0.2], [du - 1.1, D + DOOR_H + 0.2]], 0, 0.85);
+    slab(f, "#23272C", [[du - 0.9, D + DOOR_H + 0.02], [du + 0.9, D + DOOR_H + 0.02], [du + 0.9, D + DOOR_H + 0.2], [du - 0.9, D + DOOR_H + 0.2]], 0, 0.85);
     sign(f, "첨단학과클러스터", du, D + DOOR_H + 0.11, 0.88, 0.17, "#F1ECE0"); // 실제로는 차양 위 벽에 있어요. 지붕이 낮아 차양 앞에 붙여요
     for (const c of [f.u(-6.9, -27.4), f.u(-5, -27.3), f.u(-0.3, -27.2), f.u(1.5, -27.2)]) {
       curtain(f, c - 0.55, c + 0.55, Y + 0.6, Y + 1.4, 0.04, 2, 1, ["#6C7D85", "#8397A0"], "#2A2F33");
@@ -1204,7 +1204,7 @@ export function buildFacades(ctx: FacadeContext) {
     const e = frame(p[1], p[2], [1, 0]);
     const eu = e.u(45, -62.4);
     const ey = g0(e, eu);
-    door(e, eu, ey, 0.03, 2.6, 4, "#4A4F55");
+    door(e, eu, ey, 0.03, 2.04, 4, "#4A4F55");
     box(e, "#33383C", eu, ey + DOOR_H + 0.14, 0.6, 3.4, 0.16, 1.2);
     curtain(e, eu - 1.7, eu + 1.7, ey + DOOR_H + 0.4, ey + F * 4, 0.05, 4, 6, glass, "#3D5561");
     // 보도블록 바닥: 문 앞은 회색, 주차장은 갈색
@@ -1317,11 +1317,11 @@ export function buildFacades(ctx: FacadeContext) {
     box(f, "#A8532F", L / 2, lobby, 0.12, L + 0.1, 0.16, 0.26);
     // 자동문이 있는 유리 현관
     const du = L - 4.6;
-    box(f, "#8C979B", du, P + DOOR_H + 0.12, 0.62, 2.9, 0.42, 1.25);
-    for (const s of [-1, 1]) curtain(f, du + s * 1.4 - 0.05, du + s * 1.4 + 0.05, P, P + DOOR_H + 0.12, 0.62, 1, 1, ["#7F9AA0"], "#8C979B");
-    for (const s of [-1, 1]) box(f, "#8FAAB0", du + s * 1.4, P, 0.62, 0.05, DOOR_H + 0.12, 1.2);
-    door(f, du, P, 1.18, 2.6, 4, "#8C979B");
-    solid(f, du - 1.45, du + 1.45, 0, 1.25);
+    box(f, "#8C979B", du, P + DOOR_H + 0.12, 0.62, 2.3, 0.42, 1.25);
+    for (const s of [-1, 1]) curtain(f, du + s * 1.1 - 0.05, du + s * 1.1 + 0.05, P, P + DOOR_H + 0.12, 0.62, 1, 1, ["#7F9AA0"], "#8C979B");
+    for (const s of [-1, 1]) box(f, "#8FAAB0", du + s * 1.1, P, 0.62, 0.05, DOOR_H + 0.12, 1.2);
+    door(f, du, P, 1.18, 2.04, 4, "#8C979B");
+    solid(f, du - 1.15, du + 1.15, 0, 1.25);
     // 계단 옆 전 층 유리 계단실
     box(f, "#3F5C66", L - 1.15, P - 0.2, 0.2, 2.1, top - 0.7 - P, 0.36);
     solid(f, L - 2.2, L - 0.1, 0, 0.43);
@@ -1376,7 +1376,7 @@ export function buildFacades(ctx: FacadeContext) {
       // 유리 방풍실과 자동문
       for (const s of [-1, 1]) box(h, "#8FAAB0", hu + s * 1.1, hy, 0.32, 0.05, DOOR_H + 0.1, 0.64);
       curtain(h, hu - 1.1, hu + 1.1, hy, hy + DOOR_H + 0.1, 0.62, 4, 2, glass, "#6E777A");
-      door(h, hu, hy, 0.66, 1.5, 2, "#8C979B");
+      door(h, hu, hy, 0.66, 1.18, 2, "#8C979B");
       solid(h, hu - 1.15, hu + 1.15, 0, 0.72);
       // 콘크리트 지붕과 오른쪽 끝 두 갈래 벽
       const [c0, c1] = [h.u(-57.2, 22.75), h.u(-61.5, 22.55)];
@@ -1411,7 +1411,7 @@ export function buildFacades(ctx: FacadeContext) {
     const d = frame([-42.1, 46.3], [-31.4, 46.3], [0, 1]);
     curtain(d, 1.6, d.len - 0.2, P - 0.1, P + 2.6, 0.04, 9, 3, ["#5D6D70", "#6D7F82", "#52615F"], "#A7AEB0");
     box(d, "#A9533D", 0.75, P - 0.2, 0.05, 1.6, 2.8, 0.1);
-    door(d, d.u(-37.5, 46.3), P + 0.02, 0.07, 2.6, 4, "#A7AEB0"); // 구유(season-events.ts) 울타리와 겹치지 않는 자리
+    door(d, d.u(-37.5, 46.3), P + 0.02, 0.07, 2.04, 4, "#A7AEB0"); // 구유(season-events.ts) 울타리와 겹치지 않는 자리
     for (const x of [-41.65, -35.6, -32.4]) {
       const [u, o] = [d.u(x, 46.3), 1.55];
       post(d, "#E9E7E1", u, P - 0.2, o, 0.27, 2.9, 16);
@@ -1478,7 +1478,7 @@ export function buildFacades(ctx: FacadeContext) {
       for (const k of [-0.5, 0, 0.5]) box(f, "#C9C6BD", c + k, dy, 0.06, 0.05, 1.5 - Math.abs(k) * 0.65, 0.04);
       box(f, "#C9C6BD", c, dy + 0.83, 0.06, 2.1, 0.05, 0.04);
     }
-    door(f, u, dy, 0.03, 2.2, 4, "#5B4A40");
+    door(f, u, dy, 0.03, 1.72, 4, "#5B4A40");
     for (const s of [-1, 1]) box(f, "#8E3F33", u + s * 1.35, dy - 0.1, 0.9, 0.3, DOOR_H + 0.25, 0.3);
     for (const s of [-1, 1]) solid(f, u + s * 1.35 - 0.15, u + s * 1.35 + 0.15, 0.75, 1.05);
     const hood: Pt[] = [[u - 1.75, 0]];

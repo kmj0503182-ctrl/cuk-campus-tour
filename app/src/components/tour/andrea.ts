@@ -255,10 +255,10 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     const pu = d.u(gx1, 15.9);
     box(d, "#1E1F22", pu, dy + 0.7, 0.08, 0.95, 0.52, 0.04);
     const vu = d.u(gx1, 19.6);
-    for (const s of [-1, 1]) box(d, "#8FAAB0", vu + s * 0.62, dy + 0.05, 0.35, 0.05, DOOR_H + 0.15, 0.62);
-    door(d, vu, dy + 0.05, 0.62, 1.2, 2, "#4A4F55");
-    box(d, "#25282B", vu, dy + DOOR_H + 0.12, 0.36, 1.36, 0.2, 0.74);
-    solid(d, vu - 0.66, vu + 0.66, 0, 0.72);
+    for (const s of [-1, 1]) box(d, "#8FAAB0", vu + s * 0.49, dy + 0.05, 0.35, 0.05, DOOR_H + 0.15, 0.62);
+    door(d, vu, dy + 0.05, 0.62, 0.94, 2, "#4A4F55");
+    box(d, "#25282B", vu, dy + DOOR_H + 0.12, 0.36, 1.1, 0.2, 0.74);
+    solid(d, vu - 0.53, vu + 0.53, 0, 0.72);
     ctx.label("안드레아 마루광장 · 턱 없는 나무 바닥", new THREE.Vector3(-23.5, ground(-23.5, 23.5) + 1.9, 23.5));
     flush("andrea");
   }
@@ -270,8 +270,8 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     const f = frame([gx1, 14.78], [-18.6, 14.85], [0, -1]);
     const u = f.u(-19.6, 14.83);
     const y = ground(-19.6, 14);
-    box(f, "#E8DFC4", u, y + 0.1, 0.05, 0.62, DOOR_H, 0.06);
-    box(f, "#23262A", u, y + DOOR_H + 0.16, 0.18, 0.95, 0.22, 0.36);
+    box(f, "#E8DFC4", u, y + 0.1, 0.05, 0.49, DOOR_H, 0.06);
+    box(f, "#23262A", u, y + DOOR_H + 0.16, 0.18, 0.78, 0.22, 0.36);
     cube("#5B5E61", -19.6, y - 0.05, 14.05, 0.8, 0.15, 1.4);
     for (const s of [-0.47, 0.47]) {
       cube("#9A4B3A", -19.6 + s, y - 0.1, 14, 0.14, 0.5, 1.4);
@@ -338,17 +338,17 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     const du = m.u(wallX(18.1), 18.1);
     const dy = ground(...m.world(du, 0.9)) + L;
     // 짙은 유리 현관: 앞은 자동문, 옆면도 유리, 위에 두꺼운 검은 처마
-    const [hw, dp] = [0.85, 0.8];
+    const [hw, dp] = [0.67, 0.8];
     box(m, "#2A2320", du, dy + DOOR_H + 0.02, dp / 2, hw * 2 + 0.12, 0.42, dp + 0.12);
     box(m, "#1B1D1F", du, dy + 0.02, 0.03, hw * 2, DOOR_H, 0.05);
     for (const s of [-1, 1]) {
       box(m, "#6C8288", du + s * (hw - 0.03), dy, dp / 2, 0.04, DOOR_H + 0.04, dp - 0.06);
-      box(m, "#2450B8", du + s * (hw - 0.03), dy + 0.86, dp / 2, 0.055, 0.07, dp - 0.08);
+      box(m, "#2450B8", du + s * (hw - 0.03), dy + DOOR_H * 0.46, dp / 2, 0.055, 0.07, dp - 0.08);
       for (const o of [0.05, dp - 0.05]) box(m, "#3A2E28", du + s * (hw - 0.03), dy, o, 0.08, DOOR_H + 0.04, 0.08);
     }
     door(m, du, dy, dp, hw * 2 - 0.1, 4, "#3A2E28");
     solid(m, du - hw, du + hw, 0, dp + 0.05);
-    sign(m, "6 마리아관", du, dy + DOOR_H + 0.24, dp + 0.08, 0.24, "#EDEBE4");
+    sign(m, "6 마리아관", du, dy + DOOR_H + 0.24, dp + 0.08, 0.21, "#EDEBE4");
     // 벽을 따라 문까지 이어지는 콘크리트 턱과 가는 난간
     const [u0, u1] = [m.u(wallX(24.2), 24.2), du].sort((p, q) => p - q);
     const near = du < (u0 + u1) / 2 ? [du + hw, u1] : [u0, du - hw];
@@ -509,13 +509,13 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       put("#CFCCC3", c);
       block(x - 0.2, x + 0.2, z - 0.2, z + 0.2);
     }
-    const q = face(GATE, 2.2);
-    box(q, "#23272A", 1.1, Y - 0.05, 0.3, 2.2, DOOR_H + 0.5, 0.56);
-    door(q, 0.62, Y, 0.59, 0.94, 2, "#8E959A");
-    door(q, 1.58, Y, 0.59, 0.94, 2, "#8E959A");
-    sign(q, "인재개발처", 0.85, Y + DOOR_H + 0.24, 0.6, 0.22, "#F1F1EC");
-    sign(q, "OFFICE OF CAREER DEVELOPMENT", 0.85, Y + DOOR_H + 0.1, 0.6, 0.07, "#C9CCCB");
-    solid(q, 0, 2.2, 0, 0.62);
+    const q = face(GATE, 1.74);
+    box(q, "#23272A", 0.87, Y - 0.05, 0.3, 1.74, DOOR_H + 0.5, 0.56);
+    door(q, 0.49, Y, 0.59, 0.74, 2, "#8E959A");
+    door(q, 1.25, Y, 0.59, 0.74, 2, "#8E959A");
+    sign(q, "인재개발처", 0.87, Y + DOOR_H + 0.24, 0.6, 0.22, "#F1F1EC");
+    sign(q, "OFFICE OF CAREER DEVELOPMENT", 0.87, Y + DOOR_H + 0.1, 0.6, 0.07, "#C9CCCB");
+    solid(q, 0, 1.74, 0, 0.62);
     // 왼쪽 기둥 앞 파란 안내판
     const b = face(P1 - 3, 0.46);
     box(b, "#2458B4", 0.23, Y, 0.62, 0.42, 1, 0.09);
@@ -648,7 +648,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     for (const h of [0.28, DOOR_H + 0.62]) box(q, "#C58A66", jut / 2, y + h, 0.255, jut + 0.02, 0.16, 0.52);
     box(q, "#C9CBCB", jut / 2, top, 0.27, jut + 0.05, 0.1, 0.56);
     solid(q, 0, jut, 0, 0.5);
-    door(q, du, y + 0.2, 0.08, 1.3, 2, "#C9CDCE");
+    door(q, du, y + 0.2, 0.08, 1.02, 2, "#C9CDCE");
     box(q, "#D5D8D8", wu, y + 0.72, 0.09, 1, 0.92, 0.05);
     box(q, "#8FA9B0", wu, y + 0.98, 0.12, 0.88, 0.6, 0.02);
     for (const s of [-0.22, 0.22]) box(q, "#8FA9B0", wu + s, y + 0.78, 0.12, 0.4, 0.15, 0.02);

@@ -417,7 +417,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     const f = frame([-33, 14.6], [-18.7, 14.8], [0, -1]);
     const u = f.u(-28.7, 14.6);
     const y = ground(-28.7, 14.2) + 0.05;
-    door(f, u, y - 0.12, 0.24, 1.7, 4);
+    door(f, u, y - 0.12, 0.24, 1.33, 4);
     sign(f, "안드레아관", u, ground(x1, 14) + 1.59, 1.17, 0.17, "#F0D9A0");
     // 길 쪽 난간과 줄무늬 콘크리트 블록
     for (const [a, b] of [[-32.4, -31.1]] as Pt[]) {
@@ -457,7 +457,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, hw * 2, DOOR_H + 0.55, zb - zf);
     put("#C4C1B8", sheet(cx - hw, cx + hw, zf - 0.7, zf, 0.04)); // 문 앞 바닥
     cube("#E9E8E2", cx, top + DOOR_H + 0.25, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
-    door(f, hw, top, 0.03, 1.4, 2, "#8E959A");
+    door(f, hw, top, 0.03, 1.1, 2, "#8E959A");
     // 짙은 평지붕 차양과 이름, 검은 기둥 둘 (사진 4153)
     box(f, "#2E3338", hw, top + DOOR_H + 0.13, 0.42, hw * 2 + 0.9, 0.34, 1.1);
     box(f, "#1F2326", hw, top + DOOR_H + 0.1, 0.42, hw * 2 + 0.8, 0.04, 1);
@@ -492,7 +492,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     const zw = 0.15;
     const f = frame([x0, zw], [x1, zw], [0, 1]);
     const y = ground(-26.4, 0.5) + L;
-    door(f, 1.1, y, 0.03, 1.9, 4, "#6B5648");
+    door(f, 1.1, y, 0.03, 1.49, 4, "#6B5648");
     box(f, "#8A6A45", 1.1, y + DOOR_H + 0.1, 0.45, 2.5, 0.12, 1);
     put("#B7B5AE", sheet(x0, x1, zw, 0.95, L));
     step(x0, x1, zw, 0.95, L);
@@ -508,7 +508,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     }
     drape("#8D9395", x0, x1, 2.2, 3.85);
     const g = frame([-27.4, 3.93], [-24.6, 3.95], [0, -1]);
-    door(g, 1.2, ground(-26.4, 3.7) + 0.02, 0.03, 2.2, 4, "#6B5648");
+    door(g, 1.2, ground(-26.4, 3.7) + 0.02, 0.03, 1.72, 4, "#6B5648");
     for (const [x, z] of [[-24.4, 1.1], [-24.1, 2.1], [-24, 3.2]] as Pt[]) bush(x, z, 0.4);
     ctx.label("비르투스관 앞 돌계단 · 휠체어 진입 불가", new THREE.Vector3(-26.4, y + 2.6, 1.4));
     // 다솔길 쪽 주차 차단기 (서쪽 벽돌길은 photo-details.ts)

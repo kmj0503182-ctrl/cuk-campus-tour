@@ -203,8 +203,8 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const [ex, ez] = e.world(eu, 0.3);
     const ey = ground(ex, ez);
     box(e, "#F0EFEA", eu, ey - 0.1, 0.03, 1.5, F * 2, 0.12);
-    door(e, eu, ey, 0.1, 1.1, 2, "#8E959A");
-    box(e, "#E9E8E2", eu, ey + DOOR_H + 0.1, 0.35, 1.7, 0.07, 0.7);
+    door(e, eu, ey, 0.1, 0.86, 2, "#8E959A");
+    box(e, "#E9E8E2", eu, ey + DOOR_H + 0.1, 0.35, 1.4, 0.07, 0.7);
     flush("nichols");
   }
 
@@ -253,7 +253,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     box(f, "#22377A", nu, D, -0.27, 1.9, top - D + 0.55, 0.14);
     sign(f, "8 밤비노관", nu, top + 0.22, -0.17, 0.42, "#E3E5EA");
     // 문과 그 위 노출 콘크리트 처마, 왼쪽 기둥벽
-    door(f, 0.95, D, -0.28, 1.2, 2, "#7F9A95");
+    door(f, 0.95, D, -0.28, 0.94, 2, "#7F9A95");
     box(f, "#D8D5CB", 0.95, D + DOOR_H + 0.1, 0.1, 1.75, 0.14, 1);
     box(f, "#B9B5AA", 0.08, D - 0.4, 0.1, 0.22, top - D + 0.5, 1);
     solid(f, 0, 0.2, -0.3, 0.6);
@@ -359,8 +359,8 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     drape("#E9E9E4", -7.3, -7.22, 15.2, 20.9, 0.037);
     const du = w.u(-9.5, 16.35);
     const dy = ground(-9.2, 16.35) + L;
-    door(w, du, dy, 0.03, 1.15, 2, "#A9AFB3");
-    box(w, "#EDEBE4", du, dy + DOOR_H + 0.03, 0.3, 1.6, 0.14, 0.6);
+    door(w, du, dy, 0.03, 0.9, 2, "#A9AFB3");
+    box(w, "#EDEBE4", du, dy + DOOR_H + 0.03, 0.3, 1.3, 0.14, 0.6);
     // 전 층 유리 계단실
     const gu = w.u(-9.2, 19.5);
     const gy = ground(-8.9, 19.5);
@@ -371,7 +371,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const r = frame([-7.8, 26.9], [-6.2, 26.9], [0, -1]);
     const ry = ground(-7, 26.5);
     box(r, "#2A2D30", 0.8, ry - 0.1, 0.02, 1.5, 2.15, 0.05);
-    door(r, 1.15, ry + 0.24, 0.05, 0.75, 2, "#8E959A");
+    door(r, 1.15, ry + 0.24, 0.05, 0.59, 2, "#8E959A");
     box(r, "#EDEBE4", 0.67, ry, 0.34, 0.12, 2.1, 0.12); // 처마를 받치는 흰 기둥
     for (let k = 0; k < 3; k++) box(r, "#ADA9A0", 0.8, ry - 0.15, 0.12 + (2 - k) * 0.14, 1.56, 0.15 + (k + 1) * 0.08, 0.15);
     solid(r, 0, 1.6, 0, 0.5);
@@ -423,8 +423,8 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     box(f, "#20262B", u, y - 0.2, 0.02, hw * 2, H + 0.2, 0.04);
     curtain(f, u - hw, u + hw, y, y + H, 0.05, 6, 1, ["#7F9BA3", "#8CA8AF", "#728E97"], "#7A6458");
     box(f, "#7A6458", u, y + DOOR_H - 0.03, 0.09, hw * 2, 0.07, 0.06);
-    box(f, "#1F4E9E", u, y + 0.86, 0.085, hw * 2, 0.07, 0.015);
-    door(f, u - 0.1, y, 0.06, 1.05, 2, "#7A6458");
+    box(f, "#1F4E9E", u, y + DOOR_H * 0.46, 0.085, hw * 2, 0.07, 0.015);
+    door(f, u - 0.1, y, 0.06, 0.82, 2, "#7A6458");
     // 양옆 흰 기둥과 위쪽 흰 벽돌 벽
     for (const s of [-1, 1]) {
       box(f, "#F0EFEA", u + s * (hw + 0.1), y - 0.4, 0.17, 0.2, H + 1.5, 0.34);
