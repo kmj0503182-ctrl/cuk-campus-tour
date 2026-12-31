@@ -673,31 +673,6 @@ export function disposeRig(rig: Rig) {
   });
 }
 
-// 고르기 창에 보여 줄 캐릭터 그림. 잠깐 쓰는 작은 화면에 한 번씩 그려 그림으로 돌려줘요.
-export function renderPortraits(outfit: OutfitId | null): Record<CharacterId, string> {
-  const out = {} as Record<CharacterId, string>;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(240, 280, false);
-  const camera = new THREE.PerspectiveCamera(30, 240 / 280, 0.1, 30);
-  camera.position.set(1.9, 2.5, 6.2);
-  camera.lookAt(0, 1.32, 0);
-  for (const c of CHARACTERS) {
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight("#ffffff", "#D8E6D2", 2));
-    const sun = new THREE.DirectionalLight("#FFF4E0", 2.2);
-    sun.position.set(3, 5, 5);
-    scene.add(sun);
-    const rig = buildCharacter(c.id, outfit);
-    scene.add(rig.group);
-    renderer.render(scene, camera);
-    out[c.id] = renderer.domElement.toDataURL("image/png");
-    disposeRig(rig);
-  }
-  renderer.dispose();
-  renderer.forceContextLoss();
-  return out;
-}
-
 // 과잠 고르기 창에 보여 줄 옷 그림: 캐릭터 없이 옷만 앞과 뒤에서 그려요
 export function renderOutfit(outfit: OutfitId): { front: string; back: string } {
   const top = buildTop("short", outfit);

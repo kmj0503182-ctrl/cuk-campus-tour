@@ -6,7 +6,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import { CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHARACTERS, CHAR_HEIGHT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
 import { buildPoser, type PoseName } from "./glb-pose";
 
@@ -212,6 +212,34 @@ export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | nu
     if (gltf) return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit)) || buildRigFromGltf(gltf, id);
   }
   return null;
+}
+
+// 고르기 창에 보여 줄 캐릭터 그림. 잠깐 쓰는 작은 화면에 한 번씩 그려 그림으로 돌려줘요.
+/** 투어에 나오는 모델(.glb)로 그리고, 파일이 없는 캐릭터만 코드 모델로 그려요 */
+export async function renderPortraits(outfit: OutfitId | null): Promise<Record<CharacterId, string>> {
+  const rigs = await Promise.all(CHARACTERS.map(async (c) => (await tryLoadCharacterGlb(c.id, outfit)) ?? buildCharacter(c.id, outfit)));
+  const out = {} as Record<CharacterId, string>;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setSize(240, 280, false);
+  const camera = new THREE.PerspectiveCamera(30, 240 / 280, 0.1, 30);
+  camera.position.set(1.9, 2.5, 6.2);
+  camera.lookAt(0, 1.32, 0);
+  for (const [i, c] of CHARACTERS.entries()) {
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight("#ffffff", "#D8E6D2", 2));
+    const sun = new THREE.DirectionalLight("#FFF4E0", 2.2);
+    sun.position.set(3, 5, 5);
+    scene.add(sun);
+    const rig = rigs[i];
+    rig.update?.(0.01, false, false, 0); // 팔을 벌린 처음 자세 대신 서 있는 자세로
+    scene.add(rig.group);
+    renderer.render(scene, camera);
+    out[c.id] = renderer.domElement.toDataURL("image/png");
+    disposeRig(rig);
+  }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return out;
 }
 
 /** 건물이나 소품(가로등·나무·벤치 등) .glb를 불러와 높이와 바닥을 맞춘 Group으로 돌려줘요. */

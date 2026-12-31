@@ -718,9 +718,9 @@ function CharacterDialog({
       return;
     }
     let alive = true;
-    import("./characters")
-      .then(({ renderPortraits }) => {
-        const made = renderPortraits(outfit);
+    import("./glb-loader")
+      .then(({ renderPortraits }) => renderPortraits(outfit))
+      .then((made) => {
         cache.current[key] = made;
         if (alive) setPics(made);
       })

@@ -46,6 +46,7 @@ export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => vo
   refresh();
   const height = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3()).y / root.getWorldScale(new THREE.Vector3()).y;
   const start = [...bones.values()].map((o) => ({ o, p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.clone() }));
+  const hands = SIDES.map(([, n]) => turnOf(bone(`${n}Hand`)).invert());
   const feet = SIDES.map(([, n]) => turnOf(bone(`${n}Foot`)));
 
   const arms = (upper: V3, fore: V3) => {
@@ -54,6 +55,18 @@ export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => vo
       aim(`${n}ForeArm`, `${n}Hand`, [s * fore[0], fore[1], fore[2]]);
     }
   };
+  // 손등이 위(누우면 앞)를 보게 아래팔과 손을 나눠 돌려요. 처음 자세에서 엄지는 앞(+z)을 봐요
+  const palmsDown = () =>
+    SIDES.forEach(([s, n], i) => {
+      const [elbow, wrist] = [`${n}ForeArm`, `${n}Hand`].map((b) => bone(b).getWorldPosition(new THREE.Vector3()));
+      const axis = wrist.sub(elbow).applyQuaternion(frame.clone().invert()).normalize();
+      const thumb = new THREE.Vector3(0, 0, 1).applyQuaternion(turnOf(bone(`${n}Hand`)).multiply(hands[i])).projectOnPlane(axis);
+      const want = new THREE.Vector3(-s, 0, 0).projectOnPlane(axis);
+      const angle = Math.atan2(axis.dot(thumb.clone().cross(want)), thumb.dot(want));
+      const roll = (b: string, share: number) => setTurn(bone(b), new THREE.Quaternion().setFromAxisAngle(axis, angle * share).multiply(turnOf(bone(b))));
+      roll(`${n}ForeArm`, 0.3); // 팔꿈치가 꼬이지 않게 손에서 더 많이 돌려요
+      roll(`${n}Hand`, 0.7);
+    });
   const legs = (thigh: V3, shin: V3, toe: number) =>
     SIDES.forEach(([s, n], i) => {
       aim(`${n}UpLeg`, `${n}Leg`, [s * thigh[0], thigh[1], thigh[2]]);
@@ -79,5 +92,6 @@ export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => vo
     } else if (name === "lie") {
       arms([0.45, -1, 0.05], [0.12, -1, 0.1]);
     }
+    if (name) palmsDown();
   };
 }
