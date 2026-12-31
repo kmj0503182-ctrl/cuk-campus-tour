@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
+import { buildUnderpassFront } from "./underpass";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
@@ -575,5 +576,6 @@ export function buildAccessDetails(kit: FacadeKit) {
   buildFieldDetails(kit);
   if (polys.church) buildPinewood(kit, tools);
   if (polys.andrea) buildAndrea(kit, tools);
+  if (polys.maria && polys.nichols) buildUnderpassFront(kit, tools);
   if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);
 }
