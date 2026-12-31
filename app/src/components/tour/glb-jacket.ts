@@ -145,14 +145,26 @@ function layout(mesh: THREE.SkinnedMesh, map: THREE.Texture): THREE.BufferGeomet
       ? mix(y, hem, bottom, PRINT.hem, PRINT.rib)
       : Math.max(PRINT.top, mix(y, bottom, top - (top - bottom) * 0.07, PRINT.rib, PRINT.top));
 
-  // 이음매에서 uv가 갈라지도록 잠바는 면마다 꼭짓점을 따로 둬요
-  const parts: { from: number[]; uv: number[] }[] = [0, 1, 2].map(() => ({ from: [], uv: [] }));
-  const keep: number[] = [];
+  // 잠바 꼭짓점은 그림의 자리(uv)가 다를 때만 새로 만들어요. 면마다 따로 두면 면 사이로 점선 같은 틈이 비쳐요
+  const from = [...ids];
+  const spots: number[] = [];
+  const made = new Map<string, number>();
+  const put = (src: number, u: number, v: number) => {
+    const key = `${src},${u},${v}`;
+    let i = made.get(key);
+    if (i === undefined) {
+      i = from.push(src) - 1;
+      spots.push(u, v);
+      made.set(key, i);
+    }
+    return i;
+  };
+  const faces: number[][] = [[], [], []]; // 재료별
   for (let f = 0; f < index.count; f += 3) {
     const tri = [index.getX(f), index.getX(f + 1), index.getX(f + 2)];
     const z = zone[tri[0]];
     if (!z) {
-      keep.push(...tri);
+      faces[0].push(...tri);
       continue;
     }
     const p = tri.map(at);
@@ -161,24 +173,23 @@ function layout(mesh: THREE.SkinnedMesh, map: THREE.Texture): THREE.BufferGeomet
     if (z === "red" || onHem) {
       const u = p.map(turn);
       const wraps = Math.max(...u) - Math.min(...u) > 0.5; // 앞 중심을 지나는 면
-      parts[1].from.push(...tri);
-      p.forEach((q, i) => parts[1].uv.push(wraps && u[i] < 0.5 ? u[i] + 1 : u[i], height(q.y)));
+      p.forEach((q, i) =>
+        faces[1].push(put(tri[i], wraps && u[i] < 0.5 ? u[i] + 1 : u[i], height(q.y))),
+      );
       continue;
     }
-    parts[2].from.push(...tri);
-    for (const q of p) {
-      if (z === "blue") parts[2].uv.push(TRIM.sleeve, 0.5);
-      else if (isCuff(mid)) parts[2].uv.push(TRIM.cuff, 1 - cuffAxis[mid.x > 0 ? 0 : 1]!(q));
-      else
-        parts[2].uv.push(
-          TRIM.collar,
-          1 - THREE.MathUtils.clamp(mix(q.y, neck - 0.085 * (neck - hem), neck, 0, 0.84), 0, 1),
-        );
-    }
+    p.forEach((q, i) => {
+      let [u, v] = [TRIM.sleeve, 0.5];
+      if (z === "green" && isCuff(mid)) [u, v] = [TRIM.cuff, 1 - cuffAxis[mid.x > 0 ? 0 : 1]!(q)];
+      else if (z === "green") {
+        const rise = mix(q.y, neck - 0.085 * (neck - hem), neck, 0, 0.84);
+        [u, v] = [TRIM.collar, 1 - THREE.MathUtils.clamp(rise, 0, 1)];
+      }
+      faces[2].push(put(tri[i], u, v));
+    });
   }
 
-  const from = [...ids, ...parts[1].from, ...parts[2].from];
-  const made = new THREE.BufferGeometry();
+  const geometry = new THREE.BufferGeometry();
   for (const [name, a] of Object.entries(old.attributes)) {
     const size = a.itemSize;
     const Store = a.array.constructor as new (n: number) => THREE.TypedArray;
@@ -186,18 +197,17 @@ function layout(mesh: THREE.SkinnedMesh, map: THREE.Texture): THREE.BufferGeomet
     from.forEach((src, i) => {
       for (let c = 0; c < size; c++) out.setComponent(i, c, a.getComponent(src, c));
     });
-    made.setAttribute(name, out);
+    geometry.setAttribute(name, out);
   }
-  const uv = made.getAttribute("uv");
-  [...parts[1].uv, ...parts[2].uv].forEach((v, i) =>
-    uv.setComponent(ids.length + Math.floor(i / 2), i % 2, v),
-  );
-  const [n1, n2] = [parts[1].from.length, parts[2].from.length];
-  made.setIndex([...keep, ...Array.from({ length: n1 + n2 }, (_, i) => ids.length + i)]);
-  made.addGroup(0, keep.length, 0);
-  made.addGroup(keep.length, n1, 1);
-  made.addGroup(keep.length + n1, n2, 2);
-  return made;
+  const uv = geometry.getAttribute("uv");
+  spots.forEach((v, i) => uv.setComponent(ids.length + Math.floor(i / 2), i % 2, v));
+  geometry.setIndex(faces.flat());
+  let start = 0;
+  faces.forEach((list, i) => {
+    geometry.addGroup(start, list.length, i);
+    start += list.length;
+  });
+  return geometry;
 }
 
 // 방금 입은 옷은 앉거나 눕거나 실내로 들어갈 때 또 쓰여서 한 벌만 기억해요
