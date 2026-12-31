@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
-import { CHAR_SCALE, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_SCALE, FIT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
 import { onCobble } from "./access-details";
@@ -24,6 +24,8 @@ import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
 import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
+import { PILOTI_CUT, onPiloti } from "./cafes";
+import { rotcLotClear } from "./rotc-lot";
 import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
@@ -172,6 +174,7 @@ export function terrainY(x: number, z: number) {
 
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
 export function levelAt(x: number, z: number) {
+  if (onPiloti(x, z)) return 0; // 김수환관 필로티는 비탈을 오려 낸 1층 바닥이에요
   const { levels } = GEO.elev;
   const [low, high, top] = [levels.low, levels.high, levels.top].map((v) => v * ELEV_SCALE);
   const y = tierY(x, z);
@@ -285,10 +288,12 @@ export function frontPoint(b: Building): THREE.Vector3 {
   return new THREE.Vector3(best[0], terrainY(best[0], best[1]), best[1]);
 }
 
+// 캐릭터를 볼 때 카메라가 바라보는 높이(발에서)
+const LOOK_Y = FIT;
 // 벤치 앉는 높이(칸)
-const SEAT_H = 0.4;
+const SEAT_H = 0.4 * FIT;
 // 4인용 탁자: 상판 길이의 반, 가운데에서 의자까지 거리, 자리 사이 간격의 반
-const TABLE = { half: 0.8, bench: 0.64, seat: 0.4, top: 0.68 };
+const TABLE = { half: 0.8 * FIT, bench: 0.64 * FIT, seat: 0.4 * FIT, top: 0.68 * FIT };
 // 노란 급경사로에서의 빠르기(평지 = 1)
 const STEEP_PACE = { walk: 0.62, wheel: 0.28 };
 
@@ -497,7 +502,8 @@ export class CampusScene {
         !andreaClear(x, z) &&
         !underpassClear(x, z) &&
         !hillPathClear(x, z) &&
-        !fieldWalkClear(x, z),
+        !fieldWalkClear(x, z) &&
+        !rotcLotClear(x, z),
       yellow: [[-2, 21], [-6, 18], [-9, 16.5], [36, 11.5], [39, 9.5], [19, 0], [15, -4.5], [-26, 50], [-22, 50], [-25.5, 44], [-20, 44], [42, -26], [38, -27]],
     });
     this.buildEntries();
@@ -526,13 +532,14 @@ export class CampusScene {
     this.avatar.position.copy(start);
     this.avatar.rotation.y = Math.atan2(-gateOut[0], -gateOut[1]);
     const far = w / h < 0.8 ? 1.4 : 1;
-    this.controls.target.copy(start).add(new THREE.Vector3(0, 1, 0));
+    this.controls.target.copy(start).add(new THREE.Vector3(0, LOOK_Y, 0));
     this.camera.position.set(
-      start.x + gateOut[0] * 22 * far,
-      start.y + 16 * far,
-      start.z + gateOut[1] * 22 * far,
+      start.x + gateOut[0] * 22 * FIT * far,
+      start.y + 16 * FIT * far,
+      start.z + gateOut[1] * 22 * FIT * far,
     );
     this.controls.sync();
+    this.clearView(true);
 
     this.setSeason("spring");
 
@@ -576,7 +583,7 @@ export class CampusScene {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, vertexColors: true }));
-    cutGround(geo, [...LANE_CUTS, ...SUNKEN_CUTS]); // 비르투스관 북쪽 골목과 돌계단, 마루광장 옆 꺼진 자리는 땅보다 낮아요
+    cutGround(geo, [...LANE_CUTS, ...SUNKEN_CUTS, PILOTI_CUT]); // 비르투스관 북쪽 골목과 돌계단, 마루광장 옆 꺼진 자리, 김수환관 필로티는 땅보다 낮아요
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
@@ -1325,13 +1332,13 @@ export class CampusScene {
     // 흡연구역 (사진 3984 오른쪽): 미카엘관 벽에 붙은 지붕, 초록 유리 벽, 재떨이
     const [mx, mz] = SMOKING_AREA.at;
     const my = terrainY(mx, mz);
-    box("#6B7178", 1.15, 0.07, 2.4, mx, my + 1.95, mz);
-    box("#4C5258", 1.2, 0.05, 2.45, mx, my + 2.02, mz);
-    for (const ox of [-0.5, 0.5]) for (const oz of [-1.12, 1.12]) box("#8B9299", 0.06, 1.95, 0.06, mx + ox, my, mz + oz);
-    box("#3F8F4E", 0.04, 1.5, 2.18, mx - 0.5, my + 0.3, mz);
-    for (const oz of [-1.12, 1.12]) box("#3F8F4E", 0.94, 1.5, 0.04, mx, my + 0.3, mz + oz);
-    box("#F4F6F4", 0.02, 0.4, 0.4, mx - 0.46, my + 1.15, mz);
-    box("#C8352F", 0.02, 0.07, 0.3, mx - 0.445, my + 1.32, mz);
+    box("#6B7178", 1.15, 0.07, 2.4, mx, my + 1.55, mz);
+    box("#4C5258", 1.2, 0.05, 2.45, mx, my + 1.62, mz);
+    for (const ox of [-0.5, 0.5]) for (const oz of [-1.12, 1.12]) box("#8B9299", 0.06, 1.55, 0.06, mx + ox, my, mz + oz);
+    box("#3F8F4E", 0.04, 1.15, 2.18, mx - 0.5, my + 0.3, mz);
+    for (const oz of [-1.12, 1.12]) box("#3F8F4E", 0.94, 1.15, 0.04, mx, my + 0.3, mz + oz);
+    box("#F4F6F4", 0.02, 0.4, 0.4, mx - 0.46, my + 0.9, mz);
+    box("#C8352F", 0.02, 0.07, 0.3, mx - 0.445, my + 1.07, mz);
     box("#A7AEB4", 0.22, 0.62, 0.22, mx + 0.3, my, mz + 1.4);
     box("#3A3F45", 0.24, 0.05, 0.24, mx + 0.3, my + 0.62, mz + 1.4);
     this.props.push([[mx - 0.55, mz - 1.16], [mx + 0.5, mz - 1.16], [mx + 0.5, mz - 1.08], [mx - 0.45, mz - 1.08], [mx - 0.45, mz + 1.08], [mx + 0.5, mz + 1.08], [mx + 0.5, mz + 1.16], [mx - 0.55, mz + 1.16]]);
@@ -1519,6 +1526,7 @@ export class CampusScene {
     const globes: THREE.BufferGeometry[] = [];
     for (const [x, z, yaw] of [[27.8, -30.6, 0.2], [37, -35.3, -0.1], [18.6, -34.5, 1.4]]) {
       place(x, ground(x, z), z, yaw);
+      base.scale(new THREE.Vector3(FIT, FIT, FIT));
       const iron = "#5A4236";
       rod(iron, [0, 0, 0], [0, 0.35, 0], 0.13, 0.08, 8);
       this.addPost(x, z, 0.33);
@@ -1920,8 +1928,8 @@ export class CampusScene {
   private addBench(x: number, z: number, yaw: number) {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
-    this.benches.push({ x, z, yaw, y: terrainY(x, z), stand: [x + s * 0.72, z + c * 0.72] });
-    this.props.push(([[-0.78, -0.3], [0.78, -0.3], [0.78, 0.26], [-0.78, 0.26]] as Pt[]).map(([u, v]) => [x + u * c + v * s, z - u * s + v * c] as Pt));
+    this.benches.push({ x, z, yaw, y: terrainY(x, z), stand: [x + s * 0.62, z + c * 0.62] });
+    this.props.push(([[-0.78, -0.3], [0.78, -0.3], [0.78, 0.26], [-0.78, 0.26]] as Pt[]).map(([a, b]) => [a * FIT, b * FIT]).map(([u, v]) => [x + u * c + v * s, z - u * s + v * c] as Pt));
   }
 
   // 두 명씩 마주 앉는 4인용 탁자. 긴 쪽 = x
@@ -1938,12 +1946,15 @@ export class CampusScene {
         this.benches.push({ x: sx, z: sz, yaw: side > 0 ? yaw + Math.PI : yaw, y, stand: at(u, side * (TABLE.bench + 0.52)), table });
       }
     }
-    const [h, d] = [TABLE.half, TABLE.bench + 0.14];
+    const [h, d] = [TABLE.half, TABLE.bench + 0.14 * FIT];
     this.props.push([at(-h, -d), at(h, -d), at(h, d), at(-h, d)]);
   }
 
   // 사진 3987·3988·3990의 벤치: 팔걸이 없이, 곧은 나무 널 등받이·좌판과 S자 무쇠 옆다리. 앞 = +z
   private buildBenches() {
+    // 아래 치수는 FIT을 곱하기 전 값이에요(행렬에서 한꺼번에 줄여요)
+    const seat = SEAT_H / FIT;
+    const T = { half: TABLE.half / FIT, bench: TABLE.bench / FIT, top: TABLE.top / FIT };
     const wood: THREE.BufferGeometry[] = [];
     const iron: THREE.BufferGeometry[] = [];
     // 옆에서 본 모양 [앞뒤 z, 높이 y]: 등받이 기둥, 좌판 받침, 앞다리, 뒷다리, 아래 아치
@@ -1956,20 +1967,20 @@ export class CampusScene {
     ];
     for (const b of this.benches) {
       if (b.table !== undefined) continue;
-      const m = new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, b.y, b.z);
+      const m = new THREE.Matrix4().makeRotationY(b.yaw).setPosition(b.x, b.y, b.z).scale(new THREE.Vector3(FIT, FIT, FIT));
       const add = (list: THREE.BufferGeometry[], g: THREE.BufferGeometry) => {
         g.applyMatrix4(m);
         list.push(g);
       };
       for (let k = 0; k < 4; k++) {
         const g = new THREE.BoxGeometry(1.5, 0.04, 0.105);
-        g.translate(0, SEAT_H, -0.13 + k * 0.115);
+        g.translate(0, seat, -0.13 + k * 0.115);
         add(wood, g);
       }
       for (let k = 0; k < 5; k++) {
         const g = new THREE.BoxGeometry(1.5, 0.095, 0.035);
         g.rotateX(-0.2);
-        g.translate(0, SEAT_H + 0.09 + k * 0.105, -0.2 - k * 0.0215);
+        g.translate(0, seat + 0.09 + k * 0.105, -0.2 - k * 0.0215);
         add(wood, g);
       }
       for (const side of [-0.72, 0.72]) {
@@ -1991,7 +2002,7 @@ export class CampusScene {
     // 4인용 탁자: 널 상판, 양쪽 긴 의자, A자 다리와 가로대
     const tableWood = new Map<string, THREE.BufferGeometry[]>();
     for (const t of this.tables) {
-      const m = new THREE.Matrix4().makeRotationY(t.yaw).setPosition(t.x, t.y, t.z);
+      const m = new THREE.Matrix4().makeRotationY(t.yaw).setPosition(t.x, t.y, t.z).scale(new THREE.Vector3(FIT, FIT, FIT));
       const list = tableWood.get(t.wood) ?? [];
       tableWood.set(t.wood, list);
       const plank = (w: number, h: number, d: number, x: number, y: number, z: number, tilt = 0) => {
@@ -2001,13 +2012,13 @@ export class CampusScene {
         g.applyMatrix4(m);
         list.push(g);
       };
-      for (const z of [-0.24, -0.08, 0.08, 0.24]) plank(TABLE.half * 2, 0.05, 0.145, 0, TABLE.top, z);
-      for (const side of [-1, 1]) for (const o of [-0.07, 0.07]) plank(TABLE.half * 2, 0.045, 0.125, 0, SEAT_H, side * (TABLE.bench + o));
+      for (const z of [-0.24, -0.08, 0.08, 0.24]) plank(T.half * 2, 0.05, 0.145, 0, T.top, z);
+      for (const side of [-1, 1]) for (const o of [-0.07, 0.07]) plank(T.half * 2, 0.045, 0.125, 0, seat, side * (T.bench + o));
       for (const x of [-0.6, 0.6]) {
-        plank(0.07, 0.07, 0.6, x, TABLE.top - 0.06, 0);
-        plank(0.07, 0.07, TABLE.bench * 2 + 0.24, x, SEAT_H - 0.06, 0);
+        plank(0.07, 0.07, 0.6, x, T.top - 0.06, 0);
+        plank(0.07, 0.07, T.bench * 2 + 0.24, x, seat - 0.06, 0);
         // 비탈에서도 뜨지 않게 다리를 땅속까지 내려요
-        for (const side of [-1, 1]) plank(0.07, 1.02, 0.09, x, TABLE.top - 0.55, side * 0.42, -side * 0.42);
+        for (const side of [-1, 1]) plank(0.07, 1.02, 0.09, x, T.top - 0.55, side * 0.42, -side * 0.42);
       }
     }
     for (const [list, hex] of [[wood, "#DDAA6B"], [iron, "#1F2327"], ...[...tableWood].map(([h, l]) => [l, h] as const)] as const) {
@@ -2235,7 +2246,7 @@ export class CampusScene {
     const fz = Math.cos(this.lookYaw) * cp;
     this.camera.position.set(p.x, p.y + eye, p.z);
     this.camera.lookAt(p.x + fx, p.y + eye + Math.sin(this.lookPitch), p.z + fz);
-    this.controls.target.set(p.x, p.y + 1, p.z);
+    this.controls.target.set(p.x, p.y + LOOK_Y, p.z);
     for (const l of this.labelList) l.visible = l.position.distanceToSquared(this.camera.position) < 38 * 38;
   }
 
@@ -2258,9 +2269,10 @@ export class CampusScene {
     for (const l of this.labelList) l.visible = true;
     const p = this.avatar.position;
     this.avatar.rotation.y = this.lookYaw;
-    this.controls.target.set(p.x, p.y + 1, p.z);
-    this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14, p.y + 10, p.z - Math.cos(this.lookYaw) * 14);
+    this.controls.target.set(p.x, p.y + LOOK_Y, p.z);
+    this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14 * FIT, p.y + 10 * FIT, p.z - Math.cos(this.lookYaw) * 14 * FIT);
     this.controls.sync();
+    this.clearView(true);
   }
 
   // 휴대폰 이동 막대: x 오른쪽 +, y 앞 + (-1~1)
@@ -2413,7 +2425,7 @@ export class CampusScene {
   // 휠체어를 세워 둘 자리: 의자 양옆, 막혀 있으면 앞쪽
   private parkSpot(b: { x: number; z: number; yaw: number; y: number; stand: Pt }): Pt {
     const [c, s] = [Math.cos(b.yaw), Math.sin(b.yaw)];
-    for (const [u, v] of [[1.32, 0.12], [-1.32, 0.12], [1.05, 0.95], [-1.05, 0.95]]) {
+    for (const [u, v] of [[1.32, 0.12], [-1.32, 0.12], [1.05, 0.95], [-1.05, 0.95]].map((o) => o.map((v) => v * FIT))) {
       const [x, z] = [b.x + u * c + v * s, b.z - u * s + v * c];
       if (!this.blocked(x, z) && !this.stepAt(x, z) && Math.abs(this.surfaceY(x, z) - b.y) < 0.3) return [x, z];
     }
@@ -2866,10 +2878,11 @@ export class CampusScene {
     this.disarm(x, z);
     this.leftBench = this.benches.findIndex((b) => Math.hypot(x - b.x, z - b.z) < 1.05);
     const y = this.avatar.position.y;
-    const far = this.camera.aspect < 0.8 ? 1.4 : 1;
-    this.controls.target.set(x, y + 1, z);
+    const far = (this.camera.aspect < 0.8 ? 1.4 : 1) * FIT;
+    this.controls.target.set(x, y + LOOK_Y, z);
     this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
     this.controls.sync();
+    this.clearView(true);
     return true;
   }
 
@@ -2912,9 +2925,10 @@ export class CampusScene {
     const oz = to.z - cz;
     const ol = Math.hypot(ox, oz) || 1;
     this.lookYaw = Math.atan2(ox, oz);
-    this.controls.target.copy(to).add(new THREE.Vector3(0, 1, 0));
-    this.camera.position.set(to.x + (ox / ol) * 11, to.y + 30, to.z + (oz / ol) * 11);
+    this.controls.target.copy(to).add(new THREE.Vector3(0, LOOK_Y, 0));
+    this.camera.position.set(to.x + (ox / ol) * 11 * FIT, to.y + 30 * FIT, to.z + (oz / ol) * 11 * FIT);
     this.controls.sync();
+    this.clearView(true);
     if (this.pending) {
       const p = this.pending;
       this.pending = null;
@@ -2924,10 +2938,10 @@ export class CampusScene {
 
   private addLamp(x: number, z: number) {
     const y = terrainY(x, z);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.8, 6), mat("#2E3A55"));
-    post.position.set(x, y + 0.9, z);
-    const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2, 0), this.lampMat);
-    bulb.position.set(x, y + 1.9, z);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * FIT, 0.08 * FIT, 1.8 * FIT, 6), mat("#2E3A55"));
+    post.position.set(x, y + 0.9 * FIT, z);
+    const bulb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.2 * FIT, 0), this.lampMat);
+    bulb.position.set(x, y + 1.9 * FIT, z);
     this.scene.add(post, bulb);
     this.addPost(x, z, 0.32);
   }
@@ -3166,7 +3180,7 @@ export class CampusScene {
   // 숲: 줄기 없이 수관만, 그림자 없이 한 번에 그려 가볍게. 낮은 사양 기기에서는 절반만.
   private buildForest() {
     // 지혜의길 차도와 약학관 앞 주차장(포장면) 안에는 나무를 심지 않아요 (사진 3972)
-    const all = (GEO.forest ?? []).filter(([x, z]) => !(dasolFront(x, z) || pinewoodClear(x, z) || andreaClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || fieldWalkClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
+    const all = (GEO.forest ?? []).filter(([x, z]) => !(dasolFront(x, z) || pinewoodClear(x, z) || andreaClear(x, z) || inside(SMOKING_CLEAR, x, z) || dormDoor(x, z) || inside(HILL_TREES_CLEAR, x, z) || hillPathClear(x, z) || fieldWalkClear(x, z) || rotcLotClear(x, z) || inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || (x > 3 && x < 42.8 && z > -29.6 && z < -25.6) || (x > 44 && x < 56 && z > -65.8 && z < -56.6) || (x >= 55.8 && x < 62 && z > -73 && z < -56.6)) && !this.benches.some((b) => Math.hypot(b.x - x, b.z - z) < 1)); // 의자와 겹치는 자리도 빼요
     const list = this.lowEnd ? all.filter((_, i) => i % 2 === 0) : all;
     if (!list.length) return;
     const geo = new THREE.IcosahedronGeometry(1.25, 0);
@@ -3206,6 +3220,7 @@ export class CampusScene {
       inside(SMOKING_CLEAR, x, z) || // 스동 단상 아래 흡연구역
       hillPathClear(x, z) || // 판석길과 성모상 앞
       fieldWalkClear(x, z) || // 대운동장 스탠드 위 보행로
+      rotcLotClear(x, z) || // 학군단 앞 주차장
       inside(LOT_POLY, x, z) || edgeDist(LOT_POLY, x, z) < 1 || // 대운동장 주차장
       inside(HILL_TREES_CLEAR, x, z) || // 성모동산과 벽돌 계단(나무를 따로 심어요)
       Math.hypot(x - 5, z - 22.5) < 3; // 갈림길 성상 둘레
@@ -3423,6 +3438,7 @@ export class CampusScene {
     this.avatar.rotation.y = Math.atan2(cx - p.x, cz - p.z);
     this.lookYaw = this.avatar.rotation.y;
     if (this.reduced) this.snapCamera();
+    this.clearView(this.reduced);
   }
 
   private plazaPoint() {
@@ -3630,8 +3646,40 @@ export class CampusScene {
     this.camera.updateProjectionMatrix();
   }
 
+  // 새 자리에 나타났을 때 건물·나무·언덕에 가리지 않는 시점을 골라요.
+  // 지금 시점이 괜찮으면 그대로 두고, 가리면 가장 조금만 돌리거나 당긴 시점으로 바꿔요
+  private clearView(jump: boolean) {
+    if (this.fp) return;
+    const feet = this.avatar.position;
+    const at = feet.clone().add(new THREE.Vector3(0, LOOK_Y, 0));
+    const eye = new THREE.Vector3();
+    const now = this.controls.aim;
+    const views = [{ ...now, cost: 0 }];
+    for (const zoom of [now.zoom, ...[17, 12.5, 8.5, 6.5, 5].filter((v) => v < now.zoom)]) {
+      for (const tilt of [now.tilt, 0.96, 0.7, 0.45, 1.1, 1.3]) {
+        if (tilt > 1.12 && zoom > 6.5) continue; // 지붕 밑처럼 낮은 데서만 바짝 눕혀 봐요
+        for (let k = -11; k <= 12; k++) {
+          const cost = Math.abs(k) * 0.12 + Math.log(now.zoom / zoom) * 0.8 + Math.abs(tilt - now.tilt) * 0.9 + (tilt > 1.12 ? 1 : 0);
+          views.push({ turn: now.turn + (k * Math.PI) / 12, tilt, zoom, cost });
+        }
+      }
+    }
+    views.sort((a, b) => a.cost - b.cost);
+    let best = views[0];
+    let least = Infinity;
+    for (const v of views) {
+      if (v.cost >= least) break; // 더 나은 시점이 나올 수 없어요
+      const total = v.cost + this.seeThrough.hiddenFrom(this.controls.eyeAt(at, v, eye), feet, (least - v.cost) / 0.6) * 0.6;
+      if (total < least) {
+        least = total;
+        best = v;
+      }
+    }
+    if (best !== views[0]) this.controls.look(best, jump);
+  }
+
   private snapCamera() {
-    const desired = this.avatar.position.clone().add(new THREE.Vector3(0, 1, 0));
+    const desired = this.avatar.position.clone().add(new THREE.Vector3(0, LOOK_Y, 0));
     const delta = desired.sub(this.controls.target);
     this.controls.target.add(delta);
     this.camera.position.add(delta);
@@ -3842,7 +3890,7 @@ export class CampusScene {
       for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
       wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
     } else if (!this.seated) {
-      const swing = walking && !this.reduced ? Math.sin(st * 11) * 0.55 : 0;
+      const swing = walking && !this.reduced ? Math.sin((st * 11) / FIT) * 0.55 : 0;
       legs[0].rotation.x = swing;
       legs[1].rotation.x = -swing;
       shins[0].rotation.x = Math.max(0, -swing) * 0.9;
@@ -3853,10 +3901,10 @@ export class CampusScene {
         arms[1].rotation.x = -swing * 0.8;
       }
     }
-    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin(st * 11)) * 0.08 : 0;
+    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin((st * 11) / FIT)) * 0.08 : 0;
     this.checkCaution(dt);
 
-    const desired = this.avatar.position.clone().add(new THREE.Vector3(0, 1, 0));
+    const desired = this.avatar.position.clone().add(new THREE.Vector3(0, LOOK_Y, 0));
     const k = this.reduced ? 1 : 1 - Math.pow(0.0008, dt);
     const delta = desired.sub(this.controls.target).multiplyScalar(k);
     this.controls.target.add(delta);

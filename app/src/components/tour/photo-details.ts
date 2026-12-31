@@ -204,7 +204,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const ey = ground(ex, ez);
     box(e, "#F0EFEA", eu, ey - 0.1, 0.03, 1.5, F * 2, 0.12);
     door(e, eu, ey, 0.1, 1.1, 2, "#8E959A");
-    box(e, "#E9E8E2", eu, ey + 1.95, 0.35, 1.7, 0.07, 0.7);
+    box(e, "#E9E8E2", eu, ey + DOOR_H + 0.1, 0.35, 1.7, 0.07, 0.7);
     flush("nichols");
   }
 
@@ -254,7 +254,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     sign(f, "8 밤비노관", nu, top + 0.22, -0.17, 0.42, "#E3E5EA");
     // 문과 그 위 노출 콘크리트 처마, 왼쪽 기둥벽
     door(f, 0.95, D, -0.28, 1.2, 2, "#7F9A95");
-    box(f, "#D8D5CB", 0.95, D + 1.95, 0.1, 1.75, 0.14, 1);
+    box(f, "#D8D5CB", 0.95, D + DOOR_H + 0.1, 0.1, 1.75, 0.14, 1);
     box(f, "#B9B5AA", 0.08, D - 0.4, 0.1, 0.22, top - D + 0.5, 1);
     solid(f, 0, 0.2, -0.3, 0.6);
     // 벽을 따라 옥상으로 오르는 계단
@@ -343,8 +343,8 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const r = frame([-7.8, 26.9], [-6.2, 26.9], [0, -1]);
     const ry = ground(-7, 26.5);
     box(r, "#2A2D30", 0.8, ry - 0.1, 0.02, 1.5, 2.15, 0.05);
-    door(r, 0.55, ry + 0.24, 0.05, 0.9, 2, "#8E959A");
-    box(r, "#EDEBE4", 1.2, ry, 0.12, 0.16, 2.05, 0.16);
+    door(r, 1.15, ry + 0.24, 0.05, 0.75, 2, "#8E959A");
+    box(r, "#EDEBE4", 0.67, ry, 0.34, 0.12, 2.1, 0.12); // 처마를 받치는 흰 기둥
     for (let k = 0; k < 3; k++) box(r, "#ADA9A0", 0.8, ry - 0.15, 0.12 + (2 - k) * 0.14, 1.56, 0.15 + (k + 1) * 0.08, 0.15);
     solid(r, 0, 1.6, 0, 0.5);
     box(r, "#23459E", 0.8, ry + 2.72, 0.05, 0.26, 0.3, 0.04);

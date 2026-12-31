@@ -1,10 +1,12 @@
 // 접근성 현장조사 사진(배리어프리 맵 폴더: 이동경로조사 2026-11, 학생 제공 사진 2024-05)에 나온 출입구 둘레 시설.
 // 위치는 사진 속 배경을 위성지도와 맞춰 잡은 어림값이에요 (2026-12-24).
 import * as THREE from "three";
-import type { FacadeKit } from "./facades";
+import { DOOR_H, type FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildUnderpassFront } from "./underpass";
+import { buildCafes } from "./cafes";
+import { buildRotcLot } from "./rotc-lot";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
@@ -425,9 +427,6 @@ export function buildAccessDetails(kit: FacadeKit) {
       block(a, b, 13.16, 13.28);
     }
     for (const x of [-30.5, -27.2, -25.4, -23.6]) stopper(x, 13, "#EFC12D", 0.27);
-    cube("#C23B32", -31.9, ground(-31.9, 13.7), 13.7, 0.42, 1.05, 0.05);
-    cube("#EDEBE4", -31.4, ground(-31.4, 13.75), 13.75, 0.42, 1.05, 0.05);
-    block(-32.11, -31.19, 13.66, 13.79);
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
     const gap: Pt = [COUNSEL.x - COUNSEL.half, COUNSEL.x + COUNSEL.half]; // 학생생활상담소 쪽 출입구 앞마당 (photo-details.ts)
@@ -456,16 +455,16 @@ export function buildAccessDetails(kit: FacadeKit) {
     const hw = 1;
     const top = ground(cx, -11);
     const f = frame([cx - hw, zf], [cx + hw, zf], [0, -1]);
-    cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, hw * 2, 2.4, zb - zf);
+    cube("#9A4B3C", cx, top - 0.3, (zf + zb) / 2, hw * 2, DOOR_H + 0.55, zb - zf);
     put("#C4C1B8", sheet(cx - hw, cx + hw, zf - 0.7, zf, 0.04)); // 문 앞 바닥
-    cube("#E9E8E2", cx, top + 2.1, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
+    cube("#E9E8E2", cx, top + DOOR_H + 0.25, (zf + zb) / 2, hw * 2 + 0.15, 0.14, zb - zf + 0.1);
     door(f, hw, top, 0.03, 1.4, 2, "#8E959A");
     // 짙은 평지붕 차양과 이름, 검은 기둥 둘 (사진 4153)
-    box(f, "#2E3338", hw, top + 1.98, 0.42, hw * 2 + 0.9, 0.34, 1.1);
-    box(f, "#1F2326", hw, top + 1.95, 0.42, hw * 2 + 0.8, 0.04, 1);
-    sign(f, "니콜스관", hw, top + 2.15, 0.98, 0.3, "#F4F4F0");
+    box(f, "#2E3338", hw, top + DOOR_H + 0.13, 0.42, hw * 2 + 0.9, 0.34, 1.1);
+    box(f, "#1F2326", hw, top + DOOR_H + 0.1, 0.42, hw * 2 + 0.8, 0.04, 1);
+    sign(f, "니콜스관", hw, top + DOOR_H + 0.3, 0.98, 0.3, "#F4F4F0");
     for (const s of [-1.05, 1.05]) {
-      box(f, "#24282C", hw + s, top - 0.3, 0.58, 0.14, 2.3, 0.14);
+      box(f, "#24282C", hw + s, top - 0.3, 0.58, 0.14, DOOR_H + 0.45, 0.14);
       block(cx + s - 0.07, cx + s + 0.07, zf - 0.65, zf - 0.51);
     }
     block(cx - hw, cx + hw, zf, zb);
@@ -495,7 +494,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     const f = frame([x0, zw], [x1, zw], [0, 1]);
     const y = ground(-26.4, 0.5) + L;
     door(f, 1.1, y, 0.03, 1.9, 4, "#6B5648");
-    box(f, "#8A6A45", 1.1, y + 1.95, 0.45, 2.5, 0.12, 1);
+    box(f, "#8A6A45", 1.1, y + DOOR_H + 0.1, 0.45, 2.5, 0.12, 1);
     put("#B7B5AE", sheet(x0, x1, zw, 0.95, L));
     step(x0, x1, zw, 0.95, L);
     for (let k = 0; k < 7; k++) {
@@ -578,4 +577,6 @@ export function buildAccessDetails(kit: FacadeKit) {
   if (polys.andrea) buildAndrea(kit, tools);
   if (polys.maria && polys.nichols) buildUnderpassFront(kit, tools);
   if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);
+  buildCafes(kit, tools);
+  if (polys.maria) buildRotcLot(kit, tools);
 }

@@ -117,26 +117,26 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
 
   // ===== 바닥: 앞마당과 통로의 아스팔트, 물결무늬 보도블록 =====
   {
-    // 앞마당 동쪽 가장자리 [z, x]
-    const east: Pt[] = [[11.9, -2.75], [13.7, -2.75], [15.2, -2.3], [17.5, -2.1], [19.4, -1.2], [21, 0.6], [22.3, -0.6], [24, -2.2], [27, -2.6]];
-    const west: Pt[] = [[11.9, -9.7], [21.1, -9.2], [21.2, -7], [23.4, -7.2], [23.5, -8], [26.8, -7.9], [27, -6.3]];
+    // 앞마당 동쪽 가장자리 [z, x]. z 15부터는 학군단 앞 주차장(rotc-lot.ts)과 맞닿아요
+    const east: Pt[] = [[11.9, -2.75], [15, -2.75], [15.05, -7.12], [21.3, -7.12]];
+    const west: Pt[] = [[11.9, -9.7], [21.3, -9.2]];
     const at = (e: Pt[], z: number) => {
       const i = Math.max(1, e.findIndex(([q]) => q >= z));
       const [[a, p], [b, q]] = [e[i - 1], e[i]];
       return p + ((q - p) * Math.min(1, Math.max(0, (z - a) / (b - a))));
     };
-    for (let z = 11.9; z < 26.99; z += 0.302) {
-      const g = sheet(0, 1, z, z + 0.303, 0.024, 0.08);
+    for (let z = 11.9; z < 21.2; z += 0.31) {
+      const g = sheet(0, 1, z, z + 0.311, 0.024, 0.08);
       const p = g.attributes.position;
       for (let i = 0; i < p.count; i++) {
-        const [u, pz] = [p.getX(i), Math.min(27, p.getZ(i))];
+        const [u, pz] = [p.getX(i), Math.min(21.3, p.getZ(i))];
         const x = at(west, pz) + (at(east, pz) - at(west, pz)) * u;
         p.setXYZ(i, x, ground(x, pz) + 0.024, pz);
       }
-      put("#7F8184", g);
+      put("#7B7E82", g);
     }
-    drape("#7F8184", -16.2, -9.6, UNDERPASS.entrance.z[1], 14.8, 0.026);
-    drape("#7F8184", -10.1, -9.3, 14.4, 16.9, 0.022); // 기둥과 붉은 보행로 사이
+    drape("#7B7E82", -16.2, -9.6, UNDERPASS.entrance.z[1], 14.8, 0.026);
+    drape("#7B7E82", -10.1, -9.3, 14.4, 16.9, 0.022); // 기둥과 붉은 보행로 사이
     flush(null);
   }
   const zigzag = pattern(256, (c) => {
@@ -330,6 +330,8 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
     slab(ex - west, ceil - Y, 0.05, (ex + west) / 2, Y, dz - 0.01);
     const steel = "#A9AFB3";
     const d1 = f.u(-10.42, dz);
+    // 문 위 고정창: 천장까지 짙은 유리
+    for (const [u, w] of [[d1, 1.3], [f.u(-13.4, dz), 1.6]]) curtain(f, u - w / 2, u + w / 2, Y + DOOR_H + 0.05, ceil - 0.22, 0.04, 2, 1, ["#48555D", "#3E4A52"], steel);
     door(f, d1, Y, 0.04, 1.3, 2, steel);
     box(f, "#2450B8", d1 + 0.32, Y + 1.02, 0.1, 0.2, 0.2, 0.02);
     disc(f, "#F4F6F8", d1 + 0.32, Y + 1.09, 0.112, 0.055, 0.006);
@@ -395,10 +397,10 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
       solid(g, 0, g.len, -0.05, 0.05);
     }
     // 붉은 보행로: 경사로를 따라오다 계단 앞에서 넓어져요. 흰 테두리
-    const red: [number, number, number, number][] = [[-8.05, -7.35, 16.75, 20.9], [-9.45, -7.35, 15.05, 16.75]];
+    const red: [number, number, number, number][] = [[-8.05, -7.35, 16.75, 20.24], [-8.05, -7.28, 20.24, 20.95], [-9.45, -7.35, 15.05, 16.75]];
     for (const r of red) drape("#94403A", ...r, 0.034);
     const line = (a0: number, a1: number, b0: number, b1: number) => drape("#E9E9E4", a0, a1, b0, b1, 0.038);
-    line(-7.35, -7.27, 14.97, 20.9);
+    line(-7.35, -7.27, 14.97, 20.3); // 여기서 주차장 쪽 보행로와 이어져요
     line(-9.45, -7.27, 14.97, 15.05);
     flush("maria");
   }

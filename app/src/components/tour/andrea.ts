@@ -263,7 +263,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     const w = frame([gx0, 14.68], [gx0, 21.5], [1, 0]);
     const wy = ground(gx0 + 0.3, 18);
     curtain(w, 0, w.len, wy - 0.15, roofY, 0.02, 8, 4, dark, "#1B1E21");
-    door(w, w.u(gx0, 18), wy + 0.05, 0.05, 1.7, 4, "#8E959A");
+    // 이 유리벽의 문과 간판은 카페 1847이에요 (cafes.ts, 사진 4332)
     // 동쪽 둥근 벽: 벽돌, 세로 유리, 유리 현관, 검은 글판
     const d = frame([gx1, 14.8], [gx1, 20.9], [-1, 0]);
     const dy = ground(gx1 - 0.3, 18);

@@ -1,6 +1,7 @@
 // 건물·나무가 카메라와 캐릭터 사이를 가리면, 가린 것이 캐릭터 둘레에서 유리처럼 은은하게 비쳐 보이게 해요.
 // 가린 것을 뺀 장면을 캐릭터 둘레만 먼저 그려 두고, 보통 장면 위에 부드럽게 겹쳐요(가려졌을 때만 한 번 더 그려요).
 import * as THREE from "three";
+import { FIT } from "./characters";
 
 const MARGIN = 0.35; // 캐릭터 바로 앞뒤의 물건은 자르지 않는 거리(칸)
 const CLEAR = 0.9; // 가운데가 비치는 정도(1이면 가린 것이 아예 안 보여요)
@@ -190,9 +191,9 @@ export class SeeThrough {
     camera.updateMatrixWorld();
     const { uCutEye, uCutAt, uCutFoot, uCutInv, uCutSize } = this.shared;
     const eye = uCutEye.value.copy(camera.position);
-    const far = Math.hypot(feet.x - eye.x, feet.y + 0.8 - eye.y, feet.z - eye.z);
+    const far = Math.hypot(feet.x - eye.x, feet.y + 0.8 * FIT - eye.y, feet.z - eye.z);
     // 멀리서 봐도 화면에서 너무 작아지지 않게
-    uCutAt.value.set(feet.x, feet.y + 0.8, feet.z, Math.max(2.8, far * 0.12));
+    uCutAt.value.set(feet.x, feet.y + 0.8 * FIT, feet.z, Math.max(2.8 * FIT, far * 0.12));
     uCutFoot.value = feet.y + FOOT;
     uCutInv.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     renderer.getDrawingBufferSize(uCutSize.value);
@@ -261,13 +262,30 @@ export class SeeThrough {
     this.overlay.material.dispose();
   }
 
+  // 그 자리에서 볼 때 가려지는 정도. 캐릭터가 조금이라도 가리면 크게, 둘레 바닥이 가리면 조금씩 더해요(0이면 훤히 보여요). limit에 닿으면 그만 세요
+  hiddenFrom(eye: THREE.Vector3, feet: THREE.Vector3, limit = Infinity) {
+    const len = Math.hypot(feet.x - eye.x, feet.z - eye.z) || 1;
+    const [fx, fz] = [(feet.x - eye.x) / len, (feet.z - eye.z) / len];
+    const dir = new THREE.Vector3();
+    let sum = 0;
+    // [옆, 앞뒤, 높이, 무게]
+    for (const [side, ahead, up, cost] of [[0, 0, 1.3, 10], [0, 0, 0.8, 10], [0, 0, 0.35, 10], [-0.3, 0, 0.9, 10], [0.3, 0, 0.9, 10], [-1.6, 0, 0.6, 1], [1.6, 0, 0.6, 1], [0, -1.6, 0.6, 1], [-1.3, -1.3, 0.6, 1], [1.3, -1.3, 0.6, 1]]) {
+      dir.set(feet.x + (fx * ahead - fz * side) * FIT - eye.x, feet.y + up * FIT - eye.y, feet.z + (fx * side + fz * ahead) * FIT - eye.z);
+      const far = dir.length() - MARGIN;
+      this.ray.set(eye, dir.normalize());
+      if (this.groups.some((g) => g.tris.hit(this.ray, far, feet.y + FOOT))) sum += cost;
+      if (sum >= limit) break;
+    }
+    return sum;
+  }
+
   // 머리·몸통·다리 일곱 점 가운데 둘 이상 가려졌는지
   private covered(tris: TriGrid, eye: THREE.Vector3, feet: THREE.Vector3) {
     const len = Math.hypot(feet.x - eye.x, feet.z - eye.z) || 1;
     const [sx, sz] = [-(feet.z - eye.z) / len, (feet.x - eye.x) / len];
     let hits = 0;
     for (const [side, up] of [[0, 1.3], [0, 0.8], [0, 0.35], [-0.3, 1.1], [0.3, 1.1], [-0.25, 0.6], [0.25, 0.6]]) {
-      const dir = new THREE.Vector3(feet.x + sx * side - eye.x, feet.y + up - eye.y, feet.z + sz * side - eye.z);
+      const dir = new THREE.Vector3(feet.x + sx * side * FIT - eye.x, feet.y + up * FIT - eye.y, feet.z + sz * side * FIT - eye.z);
       const far = dir.length() - MARGIN;
       this.ray.set(eye, dir.normalize());
       if (tris.hit(this.ray, far, feet.y + FOOT) && ++hits === 2) return true;
