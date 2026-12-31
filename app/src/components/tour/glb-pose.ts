@@ -75,7 +75,7 @@ export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => vo
     } else if (name === "ride") {
       for (const [, n] of SIDES) slide(`${n}UpLeg`, -0.05, 0.19);
       legs([0.1, -0.7, 1], [0, -1, 0.3], -0.2);
-      arms([0.6, -1, 0.15], [0.25, -0.5, 0.85]); // 손이 팔걸이에 와요
+      arms([0.5, -1, 0.15], [0.1, -0.62, 0.85]); // 손이 팔걸이에 와요
     } else if (name === "lie") {
       arms([0.45, -1, 0.05], [0.12, -1, 0.1]);
     }
