@@ -1,7 +1,8 @@
 // 정문에서 대운동장·콘서트홀로 이어지는 진리의길과 그 둘레 시설.
 // 길 중심선은 네이버 위성지도·거리뷰(2025-11, 2026-05)를 투어 좌표에 겹쳐 읽은 값이에요 (2026-12-24).
 import * as THREE from "three";
-import { markEvergreen, markLeaves, markSnow } from "./seasons";
+import { markSnow } from "./seasons";
+import type { Plant } from "./grove";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HILL_GATE } from "./maria-hill";
 
@@ -30,7 +31,7 @@ export type RoadContext = {
   scene: THREE.Scene;
   props: Pt[][];
   post: (x: number, z: number, r: number) => void; // 둥근 시설물: 캐릭터 가운데가 r 안으로 못 들어와요
-  tree: (trunk: number, crownY: number, rx: number, ry: number) => number; // 나무에 다가갈 수 있는 거리
+  plant: Plant; // 나무 심기(grove.ts)
   ground: (x: number, z: number) => number;
   free: (x: number, z: number, gap: number) => boolean; // 건물·시설에서 gap만큼 떨어졌는지
   light: boolean; // 성능이 낮은 기기에서는 나무를 줄여요
@@ -380,7 +381,6 @@ export function buildRoads(ctx: RoadContext) {
   }
 
   // ---------- 길가 나무: 소나무와 단풍 ----------
-  const spots: { x: number; z: number; s: number; pine: boolean; red: boolean }[] = [];
   const rand = (n: number) => {
     const v = Math.sin(n * 127.1) * 43758.5453;
     return v - Math.floor(v);
@@ -393,51 +393,6 @@ export function buildRoads(ctx: RoadContext) {
         const off = side * (4.2 + row * 2.4 + r * 1.4);
         const [x, z] = at(i, off);
         if (line.some((p) => Math.hypot(p.x - x, p.z - z) < 3.7) || ctx.yellow.some((p) => Math.hypot(p[0] - x, p[1] - z) < 2.4) || !ctx.free(x, z, 1.5)) continue;
-        spots.push({ x, z, s: 0.95 + rand(i + row * 7 + side) * 0.7, pine: r < 0.62, red: r > 0.84 });
+        ctx.plant("mix", x, z, 0.95 + rand(i + row * 7 + side) * 0.4);
       }
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.17, 1, 5), new THREE.MeshStandardMaterial({ color: "#7A5238", flatShading: true }), spots.length);
-  const pines = spots.filter((t) => t.pine);
-  const rounds = spots.filter((t) => !t.pine);
-  spots.forEach((t, i) => {
-    const h = (t.pine ? 2.3 : 1.4) * t.s;
-    m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + h / 2 - 0.1, t.z), q, new THREE.Vector3(1, h, 1));
-    trunk.setMatrixAt(i, m);
-    ctx.post(t.x, t.z, t.pine ? 0.75 * t.s : ctx.tree(0.17, 1.9 * t.s, 1.05 * t.s, 1.1 * t.s));
-  });
-  const leaf = markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1);
-  const layers = pines.length ? new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), leaf, pines.length * 2) : null;
-  pines.forEach((t, i) => {
-    const y = ground(t.x, t.z);
-    [[1.15, 1.5, 1.9], [0.8, 1.2, 2.8]].forEach(([w, h, up], k) => {
-      m.compose(new THREE.Vector3(t.x, y + up * t.s, t.z), q, new THREE.Vector3(w * t.s, h * t.s, w * t.s));
-      layers!.setMatrixAt(i * 2 + k, m);
-      layers!.setColorAt(i * 2 + k, new THREE.Color(["#3F6B4A", "#4A7852", "#557F4E"][i % 3]));
-    });
-  });
-  // 원뿔 소나무는 봄·가을에 둥근 벚나무·단풍나무로 바뀌어요
-  if (layers) {
-    const bloom = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.15, 0), leaf, pines.length);
-    pines.forEach((t, i) => {
-      m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + 2.35 * t.s, t.z), q, new THREE.Vector3(t.s, t.s * 1.05, t.s));
-      bloom.setMatrixAt(i, m);
-      bloom.setColorAt(i, new THREE.Color("#ffffff"));
-    });
-    bloom.castShadow = true;
-    markEvergreen(layers, pines.flatMap((_, i) => [i, i]), bloom);
-    ctx.scene.add(bloom);
-  }
-  const crowns = rounds.length ? new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.05, 0), leaf, rounds.length) : null;
-  rounds.forEach((t, i) => {
-    m.compose(new THREE.Vector3(t.x, ground(t.x, t.z) + 1.9 * t.s, t.z), q, new THREE.Vector3(t.s, t.s * 1.05, t.s));
-    crowns!.setMatrixAt(i, m);
-    crowns!.setColorAt(i, new THREE.Color(t.red ? "#B9483C" : ["#6FA25F", "#86B066", "#C98A4A"][i % 3]));
-  });
-  if (crowns) markLeaves(crowns, 1.05);
-  for (const o of [trunk, layers, crowns])
-    if (o) {
-      o.castShadow = true;
-      ctx.scene.add(o);
-    }
 }

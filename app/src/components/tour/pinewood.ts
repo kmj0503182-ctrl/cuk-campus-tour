@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import type { FacadeKit, Needle } from "./facades";
 import type { DetailTools } from "./photo-details";
-import { markEvergreen, markLeaves, markSnow } from "./seasons";
+import { markSnow } from "./seasons";
 
 type Pt = [number, number];
 
@@ -254,18 +254,6 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
   }
 
   // ===== 나무: 소나무 사이사이에 낙엽수 =====
-  const trunks: Item[] = [];
-  const wraps: Item[] = [];
-  const pine = (tx: number, tz: number, s: number, k: number) => {
-    const y = ground(tx, tz);
-    trunks.push({ at: v(tx, y + 1.2 * s, tz), size: v(s, 2.7 * s, s), yaw: 0, tilt: (rand(k + 5) - 0.5) * 0.16, hex: "#8A5A40" });
-    wraps.push({ at: v(tx, y + 0.62 * s, tz), size: v(s, s, s), yaw: k, hex: "#C9A766" }); // 겨울 짚 싸개
-    [[0, 2.65, 0, 0.88], [0.45, 2.25, 0.22, 0.6], [-0.42, 2.1, -0.26, 0.56]].forEach(([ox, oy, oz, r], c) => {
-      ctx.needles.push({ at: [tx + ox * s, y + oy * s, tz + oz * s], r: r * 1.2 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: k });
-    });
-    ctx.post(tx, tz, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
-  };
-
   // ===== 다솔관 모퉁이 화단: 바위를 앞세운 떨기나무 울타리와 소나무 (4150·4151). 포기마다의 자리는 어림 =====
   for (let k = 0; k < 19; k++) {
     const sx = -34.1 + k * 0.7;
@@ -282,7 +270,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
     if (k % 2) rock(-37.3, sz + 0.3, 0.15 + rand(k * 4.3) * 0.1, k + 150);
   }
   block(-38.1, -37.2, -19.4, -16.2); // 더 북쪽은 바오로관·국제교류관으로 드나드는 자리라 비워요
-  [[-33.2, -16.45, 0.8], [-30.4, -16.4, 0.72], [-27.4, -16.45, 0.78], [-24.3, -16.4, 0.7], [-39.8, -16.6, 0.9], [-38.4, -17.4, 0.85]].forEach(([a, b, s], k) => pine(a, b, s, 700 + k * 7));
+  [[-33.2, -16.45, 0.8], [-30.4, -16.4, 0.72], [-27.4, -16.45, 0.78], [-24.3, -16.4, 0.7], [-39.8, -16.6, 0.9], [-38.4, -17.4, 0.85]].forEach(([a, b, s]) => ctx.plant("pine", a, b, s, { wrap: true }));
 
   const pitch = 2.35;
   for (let i = 0; i < 16; i++)
@@ -291,38 +279,15 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       const tx = -71 + (i + (j % 2) * 0.5) * pitch + (rand(k + 1) - 0.5) * 1.1;
       const tz = 5 - j * pitch * 0.9 + (rand(k + 2) - 0.5) * 1.1;
       if (!inWoods(tx, tz) || toRoad(tx, tz).d < 1.9 || toRoad(tx, tz, LOOP).d < 1.7 || (tx > -41.2 && tz > -10)) continue;
-      const y = ground(tx, tz);
       const s = 0.95 + rand(k + 3) * 0.45;
-      if (rand(k + 4) < 0.2) {
-        trunks.push({ at: v(tx, y + 0.7 * s, tz), size: v(0.8 * s, 1.6 * s, 0.8 * s), yaw: 0, hex: "#7A5F4C" });
-        ctx.leafy.push([tx, y + 2.05 * s, tz, 0.95 * s, 1.1 * s]);
-        ctx.post(tx, tz, ctx.tree(0.12 * s, 2.05 * s, 0.95 * s, 1.05 * s));
-        continue;
-      }
-      pine(tx, tz, s, k);
+      if (rand(k + 4) < 0.2) ctx.plant(rand(k + 6) < 0.5 ? "cherry" : "maple", tx, tz, s);
+      else ctx.plant("pine", tx, tz, s, { wrap: true });
     }
   many(new THREE.DodecahedronGeometry(1, 0), rocks);
   many(new THREE.IcosahedronGeometry(1, 0), shrubs);
-  many(new THREE.CylinderGeometry(0.07, 0.12, 1, 6), trunks);
-  many(new THREE.CylinderGeometry(0.135, 0.14, 0.26, 7), wraps, false);
 }
 
-// 여러 곳에서 모은 낙엽수 잎 덩어리를 한 번에 그려요
-export function buildLeafy(scene: THREE.Scene, list: [number, number, number, number, number][]) {
-  if (!list.length) return;
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1), list.length);
-  const m = new THREE.Matrix4();
-  list.forEach(([x, y, z, r, ry], i) => {
-    m.makeRotationY(i * 2.4).scale(new THREE.Vector3(r, ry, r)).setPosition(x, y, z);
-    mesh.setMatrixAt(i, m);
-    mesh.setColorAt(i, new THREE.Color("#7DB474"));
-  });
-  mesh.castShadow = true;
-  markLeaves(mesh, 1);
-  scene.add(mesh);
-}
-
-// 소나무 잎 덩어리도 모아서 한 번에. 봄·가을에는 계절 모듈이 색을 바꿔요
+// 마루광장 옆 바닥이 꺼진 틈에서 자라는 전나무 잎. 모아서 한 번에 그려요
 export function buildNeedles(scene: THREE.Scene, list: Needle[]) {
   if (!list.length) return;
   const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1), list.length);
@@ -334,6 +299,5 @@ export function buildNeedles(scene: THREE.Scene, list: Needle[]) {
   });
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  markEvergreen(mesh, list.map((n) => n.tree));
   scene.add(mesh);
 }

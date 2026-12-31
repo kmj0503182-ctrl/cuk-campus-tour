@@ -62,20 +62,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
   const poly = ring("andrea");
   const [gx0, gx1] = ANDREA_GAP.x;
   const roofY = Math.max(...poly.map(([x, z]) => ground(x, z))) + ANDREA_GAP.floors * F;
-  const pine = (x: number, z: number, s: number, k: number) => {
-    const y = ground(x, z);
-    const h = 2.7 * s;
-    const lean = (rand(k + 5) - 0.5) * 0.18;
-    const g = new THREE.CylinderGeometry(0.06 * s, 0.12 * s, h, 6);
-    g.translate(0, h / 2 - 0.1, 0);
-    g.rotateZ(lean);
-    g.translate(x, y, z);
-    put("#8A5A40", g);
-    [[0, 1, 0, 0.9], [0.5, 0.82, 0.24, 0.62], [-0.46, 0.76, -0.28, 0.58]].forEach(([ox, oy, oz, r], c) => {
-      ctx.needles.push({ at: [x - Math.sin(lean) * h * oy + ox * s, y + h * oy, z + oz * s], r: r * 1.15 * s, ry: r * 0.6 * s, yaw: k + c, hex: ["#446E48", "#4A744B", "#3F6845"][(k + c) % 3], tree: 1300 + k });
-    });
-    ctx.post(x, z, ctx.tree(0.12 * s, 2.4 * s, 0.9 * s, 0.6 * s));
-  };
+  const pine = (x: number, z: number, s: number) => ctx.plant("pine", x, z, s);
   // 청동 흉상 (사진 4214·4217·4219): 짧은 머리, 로만 칼라 옷깃, 팔 없이 끊긴 어깨. 윤나는 검은 돌 받침. 앞 = -z(데크 쪽)
   const bust = (x: number, y: number, z: number) => {
     const group = new THREE.Group();
@@ -163,14 +150,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     add(hair, dark);
     ctx.scene.add(group);
   };
-  const maple = (x: number, z: number, s: number) => {
-    const y = ground(x, z);
-    const g = new THREE.CylinderGeometry(0.06 * s, 0.1 * s, 1.5 * s, 5);
-    g.translate(x, y + 0.65 * s, z);
-    put("#7A5238", g);
-    ctx.leafy.push([x, y + 2 * s, z, 0.85 * s, 0.8 * s]);
-    ctx.post(x, z, ctx.tree(0.1 * s, 2 * s, 0.85 * s, 0.8 * s));
-  };
+  const maple = (x: number, z: number, s: number) => ctx.plant("maple", x, z, s);
 
   // ===== 마루광장: 붉은 갈색 널. 땅을 따라 깔아 바퀴로도 이어져요 =====
   const wood = pattern(512, (c) => {
@@ -309,8 +289,8 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       const x = edgeAt(RIGHT, z + 0.4);
       put("#97AE6E", sheet(x + 0.05, x + 1.5, z, z + 0.8, 0.04));
     }
-    [[-28.6, 34.6, 0.95], [-26.4, 35.4, 1.1], [-24.6, 34.5, 0.9], [-22.9, 35.8, 1.15], [-19.2, 34.7, 1.05], [-16.9, 35.6, 1.1], [-14.8, 34.8, 0.95], [-27.4, 37.6, 1.05], [-20.8, 37.4, 1.1], [-24.4, 38.6, 1], [-17.8, 38.4, 0.95]].forEach(([x, z, s], k) => pine(x, z, s, k));
-    [[-21.2, 34.9, 1.1], [-15.2, 37.5, 1.1], [-13.1, 23.6, 0.8], [-12.9, 27.8, 0.85], [-12.8, 31.6, 0.8]].forEach(([x, z, s]) => maple(x, z, s));
+    [[-28.6, 34.6, 0.95], [-26.4, 35.4, 1.1], [-24.6, 34.5, 0.9], [-22.9, 35.8, 1.15], [-19.2, 34.7, 1.05], [-16.9, 35.6, 1.1], [-14.8, 34.8, 0.95], [-27.4, 37.6, 1.05], [-20.8, 37.4, 1.1], [-24.4, 38.6, 1], [-17.8, 38.4, 0.95]].forEach(([x, z, s]) => pine(x, z, s));
+    [[-21.2, 34.9, 1.1], [-15.2, 37.5, 1.1], [-13.6, 25.4, 0.8], [-12.9, 27.8, 0.85], [-12.8, 31.6, 0.8]].forEach(([x, z, s]) => maple(x, z, s));
     for (let z = 24.8; z < 33; z += 0.95) bush(edgeAt(RIGHT, z) + 0.45, z, 0.27, "#6F8F4C");
     // 난간. 마리아관 벽까지 이어서 솔밭 비탈로 새는 틈이 없게 해요
     for (let x = -29.4; x < -12.5; x += 1.1) {
@@ -597,7 +577,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       solid(f, 0, f.len, -0.07, 0.07);
     }
     arc("#8A6E4C", 127, rampEnd, 7.03, 7.9, 0.16);
-    pine(...at(146, 7.45), 0.8, 21);
+    pine(...at(146, 7.45), 0.8);
     const [lx, lz] = at(134, 6.4);
     ctx.label("안드레아관 출입구 경사로", new THREE.Vector3(lx, ground(lx, lz) + 1.7, lz));
     flush("andrea");
@@ -672,11 +652,11 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       trunk.translate(x, y + h * 2.4, z);
       put("#6E5442", trunk);
       [0.66, 0.62, 0.54, 0.43, 0.3, 0.17].forEach((r, c) =>
-        ctx.needles.push({ at: [x, y + h * (c + 0.75), z], r: r * s, ry: h * 0.82, yaw: k + c, hex: ["#355C42", "#3B6446"][(k + c) % 2], tree: 1360 + k }),
+        ctx.needles.push({ at: [x, y + h * (c + 0.75), z], r: r * s, ry: h * 0.82, yaw: k + c, hex: ["#355C42", "#3B6446"][(k + c) % 2] }),
       );
     };
     trunkTo(-31.75, 28.3, "#8A5A40", 0.14);
-    pine(-31.75, 28.3, 1.2, 31);
+    pine(-31.75, 28.3, 1.2);
     fir(-31.55, 26.3, 1, 1);
     fir(-31.95, 30.3, 1, 2);
     fir(-31.2, 33.2, 1.05, 3);

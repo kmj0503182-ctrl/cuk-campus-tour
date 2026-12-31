@@ -149,11 +149,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     ctx.props.push(bed);
     // 가지가 높아 그 아래로 걸어 다녀요
     for (const [z, s] of [[-2.9, 0.62], [-1.6, 0.74], [-0.3, 0.6]] as Pt[]) {
-      const y = ground(bx, z) + rise(z);
-      const trunk = new THREE.CylinderGeometry(0.05, 0.09, 2.6, 6);
-      trunk.translate(bx, y + 1.3, z);
-      put("#6E5240", trunk);
-      ctx.leafy.push([bx, y + 2.9, z, s * 0.85, s * 1.35]);
+      ctx.plant("maple", bx, z, s * 1.35, { y: ground(bx, z) + rise(z), slim: 0.6, reach: 0 });
     }
     for (const z of [-3.3, -2.2, -1, 0.15]) for (const s of [-1, 1]) bollard(bx + s * 0.2, z, rise(z));
     // 니콜스관 벽 앞 화단: 돌과 나무
@@ -184,14 +180,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       }
       cube("#DADBD8", g0, ground(g0, 13.95) - 0.1, 13.95, 0.1, 0.22, 1);
       for (const [x, s] of [[-36.5, 0.62], [-35.6, 0.75], [-34.2, 0.66]] as Pt[]) {
-        const y = ground(x, 14.15);
-        const trunk = new THREE.CylinderGeometry(0.05, 0.09, 1.1 * s, 6);
-        trunk.rotateZ(0.18);
-        trunk.translate(x, y + 0.5 * s, 14.15);
-        put("#A9764F", trunk);
-        for (const [ox, oy, r] of [[-0.1, 1.2, 0.62], [0.4, 1, 0.4], [-0.5, 0.95, 0.38]]) {
-          ctx.needles.push({ at: [x + ox * s, y + oy * s + 0.1, 14.15], r: r * s * 1.1, ry: r * s * 0.55, yaw: x + ox, hex: ox > 0 ? "#6E8A45" : "#5D7D42", tree: 1200 + Math.round(-x) });
-        }
+        ctx.plant("pine", x, 14.15, s * 0.8, { reach: 0 });
       }
       block(g0 - 0.05, g1, 13.4, 14.4);
     }
