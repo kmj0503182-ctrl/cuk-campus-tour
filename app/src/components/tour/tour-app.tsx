@@ -1353,7 +1353,7 @@ function WriteForm({ open, onClose, onSaved }: { open: boolean; onClose: () => v
         <textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          rows={3}
+          rows={5}
           required
           aria-required="true"
           aria-invalid={error ? "true" : undefined}

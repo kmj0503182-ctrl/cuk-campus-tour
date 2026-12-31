@@ -822,7 +822,7 @@ export const MEMO_COLORS = [
 
 export type MemoColorId = (typeof MEMO_COLORS)[number]["id"];
 
-export const MEMO_MAX = 50;
+export const MEMO_MAX = 100;
 export const DEFAULT_NICKNAME = "익명의 가대인";
 
 export function memoHex(color: string): string {
