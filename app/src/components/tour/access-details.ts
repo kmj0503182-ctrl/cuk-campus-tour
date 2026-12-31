@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
+import { buildCafes } from "./cafes";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
@@ -424,9 +425,6 @@ export function buildAccessDetails(kit: FacadeKit) {
       block(a, b, 13.16, 13.28);
     }
     for (const x of [-30.5, -27.2, -25.4, -23.6]) stopper(x, 13, "#EFC12D", 0.27);
-    cube("#C23B32", -31.9, ground(-31.9, 13.7), 13.7, 0.42, 1.05, 0.05);
-    cube("#EDEBE4", -31.4, ground(-31.4, 13.75), 13.75, 0.42, 1.05, 0.05);
-    block(-32.11, -31.19, 13.66, 13.79);
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
     const gap: Pt = [COUNSEL.x - COUNSEL.half, COUNSEL.x + COUNSEL.half]; // 학생생활상담소 쪽 출입구 앞마당 (photo-details.ts)
@@ -576,4 +574,5 @@ export function buildAccessDetails(kit: FacadeKit) {
   if (polys.church) buildPinewood(kit, tools);
   if (polys.andrea) buildAndrea(kit, tools);
   if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);
+  buildCafes(kit, tools);
 }

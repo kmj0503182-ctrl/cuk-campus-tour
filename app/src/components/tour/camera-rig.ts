@@ -91,6 +91,28 @@ export class CameraRig {
     this.place();
   }
 
+  // 지금 향하고 있는 시점(좌우, 높낮이, 거리)
+  get aim() {
+    return { ...this.goal };
+  }
+
+  // 그 시점에서 at을 볼 때 카메라가 놓일 자리
+  eyeAt(at: THREE.Vector3, { turn, tilt, zoom }: { turn: number; tilt: number; zoom: number }, out = new THREE.Vector3()) {
+    out.setFromSphericalCoords(zoom, tilt, turn).add(at);
+    out.y = Math.max(out.y, this.floor(out.x, out.z)); // 오르막에서 땅속으로 들어가지 않게
+    return out;
+  }
+
+  // 시점을 바꿔요. jump면 움직임 없이 바로
+  look(aim: { turn: number; tilt: number; zoom: number }, jump: boolean) {
+    this.goal = { ...aim };
+    this.from = { tilt: aim.tilt, zoom: aim.zoom };
+    if (!jump) return;
+    this.now = { ...aim };
+    this.still = REST;
+    this.place();
+  }
+
   update(dt: number) {
     const { now, goal } = this;
     const k = this.instant ? 1 : 1 - Math.exp(-dt * FOLLOW);
@@ -108,9 +130,7 @@ export class CameraRig {
   }
 
   private place() {
-    const { turn, tilt, zoom } = this.now;
-    const at = this.camera.position.setFromSphericalCoords(zoom, tilt, turn).add(this.target);
-    at.y = Math.max(at.y, this.floor(at.x, at.z)); // 오르막에서 땅속으로 들어가지 않게
+    this.eyeAt(this.target, this.now, this.camera.position);
     this.camera.lookAt(this.target);
   }
 

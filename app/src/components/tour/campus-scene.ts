@@ -23,6 +23,7 @@ import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
+import { PILOTI_CUT, onPiloti } from "./cafes";
 import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
@@ -171,6 +172,7 @@ export function terrainY(x: number, z: number) {
 
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
 export function levelAt(x: number, z: number) {
+  if (onPiloti(x, z)) return 0; // 김수환관 필로티는 비탈을 오려 낸 1층 바닥이에요
   const { levels } = GEO.elev;
   const [low, high, top] = [levels.low, levels.high, levels.top].map((v) => v * ELEV_SCALE);
   const y = tierY(x, z);
@@ -528,6 +530,7 @@ export class CampusScene {
       start.z + gateOut[1] * 22 * far,
     );
     this.controls.sync();
+    this.clearView(true);
 
     this.setSeason("spring");
 
@@ -571,7 +574,7 @@ export class CampusScene {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
     const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, vertexColors: true }));
-    cutGround(geo, LANE_CUTS); // 비르투스관 북쪽 골목과 돌계단은 땅보다 낮아요
+    cutGround(geo, [...LANE_CUTS, PILOTI_CUT]); // 비르투스관 북쪽 골목과 돌계단은 땅보다 낮아요
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
@@ -2303,6 +2306,7 @@ export class CampusScene {
     this.controls.target.set(p.x, p.y + 1, p.z);
     this.camera.position.set(p.x - Math.sin(this.lookYaw) * 14, p.y + 10, p.z - Math.cos(this.lookYaw) * 14);
     this.controls.sync();
+    this.clearView(true);
   }
 
   // 휴대폰 이동 막대: x 오른쪽 +, y 앞 + (-1~1)
@@ -2892,6 +2896,7 @@ export class CampusScene {
     this.controls.target.set(x, y + 1, z);
     this.camera.position.set(x - Math.sin(spot.yaw) * 18 * far, y + 14 * far, z - Math.cos(spot.yaw) * 18 * far);
     this.controls.sync();
+    this.clearView(true);
     return true;
   }
 
@@ -2937,6 +2942,7 @@ export class CampusScene {
     this.controls.target.copy(to).add(new THREE.Vector3(0, 1, 0));
     this.camera.position.set(to.x + (ox / ol) * 11, to.y + 30, to.z + (oz / ol) * 11);
     this.controls.sync();
+    this.clearView(true);
     if (this.pending) {
       const p = this.pending;
       this.pending = null;
@@ -3444,6 +3450,7 @@ export class CampusScene {
     this.avatar.rotation.y = Math.atan2(cx - p.x, cz - p.z);
     this.lookYaw = this.avatar.rotation.y;
     if (this.reduced) this.snapCamera();
+    this.clearView(this.reduced);
   }
 
   private plazaPoint() {
@@ -3649,6 +3656,38 @@ export class CampusScene {
     this.fit.reset();
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  // 새 자리에 나타났을 때 건물·나무·언덕에 가리지 않는 시점을 골라요.
+  // 지금 시점이 괜찮으면 그대로 두고, 가리면 가장 조금만 돌리거나 당긴 시점으로 바꿔요
+  private clearView(jump: boolean) {
+    if (this.fp) return;
+    const feet = this.avatar.position;
+    const at = feet.clone().add(new THREE.Vector3(0, 1, 0));
+    const eye = new THREE.Vector3();
+    const now = this.controls.aim;
+    const views = [{ ...now, cost: 0 }];
+    for (const zoom of [now.zoom, ...[22, 16, 11, 8, 6.5].filter((v) => v < now.zoom)]) {
+      for (const tilt of [now.tilt, 0.96, 0.7, 0.45, 1.1, 1.3]) {
+        if (tilt > 1.12 && zoom > 8) continue; // 지붕 밑처럼 낮은 데서만 바짝 눕혀 봐요
+        for (let k = -11; k <= 12; k++) {
+          const cost = Math.abs(k) * 0.12 + Math.log(now.zoom / zoom) * 0.8 + Math.abs(tilt - now.tilt) * 0.9 + (tilt > 1.12 ? 1 : 0);
+          views.push({ turn: now.turn + (k * Math.PI) / 12, tilt, zoom, cost });
+        }
+      }
+    }
+    views.sort((a, b) => a.cost - b.cost);
+    let best = views[0];
+    let least = Infinity;
+    for (const v of views) {
+      if (v.cost >= least) break; // 더 나은 시점이 나올 수 없어요
+      const total = v.cost + this.seeThrough.hiddenFrom(this.controls.eyeAt(at, v, eye), feet, (least - v.cost) / 0.6) * 0.6;
+      if (total < least) {
+        least = total;
+        best = v;
+      }
+    }
+    if (best !== views[0]) this.controls.look(best, jump);
   }
 
   private snapCamera() {

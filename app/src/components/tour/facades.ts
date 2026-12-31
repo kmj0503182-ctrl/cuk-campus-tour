@@ -1343,7 +1343,6 @@ export function buildFacades(ctx: FacadeContext) {
     const b0 = P + 2.6;
     const b1 = P + 6.3;
     plate("#D9D8D3", [w.world(0, 0), w.world(w.len, 0), [-47.3, 44.1], [-59, 43.8]], b0, b1);
-    solid(w, 0, 3.1, -2.7, 0.6); // 서쪽 끝은 비탈이 높아 몸에 닿아요
     const n = 4;
     for (let k = 0; k < n; k++) {
       const u0 = (w.len * k) / n;
@@ -1353,7 +1352,8 @@ export function buildFacades(ctx: FacadeContext) {
       curtain(s, 0.2, s.len - 0.1, b0 + 0.35, b1 - 0.25, 0.03, 4, 4, ["#7C9A98", "#8FAFAD", "#A9C0BE", "#6C8987"], "#8E9698");
       const pu = u0 + 1.6;
       const [px, pz] = w.world(pu, -0.7);
-      post(w, "#E9E7E1", pu, ground(px, pz) - 0.2, -0.7, 0.3, b0 - ground(px, pz) + 0.2, 16);
+      const foot = Math.min(ground(px, pz), P - 0.3); // 서쪽 끝 비탈은 오려 내고 평평한 바닥을 깔아요 (cafes.ts)
+      post(w, "#E9E7E1", pu, foot - 0.2, -0.7, 0.3, b0 - foot + 0.2, 16);
       solid(w, pu - 0.28, pu + 0.28, -0.98, -0.42);
     }
     const side = frame([-47.3, 44.4], [-47.3, 47.2], [1, 0]);

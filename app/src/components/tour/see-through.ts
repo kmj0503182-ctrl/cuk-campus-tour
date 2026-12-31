@@ -261,6 +261,23 @@ export class SeeThrough {
     this.overlay.material.dispose();
   }
 
+  // 그 자리에서 볼 때 가려지는 정도. 캐릭터가 조금이라도 가리면 크게, 둘레 바닥이 가리면 조금씩 더해요(0이면 훤히 보여요). limit에 닿으면 그만 세요
+  hiddenFrom(eye: THREE.Vector3, feet: THREE.Vector3, limit = Infinity) {
+    const len = Math.hypot(feet.x - eye.x, feet.z - eye.z) || 1;
+    const [fx, fz] = [(feet.x - eye.x) / len, (feet.z - eye.z) / len];
+    const dir = new THREE.Vector3();
+    let sum = 0;
+    // [옆, 앞뒤, 높이, 무게]
+    for (const [side, ahead, up, cost] of [[0, 0, 1.3, 10], [0, 0, 0.8, 10], [0, 0, 0.35, 10], [-0.3, 0, 0.9, 10], [0.3, 0, 0.9, 10], [-1.6, 0, 0.6, 1], [1.6, 0, 0.6, 1], [0, -1.6, 0.6, 1], [-1.3, -1.3, 0.6, 1], [1.3, -1.3, 0.6, 1]]) {
+      dir.set(feet.x - fz * side + fx * ahead - eye.x, feet.y + up - eye.y, feet.z + fx * side + fz * ahead - eye.z);
+      const far = dir.length() - MARGIN;
+      this.ray.set(eye, dir.normalize());
+      if (this.groups.some((g) => g.tris.hit(this.ray, far, feet.y + FOOT))) sum += cost;
+      if (sum >= limit) break;
+    }
+    return sum;
+  }
+
   // 머리·몸통·다리 일곱 점 가운데 둘 이상 가려졌는지
   private covered(tris: TriGrid, eye: THREE.Vector3, feet: THREE.Vector3) {
     const len = Math.hypot(feet.x - eye.x, feet.z - eye.z) || 1;
