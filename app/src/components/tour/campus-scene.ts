@@ -22,7 +22,7 @@ import { CameraRig } from "./camera-rig";
 import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
-import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
+import { FIELD, WALK_CUT, fieldPt, fieldWalkClear, fieldWalkY } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
 import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
 import { PILOTI_CUT, onPiloti } from "./cafes";
@@ -170,7 +170,7 @@ function lotY(x: number, z: number) {
 }
 
 export function terrainY(x: number, z: number) {
-  return lotY(x, z) ?? baseY(x, z);
+  return lotY(x, z) ?? fieldWalkY(x, z, baseY) ?? baseY(x, z);
 }
 
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
@@ -591,6 +591,7 @@ export class CampusScene {
     ground.receiveShadow = true;
     this.ground = ground;
     this.scene.add(ground);
+    this.scene.add(this.buildFieldWalkGround(geo, ground.material));
     // 바깥 녹지
     const skirt = new THREE.Mesh(new THREE.CircleGeometry(420, 48), markSnow(mat("#A9D49B"), 0));
     skirt.rotation.x = -Math.PI / 2;
@@ -598,6 +599,33 @@ export class CampusScene {
     skirt.position.set(min[0] + W / 2, edgeLow - 0.6, min[1] + D / 2);
     skirt.receiveShadow = true;
     this.scene.add(skirt);
+  }
+
+  // 대운동장 스탠드 위 보행로: 비스듬한 네모를 땅에서 오려 내고, 평평한 바닥과 비탈을 다시 깔아요
+  private buildFieldWalkGround(geo: THREE.BufferGeometry, material: THREE.Material) {
+    const { min, max } = GEO.ground;
+    const turn = new THREE.Matrix4().set(FIELD.ux, 0, FIELD.uz, -FIELD.x * FIELD.ux - FIELD.z * FIELD.uz, 0, 1, 0, 0, FIELD.vx, 0, FIELD.vz, -FIELD.x * FIELD.vx - FIELD.z * FIELD.vz, 0, 0, 0, 1);
+    geo.applyMatrix4(turn);
+    // 이음매에 틈이 보이지 않게, 원래 땅과 만나는 세 변은 조금 겹쳐요
+    cutGround(geo, [[WALK_CUT.s0 + 0.06, WALK_CUT.s1 - 0.06, WALK_CUT.t0 + 0.06, WALK_CUT.t1]]);
+    geo.applyMatrix4(turn.clone().invert());
+    const parts = [[WALK_CUT.t0, WALK_CUT.curb, 5], [WALK_CUT.curb, WALK_CUT.t1, 4]].map(([t0, t1, rows], bank) => {
+      const g = new THREE.PlaneGeometry(1, 1, 84, rows);
+      const { position: pos, uv } = g.attributes;
+      const tint = new Float32Array(pos.count * 3).fill(1);
+      for (let i = 0; i < pos.count; i++) {
+        const [x, z] = fieldPt(WALK_CUT.s0 + (WALK_CUT.s1 - WALK_CUT.s0) * (pos.getX(i) + 0.5), t0 + (t1 - t0) * (0.5 - pos.getY(i)));
+        pos.setXYZ(i, x, fieldWalkY(x, z, baseY, bank === 0) ?? baseY(x, z), z);
+        uv.setXY(i, (x - min[0]) / (max[0] - min[0]), 1 - (z - min[1]) / (max[1] - min[1]));
+        if (woodsGreen(x, z)) new THREE.Color("#8AA468").toArray(tint, i * 3);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+      g.computeVertexNormals();
+      return g;
+    });
+    const mesh = new THREE.Mesh(mergeGeometries(parts, false)!, material);
+    mesh.receiveShadow = true;
+    return mesh;
   }
 
   // 외벽 무늬 한 칸 = 가로 1.5칸 × 한 층. 색·창 모양·벽돌 여부가 같으면 캔버스를 함께 써요.
