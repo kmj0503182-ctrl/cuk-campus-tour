@@ -67,7 +67,10 @@ export function dasolSideY(x: number, z: number, y: number, raw: (x: number, z: 
   if (x < -58 || x > -20 || z > -10 || z < -42) return y;
   if (x > -31 && z < -19.5) return y; // 다솔관 안쪽
   const { smoothstep } = THREE.MathUtils;
-  const side = raw(x, -9.8) + 0.6 * smoothstep(-z, 12.4, 14.4) + 0.21 * Math.max(0, -14.8 - z);
+  const slope = (at: number) => raw(x, -9.8) + 0.6 * smoothstep(-at, 12.4, 14.4) + 0.21 * Math.max(0, -14.8 - at);
+  // 보행길 입구(z -16)에서 다솔길과 높이가 어긋나면 턱이 생겨 스틱으로 못 올라가요. 어긋난 만큼 낮춰 시작해 석 칸에 걸쳐 만나요
+  const lip = z < -15.8 ? Math.max(0, slope(-16) - raw(x, -15.8)) * smoothstep(x, -40, -38) * (1 - smoothstep(-z, 16, 19)) : 0;
+  const side = slope(z) - lip;
   const front = z > -15 ? y : raw(x, -15) + 1.8 * smoothstep(-z, 15.7, 17.1); // 다솔관 남쪽 화단
   const k = smoothstep(x, -34.4, -33.4) * smoothstep(z, -20.5, -18);
   const h = Math.min(y, side + (front - side) * k);
