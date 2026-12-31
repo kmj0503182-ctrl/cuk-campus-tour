@@ -5,6 +5,7 @@ import type { FacadeKit } from "./facades";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildCafes } from "./cafes";
+import { buildRotcLot } from "./rotc-lot";
 import { buildGlassBridge } from "./glass-bridge";
 import { buildFieldDetails } from "./field-details";
 import { buildMariaHill } from "./maria-hill";
@@ -575,4 +576,5 @@ export function buildAccessDetails(kit: FacadeKit) {
   if (polys.andrea) buildAndrea(kit, tools);
   if (polys.kimsuhwan && polys.convention) buildGlassBridge(kit, tools);
   buildCafes(kit, tools);
+  if (polys.maria) buildRotcLot(kit, tools);
 }
