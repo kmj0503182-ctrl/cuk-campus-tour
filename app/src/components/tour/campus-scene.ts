@@ -43,6 +43,8 @@ import {
   SMOKING_CLEAR,
   STAIRS,
   STEEP_DRIVE,
+  NICHOLS_DOORS,
+  SIDE_HILL,
   STEEP_HILL,
   UNDERPASS,
   UPHILL_PATH,
@@ -57,6 +59,7 @@ export type Caution = "steep" | "cobble" | "barrier" | null;
 export type SceneCallbacks = {
   onBuilding: (id: string) => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
+  onPass: (doorId: string, next: string | null) => void; // 니콜스관 1층 통과 문에 닿았을 때. next: 가던 길에 맞는 문
   onEnter: (planId: string) => void; // 실내를 둘러볼 수 있는 건물의 초록 동그라미에 닿았을 때
   onNotice: (text: string) => void; // 잠깐 보여 줄 안내
   onCaution: (kind: Caution) => void; // 휠체어로 노란 급경사로나 울퉁불퉁한 돌길에 있을 때
@@ -92,6 +95,7 @@ const ELEV_SCALE = FLOOR / 1.1;
 
 const ENTRY_R = 0.8; // 실내로 들어가는 초록 동그라미의 반지름
 const dormDoor = (x: number, z: number) => x > -62.5 && x < -56 && z > 18.5 && z < 23; // 스테파노기숙사 입구 앞에는 나무를 심지 않아요
+const PASS_R = 0.6; // 니콜스관 1층을 지나가는 보라색 동그라미의 반지름
 const LIFT_R = 0.9; // 엘리베이터 파란 동그라미의 반지름. 이 안에 들어서야 탈지 물어요
 const BAR_MID = (DASOL_BAR.from + DASOL_BAR.to) / 2;
 const DASOL_LINE: Pt[] = [[DASOL_BAR.x - 0.03, DASOL_BAR.to], [DASOL_BAR.x + 0.03, DASOL_BAR.to], [DASOL_BAR.x + 0.03, DASOL_BAR.from], [DASOL_BAR.x - 0.03, DASOL_BAR.from]];
@@ -300,7 +304,9 @@ const STEEP_PACE = { walk: 0.62, wheel: 0.28 };
 
 const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 경사로나 엘리베이터를 이용해 주세요";
 
-const stepNotice = (x: number, z: number) => (inside(STEEP_HILL.area, x, z) ? STEEP_HILL.notice : STEP_NOTICE);
+// 경사가 심해 휠체어로 갈 수 없는 곳
+const tooSteep = (x: number, z: number) => [STEEP_HILL, SIDE_HILL].find((h) => inside(h.area, x, z));
+const stepNotice = (x: number, z: number) => tooSteep(x, z)?.notice ?? STEP_NOTICE;
 const dasolFront = (x: number, z: number) => Math.hypot(x + 11.2, z + 13.4) < 3; // 다솔관 앞 네거리에는 나무를 심지 않아요 (사용자 확인, 2026-12-30)
 
 // 하늘색 이름표가 보이기 시작하는 거리(1칸 = 3m)
@@ -408,7 +414,9 @@ export class CampusScene {
   private walkGrid: Int8Array | null = null;
   private midGrid = new Map<number, boolean>();
   private bounds = new WeakMap<Pt[], [number, number, number, number]>(); // 건물·시설물 자리를 두른 네모(처음 볼 때 한 번 계산)
-  private stuck = { best: Infinity, time: 0, tries: 0, step: false }; // 자동으로 걷다가 막혔는지
+  private doors: { id: string; at: THREE.Vector3; armed: boolean }[] = []; // 니콜스관 1층을 지나가는 문
+  private passTo: string | null = null; // 가던 길에 나올 문
+  private stuck = { best: Infinity, time: 0, tries: 0, step: "" }; // 자동으로 걷다가 막혔는지
   private lastPath = { found: false, length: 0 };
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
@@ -1185,6 +1193,16 @@ export class CampusScene {
       pad.rotation.x = -Math.PI / 2;
       pad.position.set(p.x, p.y + 0.11, p.z);
       this.scene.add(pad);
+    }
+    for (const d of NICHOLS_DOORS) {
+      const [x, z] = d.at;
+      const y = this.surfaceY(x, z);
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(PASS_R, 24), new THREE.MeshBasicMaterial({ color: "#7A4FC2", transparent: true, opacity: 0.55, depthWrite: false }));
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, y + 0.08, z);
+      this.scene.add(pad);
+      this.doors.push({ id: d.id, at: new THREE.Vector3(x, y, z), armed: true });
+      if (d.id === "east") this.addLabel("니콜스관 1층 동쪽 옆문 · 안으로 통과", new THREE.Vector3(x, y + 2.1, z), "lift");
     }
     for (const e of INDOOR_ENTRIES) {
       const [x, z] = e.at;
@@ -2160,7 +2178,7 @@ export class CampusScene {
 
   // 휠체어가 지나갈 수 없는 계단·턱·가파른 언덕
   private stepAt(x: number, z: number) {
-    if (this.near(STEEP_HILL.area, x, z) && inside(STEEP_HILL.area, x, z)) return true;
+    if ([STEEP_HILL, SIDE_HILL].some((h) => this.near(h.area, x, z) && inside(h.area, x, z))) return true;
     for (const s of this.stairZones) {
       const rx = x - s.ax;
       const rz = z - s.az;
@@ -2196,7 +2214,7 @@ export class CampusScene {
     if (moved && st.time < 0.7) return;
     if (!moved && st.time < 0.1) return;
     if (st.tries >= 4) {
-      if (st.step) this.notice(stepNotice(goal.x, goal.z));
+      if (st.step) this.notice(tooSteep(goal.x, goal.z)?.notice ?? st.step);
       this.target = null;
       this.queue = [];
       return;
@@ -2788,6 +2806,7 @@ export class CampusScene {
   // 다른 높이로 가야 하면 그 방향의 가장 가까운 엘리베이터까지 걸어가고, 도착하면 알림 (타고 나면 다음 엘리베이터로 이어서)
   private routeTo(dest: THREE.Vector3, rode = false) {
     this.standUp(); // 앉은 채로 길을 찾으면 탁자에 막혀요
+    this.passTo = null;
     dest = this.freeSpot(dest);
     const ap = this.avatar.position;
     const here = this.level(ap);
@@ -2796,6 +2815,7 @@ export class CampusScene {
       const path = this.findPath(ap, dest);
       const { found } = this.lastPath;
       if (here === want || !this.lifts.length || found) {
+        if (!found && this.passDetour(dest, dest)) return;
         if (!found && !rode && this.onWheels && this.liftDetour(dest)) return;
         this.pending = null;
         this.walkPath(path);
@@ -2826,8 +2846,37 @@ export class CampusScene {
       this.walkPath(direct);
       return;
     }
+    const door = (up ? pick.low : this.upperDoor(pick, ap)).clone();
+    const path = this.findPath(ap, door);
+    if (!this.lastPath.found && this.passDetour(door, dest)) return;
     this.pending = dest.clone();
-    this.walkPath(this.findPath(ap, (up ? pick.low : this.upperDoor(pick, ap)).clone()));
+    this.walkPath(path);
+  }
+
+  // 휠체어: 밖으로는 길이 없고 니콜스관 1층을 지나면 via에 닿을 때, 들어갈 문까지 안내해요. dest는 마지막 목적지
+  private passDetour(via: THREE.Vector3, dest: THREE.Vector3): boolean {
+    if (!this.onWheels) return false;
+    const ap = this.avatar.position;
+    const leg = (from: { x: number; z: number }, to: THREE.Vector3) => {
+      const path = this.findPath(from, to);
+      return this.lastPath.found ? { path, length: this.lastPath.length } : null;
+    };
+    const ins = this.doors.map((d) => ({ d, leg: leg(ap, d.at.clone()) }));
+    if (!ins.some((v) => v.leg)) return false;
+    const outs = this.doors.map((d) => ({ d, leg: leg(d.at, via) }));
+    let best = Infinity;
+    let go: { path: THREE.Vector3[]; to: string } | null = null;
+    for (const a of ins)
+      for (const b of outs) {
+        if (a.d === b.d || !a.leg || !b.leg || a.leg.length + b.leg.length >= best) continue;
+        best = a.leg.length + b.leg.length;
+        go = { path: a.leg.path, to: b.d.id };
+      }
+    if (!go) return false;
+    this.pending = dest.clone();
+    this.passTo = go.to;
+    this.walkPath(go.path);
+    return true;
   }
 
   // 휠체어: 높이는 같아도 계단으로만 이어진 곳은 엘리베이터 한 번으로 돌아가는 길을 찾아 안내해요
@@ -2874,6 +2923,7 @@ export class CampusScene {
 
   cancelPending() {
     this.pending = null;
+    this.passTo = null;
   }
 
   // 다음에 이어서 시작할 자리와 바라보는 방향. 앉아 있으면 벤치 앞에 선 자리예요
@@ -2940,6 +2990,7 @@ export class CampusScene {
       lf.armed = { up: Math.hypot(x - lf.low.x, z - lf.low.z) > LIFT_REARM, down: [lf.high, lf.side].every((e) => !e || Math.hypot(x - e.x, z - e.z) > LIFT_REARM) };
     }
     for (const e of this.entries) e.armed = Math.hypot(x - e.x, z - e.z) > ENTRY_R + 0.6;
+    for (const d of this.doors) d.armed = Math.hypot(x - d.at.x, z - d.at.z) > PASS_R + 0.6;
   }
 
   // 동그라미 위에 선 채로 그 동그라미를 다시 누르면 바로 물어요
@@ -2951,10 +3002,32 @@ export class CampusScene {
       if (on(lf.high, LIFT_R) || on(lf.side, LIFT_R)) lf.armed.down = true;
     }
     for (const e of this.entries) if (on(e, ENTRY_R)) e.armed = true;
+    for (const d of this.doors) if (on(d.at, PASS_R)) d.armed = true;
   }
 
   getPosition() {
     return { x: this.avatar.position.x, z: this.avatar.position.z };
+  }
+
+  // 니콜스관 1층 안을 지나 다른 문 앞으로 나와요
+  passThrough(doorId: string) {
+    const d = this.doors.find((v) => v.id === doorId);
+    if (!d) return;
+    this.standUp(false);
+    this.avatar.position.copy(d.at);
+    this.target = null;
+    this.queue = [];
+    this.disarm(d.at.x, d.at.z);
+    const [ox, oz] = doorId === "east" ? [1, 0] : [0, 1]; // 문이 난 쪽
+    this.avatar.rotation.y = this.lookYaw = Math.atan2(ox, oz);
+    this.controls.target.copy(d.at).add(new THREE.Vector3(0, LOOK_Y, 0));
+    this.camera.position.set(d.at.x + ox * 11 * FIT, d.at.y + 30 * FIT, d.at.z + oz * 11 * FIT);
+    this.controls.sync();
+    this.clearView(true);
+    const p = this.pending;
+    this.pending = null;
+    this.passTo = null;
+    if (p) this.routeTo(p);
   }
 
   rideElevator(liftId: string, dir: "up" | "down", side = false) {
@@ -3644,8 +3717,9 @@ export class CampusScene {
         return;
       }
       if (h.object === this.ground || h.object.userData.lot) {
-        if (this.onWheels && inside(STEEP_HILL.area, h.point.x, h.point.z)) {
-          this.notice(STEEP_HILL.notice);
+        const hill = this.onWheels && tooSteep(h.point.x, h.point.z);
+        if (hill) {
+          this.notice(hill.notice);
           return;
         }
         this.askAgain(h.point);
@@ -3657,7 +3731,7 @@ export class CampusScene {
 
   private walkTo(p: THREE.Vector3, keepQueue = false) {
     if (!keepQueue) this.queue = [];
-    this.stuck = { best: Infinity, time: 0, tries: 0, step: false };
+    this.stuck = { best: Infinity, time: 0, tries: 0, step: "" };
     this.target = p;
     this.marker.position.set(p.x, (this.onBridge(p) ? BRIDGE.y : this.surfaceY(p.x, p.z)) + 0.08, p.z);
     this.markerLife = 1;
@@ -3846,8 +3920,7 @@ export class CampusScene {
       move.normalize().multiplyScalar(speed * dt).clampLength(0, reach);
       const p = this.avatar.position;
       let moved = false;
-      let atStep = false;
-      let hill = false;
+      let atStep = ""; // 휠체어가 막혔을 때 띄울 말
       // 다리 지붕 위에서는 아래 계단과 난간을 보지 않아요
       const up = (x: number, z: number) => this.onBridge({ x, z, y: p.y });
       const shut = (x: number, z: number) => !up(x, z) && this.blocked(x, z);
@@ -3870,8 +3943,7 @@ export class CampusScene {
         const rise = dy / (Math.hypot(mx, mz) || 1);
         // 휠체어는 계단과 턱을 넘지 못해요
         if (this.onWheels && ((!up(nx, nz) && this.stepAt(nx, nz)) || (onStair && dy > 0.07))) {
-          atStep = true;
-          hill = !up(nx, nz) && inside(STEEP_HILL.area, nx, nz);
+          atStep = up(nx, nz) ? STEP_NOTICE : stepNotice(nx, nz);
           continue;
         }
         if ((mx || mz) && (rise < ELEV_SCALE || (onStair && dy < 0.55)) && (!shut(nx, nz) || (!free && !this.railed(nx, nz) && this.clearance(nx, nz) > this.clearance(p.x, p.z)))) {
@@ -3882,8 +3954,8 @@ export class CampusScene {
           break;
         }
       }
-      if (atStep && this.target) this.stuck.step = true;
-      else if (atStep) this.notice(hill ? STEEP_HILL.notice : STEP_NOTICE);
+      if (atStep && this.target) this.stuck.step = atStep;
+      else if (atStep) this.notice(atStep);
       if (this.target) this.checkStuck(dt, moved);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
@@ -3939,6 +4011,17 @@ export class CampusScene {
       this.target = null;
       this.queue = [];
       this.cb.onEnter(e.id);
+    }
+    // 보라색 동그라미: 니콜스관 1층 안으로 지나갈지 물어요
+    for (const d of this.doors) {
+      const far = Math.hypot(ap.x - d.at.x, ap.z - d.at.z);
+      if (far > PASS_R + 0.6) d.armed = true;
+      if (!d.armed || far > PASS_R || (goal !== null && Math.hypot(goal.x - d.at.x, goal.z - d.at.z) > PASS_R)) continue;
+      d.armed = false;
+      if (hush) continue;
+      this.target = null;
+      this.queue = [];
+      this.cb.onPass(d.id, this.passTo);
     }
 
     // 느려진 만큼 발걸음도 천천히
