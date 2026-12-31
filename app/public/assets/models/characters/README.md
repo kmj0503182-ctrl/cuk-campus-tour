@@ -10,6 +10,8 @@ Meshy AI, Tripo 3D, Blender에서 내보낸 `.glb` 파일을 이 폴더에 넣�
 | 02. 숏 보브 / 울프컷 | `short.glb` | `short-{outfit}.glb` |
 | 03. 휠체어 | `wheel.glb` | `wheel-{outfit}.glb` |
 
+옷 전용 파일이 없으면 `{캐릭터}-varsity.glb`(`short`·`long`·`wheel` 모두 있음)에 학과별 색과 무늬를 자동으로 입힙니다. 잠바의 몸판은 #FF0000, 소매는 #0000FF, 시보리는 #00FF00 단색이고, 색마다 uv가 한 점에 모여 있어야 합니다.
+
 ## 참고
 - 키와 발바닥 위치(y=0)는 로더(`glb-loader.ts`)가 자동으로 맞춥니다.
 - 애니메이션은 이름에 `Idle`과 `Walking`이 들어 있으면 서 있을 때와 걸을 때 재생됩니다. 앞으로 나아가지 않는 제자리 동작이어야 합니다.
