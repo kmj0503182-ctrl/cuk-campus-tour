@@ -8,16 +8,40 @@ type Pt = [number, number];
 export const FIELD = { x: 34.5, z: -5, ux: 0.8367, uz: -0.5476, vx: 0.5476, vz: 0.8367 };
 export const fieldPt = (s: number, t: number): Pt => [FIELD.x + FIELD.ux * s + FIELD.vx * t, FIELD.z + FIELD.uz * s + FIELD.vz * t];
 // 보행로: 진리의길 보도에서 갈라져 스탠드 맨 윗단 뒤로 이어져요
-const WALK = { s0: -9, s1: 33.6, t0: -4.3, t1: -2.95 };
+const WALK = { s0: -9, s1: 33.6, t0: -4.3, t1: -2.82 };
 const BLUE = "#2C5878";
 const NAVY = "#23384A";
+
+// 보행로 자리는 언덕을 깎아 폭 방향으로 평평하게 해요 (4293, 사용자 요청 2026-12-31).
+// 언덕 쪽은 낮은 콘크리트 턱이 받치고, 턱 뒤에서 t0까지 비탈로 원래 땅과 만나요. 양 끝은 천천히 원래 땅으로 돌아가요
+export const WALK_CUT = { s0: -6.5, s1: 35.6, t0: -6, t1: WALK.t1, curb: WALK.t0 - 0.08 };
+const CURB_H = 0.26;
+const ease = (v: number) => Math.min(1, Math.max(0, v));
+// 스탠드 맨 윗단과 같은 높이. 구령대 뒤(s 10.2~15.4)에서만 두 스탠드의 높이 차이를 길게 이어요
+let crest: Pt | null = null;
+export function fieldWalkY(x: number, z: number, base: (x: number, z: number) => number, bank?: boolean): number | null {
+  const [dx, dz] = [x - FIELD.x, z - FIELD.z];
+  const s = dx * FIELD.ux + dz * FIELD.uz;
+  const t = dx * FIELD.vx + dz * FIELD.vz;
+  const e = 1e-4;
+  if (s < WALK_CUT.s0 - e || s > WALK_CUT.s1 + e || t < WALK_CUT.t0 - e || t > WALK_CUT.t1 + e) return null;
+  crest ??= [base(...fieldPt(4.5, -1.5)) + 1.05, base(...fieldPt(24.5, -1.5)) + 1.05];
+  const level = crest[0] + (crest[1] - crest[0]) * ease((s - 10.2) / 5.2);
+  const keep = ease((s - WALK_CUT.s0) / 3) * ease((WALK_CUT.s1 - s) / (WALK_CUT.s1 - WALK.s1));
+  const y = base(x, z);
+  if (!(bank ?? t < WALK_CUT.curb)) return y + (level - y) * keep;
+  const k = ease((WALK_CUT.curb - t) / (WALK_CUT.curb - WALK_CUT.t0));
+  const foot = level + CURB_H * ease(s + 4);
+  const top = base(...fieldPt(s, WALK_CUT.t0));
+  return y + (foot + (top - foot) * k - y) * keep;
+}
 
 // 보행로와 들머리에는 나무를 심지 않아요
 export function fieldWalkClear(x: number, z: number) {
   const [dx, dz] = [x - FIELD.x, z - FIELD.z];
   const s = dx * FIELD.ux + dz * FIELD.uz;
   const t = dx * FIELD.vx + dz * FIELD.vz;
-  return s > WALK.s0 - 0.5 && s < WALK.s1 + 0.5 && t > WALK.t0 - 0.9 && t < WALK.t1 + 0.9;
+  return s > WALK.s0 - 0.5 && s < WALK.s1 + 0.5 && t > WALK_CUT.t0 - 0.3 && t < WALK.t1 + 0.9;
 }
 
 export function buildFieldDetails(kit: FacadeKit) {
@@ -35,15 +59,9 @@ export function buildFieldDetails(kit: FacadeKit) {
     const [x, z] = fieldPt(s, t);
     return new THREE.Vector3(x, ground(x, z) + h, z);
   };
-  // 보행로는 스탠드 맨 윗단과 같은 높이로 이어져요. 땅이 더 높은 곳은 땅을 따라가요 (4293)
-  const crest = [on(4.5, -1.5).y + 1.05, on(24.5, -1.5).y + 1.05];
-  const deck = (s: number, x: number, z: number) => {
-    const y = ground(x, z);
-    return s < -4 ? y : Math.max(y, crest[0] + (crest[1] - crest[0]) * Math.min(1, Math.max(0, (s - 10.2) / 5.2)));
-  };
   const onDeck = (s: number, t: number, h = 0) => {
     const [x, z] = fieldPt(s, t);
-    return new THREE.Vector3(x, deck(s, x, z) + h, z);
+    return new THREE.Vector3(x, ground(x, z) + h, z); // 땅 높이(fieldWalkY)가 이미 평평해요
   };
   const wall = (s0: number, t0: number, s1: number, t1: number, w = 0.05) => {
     const len = Math.hypot(s1 - s0, t1 - t0);
@@ -89,19 +107,33 @@ export function buildFieldDetails(kit: FacadeKit) {
     const outer = (s: number) => (s < -4 ? WALK.t0 - 0.75 * Math.min(1, (-4 - s) / 3) : WALK.t0);
     strip("#CDBF98", WALK.s0, -3, outer, () => WALK.t1 - 0.1, 0.07);
     strip("#B7B3A8", -3, WALK.s1, () => WALK.t0, () => WALK.t1, 0.07);
-    strip("#A7A49A", -4, WALK.s1, () => WALK.t0 - 0.16, () => WALK.t0, 0.16);
+    // 언덕을 받치는 낮은 콘크리트 턱
+    const quad = (hex: string, p: THREE.Vector3[]) => {
+      const [a, b, c, d] = p;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute([a, b, c, a, c, d, a, c, b, a, d, c].flatMap((q) => [q.x, q.y, q.z]), 3));
+      g.computeVertexNormals();
+      put(hex, g);
+    };
+    const [c0, c1] = [WALK.t0 - 0.16, WALK.t0];
+    const curbY = (s: number) => on(s, c0).y + 0.05;
+    const lay = (s: number, t: number, y: number) => on(s, t).setY(y);
+    for (let s = -4; s < WALK.s1 - 0.01; s += 0.94) {
+      const e = Math.min(WALK.s1, s + 0.94);
+      quad("#B4B1A7", [lay(s, c0, curbY(s)), lay(e, c0, curbY(e)), lay(e, c1, curbY(e)), lay(s, c1, curbY(s))]);
+      quad("#A7A49A", [on(s, c1, -0.1), on(e, c1, -0.1), lay(e, c1, curbY(e)), lay(s, c1, curbY(s))]);
+    }
     // 걷는 높이와 땅보다 솟은 옆면
     for (let s = -4; s < WALK.s1 - 0.01; s += 0.94) {
       const e = Math.min(WALK.s1, s + 0.94);
-      ctx.flats.push({ poly: [fieldPt(s, WALK.t0 - 0.16), fieldPt(e, WALK.t0 - 0.16), fieldPt(e, WALK.t1 + 0.16), fieldPt(s, WALK.t1 + 0.16)], y: (x, z) => deck((x - FIELD.x) * FIELD.ux + (z - FIELD.z) * FIELD.uz, x, z) + 0.05 });
-      for (const t of [WALK.t0 - 0.16, WALK.t1]) {
-        const [a, b, c, d] = [on(s, t, -0.3), on(e, t, -0.3), onDeck(e, t, 0.065), onDeck(s, t, 0.065)];
-        const g = new THREE.BufferGeometry();
-        g.setAttribute("position", new THREE.Float32BufferAttribute([a, b, c, a, c, d, a, c, b, a, d, c].flatMap((p) => [p.x, p.y, p.z]), 3));
-        g.computeVertexNormals();
-        put("#A7A49A", g);
-      }
+      ctx.flats.push({ poly: [fieldPt(s, WALK.t0), fieldPt(e, WALK.t0), fieldPt(e, WALK.t1), fieldPt(s, WALK.t1)], y: (x, z) => ground(x, z) + 0.05 });
     }
+    // 운동장 쪽 옆면: 깎은 자리 바로 밖의 땅까지 내려요
+    for (let s = WALK_CUT.s0; s < WALK_CUT.s1 - 0.01; s += 0.94) {
+      const e = Math.min(WALK_CUT.s1, s + 0.94);
+      quad("#A7A49A", [on(s, WALK.t1 + 0.03, -0.3), on(e, WALK.t1 + 0.03, -0.3), on(e, WALK.t1, 0.065), on(s, WALK.t1, 0.065)]);
+    }
+    wall(-2, WALK.t0 - 0.4, WALK.s1, WALK.t0 - 0.4); // 비탈로는 올라가지 않아요
     // 스탠드로 내려서는 쪽(-1.2~0.4)만 비워 두고 스탠드 맨 윗단을 따라 끝까지
     rail(BLUE, 0.4, -2.92, 33.4, -2.92);
     rail(BLUE, -6.6, -2.95, -2.6, -2.95);
