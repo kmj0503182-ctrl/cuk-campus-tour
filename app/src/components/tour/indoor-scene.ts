@@ -5,6 +5,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
 import { buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { tryLoadCharacterGlb } from "./glb-loader";
 import { CameraRig } from "./camera-rig";
 import { buildDesks, buildSign } from "./indoor-furniture";
 import { LabelFit } from "./label-fit";
@@ -98,6 +99,20 @@ export class IndoorScene {
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
     this.avatar.add(this.rig.group, shade);
+    void tryLoadCharacterGlb(opts.character, opts.outfit).then((glbRig) => {
+      if (!glbRig) return;
+      if (this.disposed) {
+        disposeRig(glbRig);
+        return;
+      }
+      glbRig.group.scale.setScalar(PERSON);
+      const wasLying = this.lying !== null;
+      if (wasLying) this.getUp();
+      this.avatar.remove(this.rig.group);
+      disposeRig(this.rig);
+      this.rig = glbRig;
+      this.avatar.add(this.rig.group);
+    });
     const start = this.at(plan.start);
     this.avatar.position.set(start.x, 0, start.z);
     this.avatar.rotation.y = Math.PI; // 안쪽을 보고 서요
@@ -170,7 +185,10 @@ export class IndoorScene {
     this.renderer.setAnimationLoop(on ? null : this.tick);
   }
 
+  private disposed = false;
+
   dispose() {
+    this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObs.disconnect();
     this.fit.dispose();
@@ -748,6 +766,10 @@ export class IndoorScene {
   };
 
   private animate(dt: number, walking: boolean) {
+    if (this.rig.update) {
+      this.rig.update(dt, walking, this.opts.reducedMotion);
+      return;
+    }
     const { legs, shins, arms, wheels, body } = this.rig;
     if (walking) this.stride += dt;
     const move = walking && !this.opts.reducedMotion;

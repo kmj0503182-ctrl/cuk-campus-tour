@@ -1,0 +1,176 @@
+// Meshy AI · Tripo 3D · Blender에서 내보낸 .glb 모델을 불러와 캐릭터 Rig 또는 소품으로 맞춰 주는 로더.
+// app/public/assets/models/characters/{short,long,wheel}.glb 파일이 있으면 자동으로 갈아 끼우고,
+// 파일이 없으면 기존 코드 기반 캐릭터를 그대로 보여 줍니다.
+import * as THREE from "three";
+import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
+
+import type { OutfitId } from "../../lib/departments";
+import type { CharacterId, Rig } from "./characters";
+
+// characters.ts 기준 캐릭터 키(2.72). 장면에서 CHAR_SCALE(0.54)로 줄여 써요.
+const CHAR_HEIGHT = 2.72;
+const MODELS_BASE = "/assets/models/characters";
+
+const loader = new GLTFLoader();
+// 성공한 원본 GLTF와 없는 파일(404)을 기억해 같은 경로를 반복 요청하지 않아요.
+const cache = new Map<string, Promise<GLTF | null>>();
+
+function fetchGlb(url: string): Promise<GLTF | null> {
+  const hit = cache.get(url);
+  if (hit) return hit;
+
+  const task = fetch(url, { method: "HEAD" })
+    .then((res) => {
+      const ct = res.headers.get("content-type") ?? "";
+      // SPA 폴백으로 index.html이 돌아오는 경우를 걸러요
+      if (!res.ok || ct.includes("text/html")) return null;
+      return new Promise<GLTF | null>((resolve) => {
+        loader.load(
+          url,
+          (gltf) => resolve(gltf),
+          undefined,
+          () => resolve(null),
+        );
+      });
+    })
+    .catch(() => null);
+
+  cache.set(url, task);
+  return task;
+}
+
+/** 모델의 키를 targetHeight에 맞추고, 발바닥이 y = 0, 가로·앞뒤 중심이 (0, 0)에 오게 정렬해요. */
+function normalizeModel(root: THREE.Object3D, targetHeight: number) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  if (size.y > 0.0001) {
+    const scale = targetHeight / size.y;
+    root.scale.multiplyScalar(scale);
+    root.updateMatrixWorld(true);
+    box.setFromObject(root);
+    box.getCenter(center);
+  }
+
+  root.position.x -= center.x;
+  root.position.z -= center.z;
+  root.position.y -= box.min.y;
+
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh) {
+      o.castShadow = true;
+      o.receiveShadow = false;
+      if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false;
+    }
+  });
+}
+
+function pickClip(clips: THREE.AnimationClip[], pattern: RegExp) {
+  return clips.find((c) => pattern.test(c.name)) ?? null;
+}
+
+function buildRigFromGltf(gltf: GLTF, id: CharacterId): Rig {
+  const group = new THREE.Group();
+  const person = new THREE.Group();
+  const body = new THREE.Group();
+  const cloned = SkeletonUtils.clone(gltf.scene);
+  normalizeModel(cloned, CHAR_HEIGHT);
+
+  body.add(cloned);
+  person.add(body);
+  group.add(person);
+
+  const clips = gltf.animations ?? [];
+  let mixer: THREE.AnimationMixer | null = null;
+  let walkAction: THREE.AnimationAction | null = null;
+  let idleAction: THREE.AnimationAction | null = null;
+  let active: THREE.AnimationAction | null = null;
+
+  if (clips.length > 0 && id !== "wheel") {
+    mixer = new THREE.AnimationMixer(cloned);
+    const walkClip = pickClip(clips, /walk|run|move|stride/i) ?? clips[0];
+    const idleClip = pickClip(clips, /idle|stand|breath/i);
+    walkAction = mixer.clipAction(walkClip);
+    idleAction = idleClip && idleClip !== walkClip ? mixer.clipAction(idleClip) : null;
+    if (idleAction) {
+      idleAction.play();
+      active = idleAction;
+    }
+  }
+
+  let phase = 0;
+
+  const update = (dt: number, walking: boolean, reduced: boolean) => {
+    if (mixer && walkAction) {
+      const want = walking && !reduced ? walkAction : idleAction;
+      if (want !== active) {
+        if (active) active.fadeOut(0.18);
+        if (want) want.reset().fadeIn(0.18).play();
+        active = want;
+      }
+      if (active) mixer.update(dt);
+      else if (walkAction) {
+        walkAction.stop();
+      }
+      body.position.y = 0;
+      return;
+    }
+
+    // 애니메이션이 없는 정적 GLB(예: 휠체어, 미-리깅 테스트 모델)는 걸을 때 살짝 통통 튀게 연출해요
+    if (walking && !reduced) {
+      phase += dt * (id === "wheel" ? 8 : 11);
+      body.position.y = Math.abs(Math.sin(phase)) * (id === "wheel" ? 0.035 : 0.07);
+    } else {
+      body.position.y = 0;
+    }
+  };
+
+  const dispose = () => {
+    if (mixer) {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(cloned);
+    }
+  };
+
+  return {
+    group,
+    person,
+    body,
+    legs: [],
+    shins: [],
+    arms: [],
+    wheels: [],
+    update,
+    dispose,
+  };
+}
+
+/**
+ * 캐릭터 .glb가 app/public/assets/models/characters/ 에 있으면 불러와 Rig로 돌려줘요.
+ * 옷(과잠/학잠)을 입은 상태면 `{id}-{outfit}.glb`를 먼저 찾고, 없으면 `{id}.glb`를 써요.
+ * 둘 다 없으면 null을 돌려주어 기존 코드 기반 캐릭터를 유지합니다.
+ */
+export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null): Promise<Rig | null> {
+  const candidates = outfit ? [`${MODELS_BASE}/${id}-${outfit}.glb`, `${MODELS_BASE}/${id}.glb`] : [`${MODELS_BASE}/${id}.glb`];
+  for (const url of candidates) {
+    const gltf = await fetchGlb(url);
+    if (gltf) return buildRigFromGltf(gltf, id);
+  }
+  return null;
+}
+
+/** 건물이나 소품(가로등·나무·벤치 등) .glb를 불러와 높이와 바닥을 맞춘 Group으로 돌려줘요. */
+export async function loadGlbProp(url: string, targetHeight: number): Promise<THREE.Group | null> {
+  const gltf = await fetchGlb(url);
+  if (!gltf) return null;
+  const wrap = new THREE.Group();
+  const cloned = gltf.scene.clone(true);
+  normalizeModel(cloned, targetHeight);
+  wrap.add(cloned);
+  return wrap;
+}

@@ -7,6 +7,7 @@ import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
 import { CHAR_SCALE, FIT, buildCharacter, disposeRig, type CharacterId, type Rig } from "./characters";
+import { tryLoadCharacterGlb } from "./glb-loader";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
 import { onCobble } from "./access-details";
@@ -3377,8 +3378,12 @@ export class CampusScene {
     this.dressAvatar();
   }
 
-  // 고른 캐릭터와 옷에 맞춰 모델을 다시 만들어요
+  private avatarLoadSeq = 0;
+  private disposed = false;
+
+  // 고른 캐릭터와 옷에 맞춰 모델을 다시 만들어요. public/assets/models/characters/*.glb가 있으면 자동으로 갈아 끼워요.
   private dressAvatar() {
+    const seq = ++this.avatarLoadSeq;
     const wasSeated = this.seated !== null;
     this.backToChair();
     if (this.rig) {
@@ -3388,6 +3393,25 @@ export class CampusScene {
     this.rig = buildCharacter(this.character, this.outfit);
     this.avatar.add(this.rig.group);
     if (wasSeated) this.sitPose();
+
+    const charId = this.character;
+    const outfitId = this.outfit;
+    void tryLoadCharacterGlb(charId, outfitId).then((glbRig) => {
+      if (!glbRig) return;
+      if (this.disposed || seq !== this.avatarLoadSeq) {
+        disposeRig(glbRig);
+        return;
+      }
+      const seatedNow = this.seated !== null;
+      this.backToChair();
+      if (this.rig) {
+        this.avatar.remove(this.rig.group);
+        disposeRig(this.rig);
+      }
+      this.rig = glbRig;
+      this.avatar.add(this.rig.group);
+      if (seatedNow) this.sitPose();
+    });
   }
 
   private get onWheels() {
@@ -3488,6 +3512,8 @@ export class CampusScene {
   }
 
   dispose() {
+    this.disposed = true;
+    this.rig?.dispose?.();
     this.renderer.setAnimationLoop(null);
     const el = this.renderer.domElement;
     el.removeEventListener("pointerdown", this.onDown);
@@ -3888,23 +3914,27 @@ export class CampusScene {
     // 느려진 만큼 발걸음도 천천히
     this.stride += dt * (0.35 + 0.65 * this.pace);
     const st = this.stride;
-    if (this.onWheels) {
-      const push = walking && !this.reduced ? Math.sin(st * 6) * 0.16 : 0;
-      for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
-      wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
-    } else if (!this.seated) {
-      const swing = walking && !this.reduced ? Math.sin((st * 11) / FIT) * 0.55 : 0;
-      legs[0].rotation.x = swing;
-      legs[1].rotation.x = -swing;
-      shins[0].rotation.x = Math.max(0, -swing) * 0.9;
-      shins[1].rotation.x = Math.max(0, swing) * 0.9;
-      // 팔은 같은 쪽 다리와 반대로
-      if (arms.length) {
-        arms[0].rotation.x = swing * 0.8;
-        arms[1].rotation.x = -swing * 0.8;
+    if (this.rig.update) {
+      this.rig.update(dt, walking && !this.seated, this.reduced);
+    } else {
+      if (this.onWheels) {
+        const push = walking && !this.reduced ? Math.sin(st * 6) * 0.16 : 0;
+        for (const a of arms) a.rotation.x = push; // 팔걸이에 손을 얹은 자세에서 밀어요
+        wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
+      } else if (!this.seated && legs.length >= 2 && shins.length >= 2) {
+        const swing = walking && !this.reduced ? Math.sin((st * 11) / FIT) * 0.55 : 0;
+        legs[0].rotation.x = swing;
+        legs[1].rotation.x = -swing;
+        shins[0].rotation.x = Math.max(0, -swing) * 0.9;
+        shins[1].rotation.x = Math.max(0, swing) * 0.9;
+        // 팔은 같은 쪽 다리와 반대로
+        if (arms.length >= 2) {
+          arms[0].rotation.x = swing * 0.8;
+          arms[1].rotation.x = -swing * 0.8;
+        }
       }
+      body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin((st * 11) / FIT)) * 0.08 : 0;
     }
-    body.position.y = walking && !this.reduced && !this.onWheels ? Math.abs(Math.sin((st * 11) / FIT)) * 0.08 : 0;
     this.checkCaution(dt);
 
     const desired = this.avatar.position.clone().add(new THREE.Vector3(0, LOOK_Y, 0));

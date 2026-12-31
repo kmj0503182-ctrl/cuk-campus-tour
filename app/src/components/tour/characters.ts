@@ -28,6 +28,8 @@ export type Rig = {
   shins: THREE.Object3D[]; // 무릎 아래
   arms: THREE.Object3D[]; // 어깨 관절
   wheels: THREE.Object3D[]; // 휠체어 바퀴: 큰 바퀴, 앞바퀴 순서로 번갈아
+  update?: (dt: number, walking: boolean, reduced: boolean) => void; // GLB 등 자체 애니메이션 갱신
+  dispose?: () => void; // AnimationMixer 등 추가 자원 정리
 };
 
 const SHOE = "#EDEFF2";
@@ -653,13 +655,17 @@ export function buildCharacter(id: CharacterId, outfit: OutfitId | null, resting
 }
 
 export function disposeRig(rig: Rig) {
+  rig.dispose?.();
   rig.group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose();
     o.geometry.dispose();
-    const m = o.material as THREE.MeshStandardMaterial;
-    m.map?.dispose();
-    m.dispose();
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of mats) {
+      const m = mat as THREE.MeshStandardMaterial;
+      m.map?.dispose();
+      m.dispose();
+    }
   });
 }
 
