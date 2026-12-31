@@ -2475,6 +2475,7 @@ export class CampusScene {
     const b = this.benches[this.leftBench];
     if (!b) return;
     this.resting = this.rig.rest?.() ?? buildCharacter(this.character, this.outfit, true);
+    this.resting.group.visible = this.rig.group.visible; // 첫 모델을 불러오는 중이면 함께 숨겨요
     this.avatar.add(this.resting.group);
     this.rig.person.visible = false;
     const [x, z] = this.parkSpot(b);
@@ -3414,43 +3415,35 @@ export class CampusScene {
     this.scene.remove(this.meLabel);
     this.avatar.add(this.meLabel);
     this.labelList = this.labelList.filter((l) => l !== this.meLabel);
+    // 첫 모델을 불러오는 동안에는 예전 캐릭터가 비치지 않게 숨겨 둬요
+    this.rig = buildCharacter(this.character, this.outfit);
+    this.rig.group.visible = false;
+    this.avatar.add(this.rig.group);
     this.dressAvatar();
   }
 
   private avatarLoadSeq = 0;
   private disposed = false;
 
-  // 고른 캐릭터와 옷에 맞춰 모델을 다시 만들어요. public/assets/models/characters/*.glb가 있으면 자동으로 갈아 끼워요.
+  // 고른 캐릭터와 옷에 맞는 모델(.glb)로 갈아 끼워요. 다 불러올 때까지는 지금 모습을 그대로 두고,
+  // 파일이 없거나 못 불러왔을 때만 코드로 만든 캐릭터를 써요.
   private dressAvatar() {
     const seq = ++this.avatarLoadSeq;
-    const wasSeated = this.seated !== null;
-    this.backToChair();
-    if (this.rig) {
-      this.avatar.remove(this.rig.group);
-      disposeRig(this.rig);
-    }
-    this.rig = buildCharacter(this.character, this.outfit);
-    this.avatar.add(this.rig.group);
-    if (wasSeated) this.sitPose();
-
-    const charId = this.character;
-    const outfitId = this.outfit;
-    void tryLoadCharacterGlb(charId, outfitId).then((glbRig) => {
-      if (!glbRig) return;
-      if (this.disposed || seq !== this.avatarLoadSeq) {
-        disposeRig(glbRig);
-        return;
-      }
-      const seatedNow = this.seated !== null;
-      this.backToChair();
-      if (this.rig) {
+    const [id, outfit] = [this.character, this.outfit];
+    void tryLoadCharacterGlb(id, outfit)
+      .catch(() => null)
+      .then((glbRig) => {
+        if (this.disposed || seq !== this.avatarLoadSeq) {
+          if (glbRig) disposeRig(glbRig);
+          return;
+        }
+        this.backToChair();
         this.avatar.remove(this.rig.group);
         disposeRig(this.rig);
-      }
-      this.rig = glbRig;
-      this.avatar.add(this.rig.group);
-      if (seatedNow) this.sitPose();
-    });
+        this.rig = glbRig ?? buildCharacter(id, outfit);
+        this.avatar.add(this.rig.group);
+        if (this.seated) this.sitPose();
+      });
   }
 
   private get onWheels() {

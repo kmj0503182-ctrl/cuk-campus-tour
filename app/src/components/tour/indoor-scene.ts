@@ -51,6 +51,7 @@ export class IndoorScene {
   private rolled = 0;
   private leaving = false;
   private wheels: boolean;
+  private rigReady = false; // 보여 줄 캐릭터 모델이 정해졌는지
   private shade: THREE.Mesh; // 발밑 그림자
   private beds: { x: number; z: number; head: 1 | -1; stand: V2; box: Box }[] = [];
   private bedMeshes: THREE.Mesh[] = [];
@@ -96,24 +97,29 @@ export class IndoorScene {
 
     this.rig = buildCharacter(opts.character, opts.outfit);
     this.rig.group.scale.setScalar(PERSON);
+    this.rig.group.visible = false; // 모델을 불러오는 동안에는 예전 캐릭터가 비치지 않게 숨겨 둬요
     const shade = this.shade = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: "#3A2F25", transparent: true, opacity: 0.2, depthWrite: false }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
     this.avatar.add(this.rig.group, shade);
-    void tryLoadCharacterGlb(opts.character, opts.outfit).then((glbRig) => {
-      if (!glbRig) return;
-      if (this.disposed) {
-        disposeRig(glbRig);
-        return;
-      }
-      glbRig.group.scale.setScalar(PERSON);
-      const wasLying = this.lying !== null;
-      if (wasLying) this.getUp();
-      this.avatar.remove(this.rig.group);
-      disposeRig(this.rig);
-      this.rig = glbRig;
-      this.avatar.add(this.rig.group);
-    });
+    void tryLoadCharacterGlb(opts.character, opts.outfit)
+      .catch(() => null)
+      .then((glbRig) => {
+        if (this.disposed) {
+          if (glbRig) disposeRig(glbRig);
+          return;
+        }
+        this.rigReady = true;
+        if (!glbRig) {
+          this.rig.group.visible = true; // 모델이 없을 때만 코드로 만든 캐릭터를 써요
+          return;
+        }
+        glbRig.group.scale.setScalar(PERSON);
+        this.avatar.remove(this.rig.group);
+        disposeRig(this.rig);
+        this.rig = glbRig;
+        this.avatar.add(this.rig.group);
+      });
     const start = this.at(plan.start);
     this.avatar.position.set(start.x, 0, start.z);
     this.avatar.rotation.y = Math.PI; // 안쪽을 보고 서요
@@ -558,6 +564,7 @@ export class IndoorScene {
   }
 
   private lieOn(i: number) {
+    if (!this.rigReady) return;
     const b = this.beds[i];
     this.bedGoal = -1;
     this.leftBed = i;
@@ -590,7 +597,8 @@ export class IndoorScene {
     this.avatar.add(this.rig.group);
     this.rig.group.position.set(0, 0, 0);
     this.rig.group.rotation.y = 0;
-    this.rig.group.visible = this.rig.person.visible = this.shade.visible = true;
+    this.rig.group.visible = this.rigReady;
+    this.rig.person.visible = this.shade.visible = true;
     const { head, stand } = this.beds[this.leftBed];
     this.avatar.position.set(stand.x, 0, stand.z);
     this.avatar.rotation.y = (head * Math.PI) / 2; // 통로 쪽을 봐요
