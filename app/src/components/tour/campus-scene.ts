@@ -24,7 +24,7 @@ import { LabelFit } from "./label-fit";
 import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, WALK_CUT, fieldPt, fieldWalkClear, fieldWalkY } from "./field-details";
-import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
+import { HILL_TREES_CLEAR, hillPathClear, onYardSlope } from "./maria-hill";
 import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, barrierArmY, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
 import { PILOTI_CUT, onPiloti } from "./cafes";
 import { rotcLotClear } from "./rotc-lot";
@@ -2226,7 +2226,7 @@ export class CampusScene {
   private isYellow(x: number, z: number) {
     const lot = lotSteep(x, z);
     if (lot !== null) return lot;
-    if (onSteepRoad(x, z) || steepWalk(x, z)) return true;
+    if (onSteepRoad(x, z) || steepWalk(x, z) || onYardSlope(x, z)) return true;
     if (!this.yellow) return false;
     const { min, max } = GEO.ground;
     const { data, w, h } = this.yellow;

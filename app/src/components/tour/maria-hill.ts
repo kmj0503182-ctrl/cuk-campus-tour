@@ -17,6 +17,14 @@ export const HILL_TREES_CLEAR: Pt[] = [[-5, 4], [0.2, 2.5], [4, -3], [6, -5.6], 
 // 다솜길에서 니콜스관 앞마당으로 내려가는 벽돌 길의 가운데 줄. 아래쪽은 사진 4026, 휘는 모양은 사용자가 그려 준 선(2026-12-30)
 export const YARD_PATH: Pt[] = [[-7.25, -11.4], [-6.1, -9.25], [-4.85, -6.9], [-3.9, -5.3], [-2.75, -3.5], [-1.45, -1.1], [-0.95, 1], [-0.95, 3.2], [-1.2, 4.75]];
 const PATH_HALF = 0.75;
+// 벽돌 계단 아래 비탈길은 새 학교 지도(2026-11-30)에서 노란 급경사로예요 (사용자 요청 2026-12-31)
+export const onYardSlope = (x: number, z: number) =>
+  z > -4.7 && z < 4.9 && YARD_PATH.some(([bx, bz], i) => {
+    if (!i) return false;
+    const [ax, az] = YARD_PATH[i - 1];
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < PATH_HALF + 0.1;
+  });
 // 벽돌 계단이 끝나는 곳에서 갈라지는 두 번째 길: 니콜스관 벽 아래 필로티 통로로 내려가요 (사진 4270, 자리는 어림 2026-12-30)
 const PILOTI = { z: -2.5, half: 0.62, way: [[-5.3, -3.55], [-7.2, -2.75], [-9.25, -2.5]] as Pt[] };
 
@@ -172,7 +180,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       }
       return g;
     };
-    // 다솜길 쪽 위 절반은 노란 줄을 그은 벽돌 계단, 그 아래는 회색 보도블록 비탈길 (4269~4274). 단 수는 땅 높이에 맞춘 어림이에요
+    // 다솜길 쪽 위 절반은 노란 줄을 그은 벽돌 계단, 그 아래는 보도블록 비탈길(노란 급경사로 색) (4269~4274). 단 수는 땅 높이에 맞춘 어림이에요
     const STEPS = 0.44; // 계단이 끝나는 자리(길 전체에서)
     const spot = (u: number, o: number): Pt => {
       const [p, d] = [line.getPointAt(u), line.getTangentAt(u)];
@@ -280,10 +288,10 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       kit.box(f, "#3A3536", u - 0.72, y + 0.2, 0.14, 0.85, 0.32, 0.08);
       ctx.label("니콜스관 벽 아래 통로로 내려가는 길", new THREE.Vector3(...([at(long * 0.7, 0)].map(([x, z]) => [x, ground(x, z) + 1.7, z])[0] as [number, number, number])));
     }
-    const grayBlock = pattern(256, (c) => {
-      c.fillStyle = "#6E6A62";
+    const slopeBlock = pattern(256, (c) => {
+      c.fillStyle = "#DDB232";
       c.fillRect(0, 0, 256, 256);
-      const tone = ["#8F8A80", "#99948A", "#87827A", "#948C80"];
+      const tone = ["#F8D04C", "#F5CB44", "#FAD45A", "#F6CD48"];
       for (let j = 0; j < 8; j++)
         for (let i = 0; i < 4; i++) {
           c.fillStyle = tone[Math.floor(rand(i * 3 + j * 17 + 5) * tone.length)];
@@ -293,8 +301,8 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
           c.fill();
         }
     });
-    paved(grayBlock, 1, ribbon(-PATH_HALF, PATH_HALF, 0.13, STEPS), false);
-    // 길을 가로지르는 배수구 턱의 노란 줄 (4274)
+    paved(slopeBlock, 1, ribbon(-PATH_HALF, PATH_HALF, 0.13, STEPS), false);
+    // 길을 가로지르는 배수구 턱 (4274). 바닥이 노란색이라 줄은 회색으로 둬요
     {
       const g = new THREE.PlaneGeometry(1, 1, 6, 1);
       const pos = g.attributes.position;
@@ -303,7 +311,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         pos.setXYZ(i, x, ground(x, z) + 0.15, z);
       }
       g.computeVertexNormals();
-      const line = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#D9B23A", side: THREE.DoubleSide }));
+      const line = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: "#8E887C", side: THREE.DoubleSide }));
       ctx.scene.add(line);
     }
     const curb = new THREE.MeshStandardMaterial({ color: "#CFCBC1", roughness: 0.95, side: THREE.DoubleSide });
