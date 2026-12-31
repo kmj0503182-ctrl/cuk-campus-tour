@@ -291,6 +291,8 @@ export function frontPoint(b: Building): THREE.Vector3 {
 
 // 캐릭터를 볼 때 카메라가 바라보는 높이(발에서). 키를 1.7m로 보면 1.8m, 머리 바로 위예요
 const LOOK_Y = (1.8 / 1.7) * CHAR_HEIGHT * CHAR_SCALE;
+// 최대로 당기면 캐릭터 몸 가운데가 화면 가운데에 와요
+const CLOSE_UP = { near: OUTDOOR.zoom.min, far: 12, drop: LOOK_Y - (CHAR_HEIGHT * CHAR_SCALE) / 2 };
 // 벤치 앉는 높이(칸)
 const SEAT_H = 0.4 * FIT;
 // 4인용 탁자: 상판 길이의 반, 가운데에서 의자까지 거리, 자리 사이 간격의 반
@@ -441,7 +443,7 @@ export class CampusScene {
     this.fit = new LabelFit(container, ".ct-brand, .ct-top-actions, .ct-nav-toggle, .ct-nav-list, .ct-tools button, .ct-legend, .ct-dock button, .ct-card, .ct-caution p, .ct-stick, .ct-foot");
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.5, 900);
-    this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 0.6, OUTDOOR, (from, to) => this.reach(from, to));
+    this.controls = new CameraRig(this.camera, this.renderer.domElement, this.reduced, (x, z) => terrainY(x, z) + 0.6, { ...OUTDOOR, close: CLOSE_UP }, (from, to) => this.reach(from, to));
 
     this.hemi = new THREE.HemisphereLight("#ffffff", "#A8D5A2", 1.6);
     this.scene.add(this.hemi);

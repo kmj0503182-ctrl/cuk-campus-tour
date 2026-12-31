@@ -6,6 +6,7 @@ export type RigRange = {
   tilt: { min: number; max: number }; // 수직에서 기운 각도(rad). 클수록 눕혀 봐요
   zoom: { min: number; max: number }; // 캐릭터까지의 거리
   ahead: number; // 거리의 이만큼 캐릭터 앞쪽(화면 안쪽)을 바라봐요
+  close?: { near: number; far: number; drop: number }; // near보다 가까우면 drop만큼 아래(몸 가운데)를 바로 봐요. far까지 서서히 바뀌어요
 };
 const DEG = Math.PI / 180;
 // 바깥: 수평에서 20°~55° 위. 지붕보다 건물 정면과 하늘이 보여요
@@ -129,8 +130,12 @@ export class CameraRig {
     const { turn, tilt, zoom } = this.now;
     const near = zoom * this.pull;
     this.eyeAt(this.target, { turn, tilt, zoom: near }, this.camera.position);
-    const ahead = near * this.range.ahead;
-    this.camera.lookAt(this.target.x - Math.sin(turn) * ahead, this.target.y, this.target.z - Math.cos(turn) * ahead);
+    // 가까이 당기면 캐릭터가 화면 아래로 밀리지 않게 몸 가운데를 바라봐요
+    const { close } = this.range;
+    const wide = close ? THREE.MathUtils.smoothstep(near, close.near, close.far) : 1;
+    const ahead = near * this.range.ahead * wide;
+    const y = this.target.y - (close ? close.drop * (1 - wide) : 0);
+    this.camera.lookAt(this.target.x - Math.sin(turn) * ahead, y, this.target.z - Math.cos(turn) * ahead);
   }
 
   // 벽이나 언덕에 막히지 않으려면 거리를 얼마나 줄여야 하는지(비율)
