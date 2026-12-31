@@ -23,7 +23,7 @@ import { snapFrame } from "./photo";
 import { SeeThrough, TriGrid } from "./see-through";
 import { FIELD, fieldPt, fieldWalkClear } from "./field-details";
 import { HILL_TREES_CLEAR, hillPathClear } from "./maria-hill";
-import { HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, brickMaterial, mariaBase, rampStage, underpassClear } from "./underpass";
+import { BARRIER_AT, BARRIER_LINE, HALL_AT, HALL_CEIL, RAMP_WAY, SOFFIT, brickBox, brickMaterial, buildBarrierArm, mariaBase, rampStage, underpassClear } from "./underpass";
 import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
 import { buildRoads, onSteepRoad } from "./roads";
@@ -348,6 +348,7 @@ export class CampusScene {
   private walkways: { pts: Pt[]; half: number; lift: number; liftTo?: number; tread?: number }[] = [];
   private platforms: { poly: Pt[]; lift: number; step?: boolean }[] = []; // 지면보다 조금 높은 바닥(벽돌 단)
   private flats: { poly: Pt[]; y: number | ((x: number, z: number) => number); step?: boolean }[] = []; // 높이가 일정한 바닥(단상, 운동장 스탠드 단)
+  private barrier!: THREE.Group; // 마리아관 앞 주차 차단기의 가로막대
   private standZones: Pt[][] = []; // 자동 길찾기가 지나가지 않는 스탠드
   private seasons!: Seasons;
   private events?: SeasonEvents; // 계절 볼거리(겨울 크리스마스 트리 등)
@@ -455,6 +456,8 @@ export class CampusScene {
     this.buildPhotoDetails();
     this.buildLandmarks();
     this.buildUnderpass();
+    this.barrier = buildBarrierArm(terrainY);
+    this.scene.add(this.barrier);
     buildFacades({
       scene: this.scene,
       post: (x, z, r) => this.addPost(x, z, r),
@@ -2288,6 +2291,11 @@ export class CampusScene {
     this.queue = [];
     this.pending = null;
     this.character = id;
+    // 차단기는 휠체어만 지나가서, 갈 수 있는 자리를 다시 재요
+    this.walkGrid = null;
+    this.midGrid.clear();
+    const at = this.avatar.position;
+    if (this.atBarrier(at.x, at.z)) at.x = BARRIER_AT[0] + 0.6;
     this.dressAvatar();
   }
 
@@ -3673,10 +3681,15 @@ export class CampusScene {
     return x >= b[0] - gap && x <= b[1] + gap && z >= b[2] - gap && z <= b[3] + gap;
   }
 
+  // 내려온 차단기. 휠체어를 이용하는 학생은 리모컨으로 열고 지나가요
+  private atBarrier(x: number, z: number) {
+    return !this.onWheels && this.near(BARRIER_LINE, x, z, 0.3) && (inside(BARRIER_LINE, x, z) || edgeDist(BARRIER_LINE, x, z) < 0.3);
+  }
+
   private blocked(x: number, z: number) {
     const { min, max } = GEO.ground;
     if (x < min[0] + 1 || x > max[0] - 1 || z < min[1] + 1 || z > max[1] - 1) return true;
-    if (this.atPost(x, z) || this.railed(x, z) || this.events?.hit(x, z)) return true;
+    if (this.atPost(x, z) || this.railed(x, z) || this.atBarrier(x, z) || this.events?.hit(x, z)) return true;
     const hit = (p: Pt[], gap: number) => this.near(p, x, z, gap) && (inside(p, x, z) || edgeDist(p, x, z) < gap);
     return this.solids.some((p) => hit(p, 0.45)) || this.props.some((p) => hit(p, 0.3));
   }
@@ -3859,6 +3872,11 @@ export class CampusScene {
 
     this.seasons.update(dt, this.controls.target);
     this.events?.update(t);
+    {
+      const p = this.avatar.position;
+      const open = this.onWheels && Math.hypot(p.x - BARRIER_AT[0], p.z - BARRIER_AT[1]) < 3 ? -1.4 : 0;
+      this.barrier.rotation.x += (open - this.barrier.rotation.x) * (this.reduced ? 1 : Math.min(1, dt * 7));
+    }
     this.cats.update(dt, t, this.avatar.position);
     // 시점을 돌리는 동안에는 이름표와 비침 효과를 새로 켜거나 끄지 않아요
     const turning = !this.fp && this.controls.moving;

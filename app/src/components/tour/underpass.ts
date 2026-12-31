@@ -31,8 +31,35 @@ export const underpassClear = (x: number, z: number) => x > -16.5 && x < -2.2 &&
 // 다리 밑 천장: 차가 다니는 쪽은 높고(road), 니콜스관 쪽 보행로는 한 층 높이로 낮아요(walk). 다리 바닥(두 층 높이)에서 잰 값
 export const SOFFIT = { road: 0.57, walk: -0.1, split: 11.64 };
 
-// 길 쪽 벽돌 단은 통로 앞에서 길과 거의 같은 높이이고, 동쪽으로 갈수록 두 단으로 높아져요 (4296 → 4027)
-const terraceLift = (x: number) => 0.035 + 0.165 * Math.min(1, Math.max(0, (x + 9.8) / 4.5));
+// 니콜스관 앞 벽돌 단은 길과 통로보다 붉은 벽돌 계단 두 칸만큼 높아요 (사진 4027·4296, 사용자 확인 2026-12-31)
+const TERRACE = 0.2;
+const WALK = 0.034; // 통로 보도블록 두께
+
+// 마리아관 앞 보도: 차도 쪽에 낮은 돌 턱이 있고, 벽돌 기둥 옆에 놓인 나무 경사판으로 오르내려요 (4176, 사용자 확인)
+const CURB = { z: 14.72, board: [-12.78, -11.32] as Pt, reach: 0.38 };
+// 보도 높이. 동쪽은 붉은 보행로와 같은 높이로 이어져요
+const paveLift = (x: number) => 0.07 - 0.036 * Math.min(1, Math.max(0, (x + 10.3) / 0.7));
+
+// 주차 차단기 가로막대: at에서 z 방향으로 to까지. 휠체어를 이용하는 학생은 리모컨으로 열고 지나가요 (사용자 확인)
+const BARRIER = { x: -8.68, z: 14.6, from: 14.72, to: 16.72 };
+export const BARRIER_LINE: Pt[] = [[BARRIER.x - 0.03, BARRIER.from], [BARRIER.x + 0.03, BARRIER.from], [BARRIER.x + 0.03, 16.85], [BARRIER.x - 0.03, 16.85]];
+export const BARRIER_AT: Pt = [BARRIER.x, 15.8];
+// 여닫히는 가로막대. rotation.x가 음수면 올라가요
+export function buildBarrierArm(ground: (x: number, z: number) => number) {
+  const arm = new THREE.Group();
+  const len = BARRIER.to - BARRIER.from;
+  const bar = (hex: string, w: number, h: number) => {
+    const g = new THREE.BoxGeometry(w, h, len);
+    g.translate(0, 0, len / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.6 }));
+    m.castShadow = true;
+    arm.add(m);
+  };
+  bar("#F4F5F5", 0.05, 0.07);
+  bar("#C8443C", 0.056, 0.022);
+  arm.position.set(BARRIER.x, ground(BARRIER.x, BARRIER.z) + 0.815, BARRIER.from);
+  return arm;
+}
 
 // 벽돌 무늬: 상자 크기에 맞춰 줄눈이 이어지게 UV를 다시 매겨요
 export function brickBox(w: number, h: number, d: number, x: number, y: number, z: number) {
@@ -135,7 +162,7 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
   // ===== 니콜스관 앞 벽돌 단 =====
   {
     const { x: [t0, t1], z: [u0, u1] } = UNDERPASS.terrace;
-    pave([t0, t1, u0, u1], terraceLift);
+    pave([t0, t1, u0, u1], TERRACE);
     pave([-13.6, t0, 10.04, UNDERPASS.entrance.z[1]], 0.034); // 다리 밑 보행로까지 같은 보도블록
     platforms.push({ poly: rect(-13.6, t0, 10.04, UNDERPASS.entrance.z[1]), lift: 0.034 });
     // 길 쪽 두 단: 세워 쌓은 벽돌
@@ -143,32 +170,41 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
     const n = Math.round((t1 - t0) / w);
     for (let k = 0; k < n; k++) {
       const x = t0 + (k + 0.5) * w;
-      const L = terraceLift(x);
+      const L = TERRACE;
       const hex = ["#A84B38", "#B05440", "#9C4433", "#AD5D48"][Math.floor(rand(k * 3 + 1) * 4)];
       const y = ground(x, u1);
       cube(hex, x, y - 0.1, u1 + 0.02, w - 0.012, L + 0.106, 0.22);
-      cube(["#A04634", "#AA503C", "#95402F"][k % 3], x, y - 0.1, u1 + 0.24, w - 0.012, 0.1 + Math.max(0.028, L * 0.52), 0.2);
-      cube("#CDB7A8", x, y - 0.1, u1 + 0.13, w, 0.092 + Math.max(0.028, L * 0.52), 0.4); // 줄눈
+      cube(["#A04634", "#AA503C", "#95402F"][k % 3], x, y - 0.1, u1 + 0.24, w - 0.012, 0.1 + L * 0.52, 0.2);
+      cube("#CDB7A8", x, y - 0.1, u1 + 0.13, w, 0.092 + L * 0.52, 0.4); // 줄눈
     }
     flats.push(
-      { poly: rect(t0, t1, u0, u1 + 0.13), y: (x, z) => ground(x, z) + terraceLift(x), step: true },
-      { poly: rect(t0, t1, u1 + 0.13, u1 + 0.34), y: (x, z) => ground(x, z) + Math.max(0.028, terraceLift(x) * 0.52), step: true },
+      { poly: rect(t0, t1, u0, u1 + 0.13), y: (x, z) => ground(x, z) + TERRACE, step: true },
+      { poly: rect(t0, t1, u1 + 0.13, u1 + 0.34), y: (x, z) => ground(x, z) + TERRACE * 0.52, step: true },
+      { poly: rect(t0 - 0.13, t0, 10.27, u1), y: (x, z) => ground(x, z) + TERRACE, step: true },
+      { poly: rect(t0 - 0.36, t0 - 0.13, 10.27, u1), y: (x, z) => ground(x, z) + (TERRACE + WALK) / 2, step: true },
     );
-    // 보행로와 만나는 자리의 벽돌 띠
-    for (let z = u0 + 0.7; z < u1; z += w) cube(["#A84B38", "#9C4433", "#B05440"][Math.round(z * 10) % 3], t0, ground(t0, z) - 0.1, z, 0.22, 0.145, w - 0.012);
+    // 통로로 내려가는 붉은 벽돌 계단 두 칸 (4296)
+    for (let z = 10.33; z < 11.18; z += w) {
+      const y = ground(t0, z) - 0.1;
+      const k = Math.round(z / w);
+      cube(["#A84B38", "#B05440", "#9C4433", "#AD5D48"][k % 4], t0 - 0.02, y, z, 0.22, TERRACE + 0.106, w - 0.012);
+      cube(["#A04634", "#AA503C", "#95402F"][k % 3], t0 - 0.25, y, z, 0.22, 0.1 + (TERRACE + WALK) / 2, w - 0.012);
+      cube("#CDB7A8", t0 - 0.15, y, z, 0.4, 0.092 + (TERRACE + WALK) / 2, w);
+    }
+    ctx.label("니콜스관 앞 벽돌 계단 두 칸 · 휠체어 진입 불가", new THREE.Vector3(t0 - 0.1, ground(t0, 10.8) + 1.7, 10.8));
     // 니콜스관 쪽 낮은 벽돌담
     for (let x = t0 + 0.45; x < t1 - 0.01; x += 0.6) {
       const m = Math.min(x + 0.3, t1 - 0.3);
       const y = ground(m, u0);
-      wall(0.61, 0.47, 0.16, m, y - 0.05, u0 + 0.02);
-      cube("#8E3F2D", m, y + 0.42, u0 + 0.02, 0.61, 0.05, 0.2);
+      wall(0.61, 0.57, 0.16, m, y - 0.05, u0 + 0.02);
+      cube("#8E3F2D", m, y + 0.52, u0 + 0.02, 0.61, 0.05, 0.2);
     }
     block(t0 + 0.45, t1, u0 - 0.05, u0 + 0.1);
     cube("#A34B36", t1, ground(t1, u0) - 0.06, (u0 + u1) / 2, 0.08, 0.26, u1 - u0);
     // 보행로 들머리의 돌 화단: 이끼 낀 돌 몸통에 두꺼운 덮개
     const by = ground(-9.75, 10.05);
-    cube("#8B908A", -9.75, by - 0.1, 10.02, 0.85, 0.46, 0.5);
-    cube("#A3A79C", -9.75, by + 0.36, 10.02, 0.95, 0.09, 0.6);
+    cube("#8B908A", -9.75, by - 0.1, 10.02, 0.85, 0.6, 0.5);
+    cube("#A3A79C", -9.75, by + 0.5, 10.02, 0.95, 0.09, 0.6);
     block(-10.2, -9.3, 9.75, 10.3);
     flush(null);
   }
@@ -215,12 +251,42 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
     for (const z of [edge + 0.02]) slab(ex - rail, 0.16, 0.2, (ex + rail) / 2, ceil - 0.2, z);
     for (const x of [-12]) slab(0.2, 0.16, dz - 14.9, x, ceil - 0.2, (dz + 14.9) / 2);
     // 길 높이의 보도블록, 세 단 오르는 돌계단, 참
-    pave([rail, eastWall(15.4), 14.72, foot], 0.034);
-    platforms.push({ poly: rect(rail, eastWall(15.4) + 0.1, 14.72, foot), lift: 0.034 });
+    pave([rail, eastWall(15.4), CURB.z, foot], paveLift);
+    {
+      // 차도 쪽 낮은 돌 턱과 나무 경사판
+      const [b0, b1] = CURB.board;
+      for (let x = rail; x < b0 - 0.05; x += 0.5) {
+        const w = Math.min(0.5, b0 - x);
+        const m = x + w / 2;
+        cube(["#9D9A91", "#A6A39A"][Math.round(x * 2) & 1], m, ground(m, CURB.z) - 0.1, CURB.z, w - 0.012, 0.104 + paveLift(m), 0.12);
+      }
+      const plank = (a: number, b: number) => {
+        const n = 4;
+        const d = CURB.reach / n;
+        for (let k = 0; k < n; k++) {
+          const g = new THREE.BoxGeometry(b - a, 0.03, d - 0.008);
+          const p = g.attributes.position;
+          for (let i = 0; i < p.count; i++) {
+            const z = p.getZ(i) + CURB.z - CURB.reach + d * (k + 0.5);
+            const x = p.getX(i) + (a + b) / 2;
+            const u = (z - CURB.z + CURB.reach) / CURB.reach;
+            p.setXYZ(i, x, ground(x, z) + 0.03 + (paveLift(x) - 0.026) * u + p.getY(i) - 0.011, z);
+          }
+          put(["#B59A73", "#BFA47C", "#AC916B", "#B99E77"][k], g);
+        }
+      };
+      plank(b0, b1);
+      plank(-10.77, -10.25);
+      flats.push(
+        { poly: rect(b0, b1, CURB.z - CURB.reach, CURB.z), y: (x, z) => ground(x, z) + 0.03 + ((paveLift(x) - 0.03) * (z - CURB.z + CURB.reach)) / CURB.reach },
+        { poly: rect(rail - 0.1, b0, CURB.z - 0.13, CURB.z + 0.13), y: (x, z) => ground(x, z) + (z < CURB.z ? 0.026 : paveLift(x)), step: true },
+        { poly: rect(rail, eastWall(15.4) + 0.1, CURB.z, foot), y: (x, z) => ground(x, z) + paveLift(x) },
+      );
+    }
     const lx = -9.72; // 계단 동쪽 끝
     const run = (edge - foot) / 3;
     const rise = (x: number, z: number, k: number) => {
-      const g = ground(x, z) + 0.034;
+      const g = ground(x, z) + paveLift(x);
       return g + ((Y - g) * k) / 4;
     };
     const n = 10;
@@ -243,7 +309,7 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
     for (let x = rail + 0.6; x < ex; x += 0.6) cube("#96968F", x, Y - 0.01, (dz + edge) / 2, 0.015, 0.012, dz - edge);
     // 노란 점형블록: 계단 위와 아래
     cube("#E0A93A", (lx + rail) / 2 + 0.6, Y, edge + 0.22, lx - rail - 1.6, 0.014, 0.18);
-    for (let x = -14.4; x < -10.2; x += 0.6) cube("#E0A93A", x + 0.3, ground(x + 0.3, 15.72) + 0.034, 15.72, 0.61, 0.014, 0.18);
+    for (let x = -14.4; x < -10.2; x += 0.6) cube("#E0A93A", x + 0.3, ground(x + 0.3, 15.72) + paveLift(x + 0.3), 15.72, 0.61, 0.014, 0.18);
     flats.push(
       { poly: rect(rail, ex + 0.05, edge, dz), y: () => Y },
       ...[0, 1, 2].map((k) => ({ poly: rect(rail, lx, foot + run * k, foot + run * (k + 1)), y: (x: number) => rise(x, foot, k + 1), step: true })),
@@ -340,9 +406,9 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
   // ===== 통행 막음: 고깔과 줄무늬 막대, 쇠사슬, '오토바이 통행금지' 판, 주차 차단기 (4296·4297) =====
   {
     const cx = x1 + 0.55;
-    const cones = [13.95, 13.25, 12.6, 11.85];
-    const cone = (x: number, z: number) => {
-      const y = ground(x, z) + 0.024;
+    const cones = [13.95, 13.35, 12.75, 12.21];
+    const cone = (x: number, z: number, lift = 0.024) => {
+      const y = ground(x, z) + lift;
       cube("#C9472A", x, y, z, 0.32, 0.035, 0.32);
       const g = new THREE.CylinderGeometry(0.03, 0.12, 0.62, 12);
       g.translate(x, y + 0.33, z);
@@ -354,8 +420,8 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
       }
     };
     for (const z of cones) cone(cx, z);
-    cone(x1 + 0.32, 11.05);
-    block(x1 + 0.17, x1 + 0.47, 10.98, 11.12);
+    cone(x1 + 0.17, 11.08, TERRACE);
+    block(x1 + 0.1, x1 + 0.25, 11.15, 11.25);
     for (const [a, b] of [[cones[0], cones[1]], [cones[2], cones[3]]]) {
       const n = 8;
       for (let k = 0; k < n; k++) {
@@ -373,7 +439,7 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
       return p;
     });
     put("#8E9499", new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.013, 5));
-    block(cx - 0.15, cx + 0.15, 11.78, 14.3);
+    block(cx - 0.15, cx + 0.15, 12.1, 14.3);
 
     // 세로 글씨 파란 판: 하나는 벽돌 기둥에 기대 있고, 하나는 고깔 사이에 서 있어요
     const c = document.createElement("canvas");
@@ -400,11 +466,11 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
       ctx.scene.add(o);
     };
     board(x1 + 0.2, ground(x1, 14.45) + 0.02, 14.5, 0.16, 0.12);
-    board(cx + 0.02, ground(cx, 12.93) + 0.12, 12.93, 0, 0);
-    cube("#8B9299", cx, ground(cx, 12.93), 12.93, 0.04, 0.2, 0.04);
+    board(cx + 0.02, ground(cx, 13.05) + 0.12, 13.05, 0, 0);
+    cube("#8B9299", cx, ground(cx, 13.05), 13.05, 0.04, 0.2, 0.04);
 
-    // 주차 차단기: 흰 몸통, 검은 띠, 짧은 가로막대와 받침대
-    const [gx, gz] = [x1 + 1.05, 14.6];
+    // 주차 차단기: 흰 몸통, 검은 띠, 가로막대 받침대. 여닫히는 막대는 buildBarrierArm
+    const [gx, gz] = [BARRIER.x - 0.02, BARRIER.z];
     const gy = ground(gx, gz) + 0.02;
     cube("#A5A29A", gx, gy - 0.05, gz, 0.36, 0.14, 0.36);
     cube("#22262A", gx, gy + 0.09, gz, 0.29, 0.06, 0.29);
@@ -412,10 +478,10 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
     cube("#22262A", gx, gy + 0.85, gz, 0.31, 0.11, 0.31);
     const gf = frame([gx + 0.15, gz - 0.15], [gx + 0.15, gz + 0.15], [1, 0]);
     [..."GATE PARKING"].forEach((ch, i) => ch !== " " && sign(gf, ch, 0.15, gy + 0.8 - i * 0.052, 0.005, 0.07, "#23272C"));
-    cube("#F4F5F5", gx + 0.02, gy + 0.76, gz + 0.5, 0.05, 0.07, 0.72);
-    cube("#C8443C", gx + 0.05, gy + 0.785, gz + 0.5, 0.004, 0.02, 0.72);
-    cube("#1F2224", gx + 0.02, gy, gz + 0.78, 0.045, 0.86, 0.045);
-    cube("#1F2224", gx + 0.02, gy + 0.72, gz + 0.78, 0.09, 0.15, 0.1);
+    cube("#1F2224", gx + 0.02, gy, gz + 0.78, 0.045, 0.74, 0.045);
+    cube("#1F2224", gx + 0.02, gy + 0.68, gz + 0.78, 0.1, 0.07, 0.1);
+    for (const s of [-1, 1]) cube("#1F2224", gx + 0.02 + s * 0.045, gy + 0.72, gz + 0.78, 0.015, 0.13, 0.1);
+    ctx.label("주차 차단기 · 휠체어 이용 학생은 리모컨으로 열고 통과", new THREE.Vector3(gx, gy + 1.75, gz + 0.6));
     cube("#1F2224", gx + 0.02, gy, gz + 0.78, 0.16, 0.02, 0.16);
     block(gx - 0.17, gx + 0.17, gz - 0.17, gz + 0.8);
     flush(null);
