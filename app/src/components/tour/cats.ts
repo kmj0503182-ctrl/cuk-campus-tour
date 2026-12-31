@@ -26,7 +26,7 @@ export const SPOTS: Record<string, [x: number, z: number, next: string[]]> = {
 };
 const NOOKS = ["westNook", "alleyNook"];
 
-const SCALE = 0.36;
+const SCALE = 0.28; // 캐릭터와 같은 비율로 줄여요
 const APART = 1.1; // 두 고양이가 지나는 길 사이의 가장 가까운 거리
 const FAR = 12; // 구석에서 사라지고 나타나는 것은 캐릭터가 이보다 멀 때만
 const NOTICE = 1.6; // 이만큼 다가가면 앉아서 바라봐요

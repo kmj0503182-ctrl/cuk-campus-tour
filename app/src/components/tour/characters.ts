@@ -9,7 +9,10 @@ import { OUTFITS, bodyTexture, canvasTexture } from "./outfits";
 import type { OutfitId } from "../../lib/departments";
 
 export type CharacterId = "short" | "long" | "wheel";
-export const CHAR_SCALE = 0.54;
+// 차와 길에 견줘 사람과 문이 너무 커 보여서 0.54에서 22% 줄였어요(사용자 확인, 2026-12-31)
+export const CHAR_SCALE = 0.42;
+// 0.54일 때 맞춘 치수(의자·탁자·가로등·시점 거리)를 지금 크기로 바꾸는 비율
+export const FIT = CHAR_SCALE / 0.54;
 
 export const CHARACTERS: { id: CharacterId; color: string; hair: string }[] = [
   { id: "short", color: "#2F9E62", hair: "#3B2A22" },

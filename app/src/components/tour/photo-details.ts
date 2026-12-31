@@ -204,7 +204,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const ey = ground(ex, ez);
     box(e, "#F0EFEA", eu, ey - 0.1, 0.03, 1.5, F * 2, 0.12);
     door(e, eu, ey, 0.1, 1.1, 2, "#8E959A");
-    box(e, "#E9E8E2", eu, ey + 1.95, 0.35, 1.7, 0.07, 0.7);
+    box(e, "#E9E8E2", eu, ey + DOOR_H + 0.1, 0.35, 1.7, 0.07, 0.7);
     flush("nichols");
   }
 
@@ -254,7 +254,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     sign(f, "8 밤비노관", nu, top + 0.22, -0.17, 0.42, "#E3E5EA");
     // 문과 그 위 노출 콘크리트 처마, 왼쪽 기둥벽
     door(f, 0.95, D, -0.28, 1.2, 2, "#7F9A95");
-    box(f, "#D8D5CB", 0.95, D + 1.95, 0.1, 1.75, 0.14, 1);
+    box(f, "#D8D5CB", 0.95, D + DOOR_H + 0.1, 0.1, 1.75, 0.14, 1);
     box(f, "#B9B5AA", 0.08, D - 0.4, 0.1, 0.22, top - D + 0.5, 1);
     solid(f, 0, 0.2, -0.3, 0.6);
     // 벽을 따라 옥상으로 오르는 계단
@@ -360,7 +360,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     const du = w.u(-9.5, 16.35);
     const dy = ground(-9.2, 16.35) + L;
     door(w, du, dy, 0.03, 1.15, 2, "#A9AFB3");
-    box(w, "#EDEBE4", du, dy + 1.88, 0.3, 1.6, 0.14, 0.6);
+    box(w, "#EDEBE4", du, dy + DOOR_H + 0.03, 0.3, 1.6, 0.14, 0.6);
     // 전 층 유리 계단실
     const gu = w.u(-9.2, 19.5);
     const gy = ground(-8.9, 19.5);

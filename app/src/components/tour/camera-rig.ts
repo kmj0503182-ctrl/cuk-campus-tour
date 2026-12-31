@@ -9,7 +9,7 @@ export type RigRange = {
 // 바깥: 높낮이는 위에서·비스듬히, 줌은 가까이·보통·전체
 const OUTDOOR: RigRange = {
   tilt: { min: 0.3, max: 1.12, stops: [0.4, 0.96] },
-  zoom: { min: 6, max: 140, stops: [16, 32, 80] },
+  zoom: { min: 5, max: 140, stops: [12.5, 25, 80] },
 };
 const LEAVE = 0.35; // 다음 단계까지의 거리에서 이만큼 움직이면 넘어가요(작을수록 잘 넘어가요)
 const TURN_SPEED = 0.8; // 화면 높이만큼 끌면 한 바퀴 × 이 값
