@@ -2522,16 +2522,20 @@ export class CampusScene {
     return this.walkGrid[i] === 1;
   }
 
-  // 이웃한 두 격자점 사이(반 칸)도 막히지 않았는지
-  private midFree(c2: number, r2: number) {
-    const k = r2 * 4096 + c2;
-    let ok = this.midGrid.get(k);
-    if (ok === undefined) {
-      const { min } = GEO.ground;
-      ok = !this.blocked(min[0] + c2 / 2, min[1] + r2 / 2);
-      this.midGrid.set(k, ok);
+  // 이웃한 두 격자점 사이도 막히지 않았는지. 대각선은 길어서 얇은 난간이 빠져나가지 않게 네 토막으로 나눠 봐요
+  private midFree(c: number, r: number, dc: number, dr: number) {
+    for (const q of dc && dr ? [2, 1, 3] : [2]) {
+      const [c4, r4] = [c * 4 + dc * q, r * 4 + dr * q];
+      const k = r4 * 4096 + c4;
+      let ok = this.midGrid.get(k);
+      if (ok === undefined) {
+        const { min } = GEO.ground;
+        ok = !this.blocked(min[0] + c4 / 4, min[1] + r4 / 4);
+        this.midGrid.set(k, ok);
+      }
+      if (!ok) return false;
     }
-    return ok;
+    return true;
   }
 
   private segmentOk(a: { x: number; z: number }, b: { x: number; z: number }) {
@@ -2695,7 +2699,7 @@ export class CampusScene {
           if (!dc && !dr) continue;
           const nc = c + dc;
           const nr = r + dr;
-          if (!this.cellFree(nc, nr) || avoidCell(nc, nr) || !this.midFree(c + nc, r + nr)) continue;
+          if (!this.cellFree(nc, nr) || avoidCell(nc, nr) || !this.midFree(c, r, dc, dr)) continue;
           const step = Math.hypot(dc, dr);
           const y1 = yAt(nc, nr);
           if (Math.abs(y1 - y0) / step >= 0.8 * ELEV_SCALE) continue;

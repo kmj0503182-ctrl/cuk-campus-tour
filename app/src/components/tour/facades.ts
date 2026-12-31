@@ -953,8 +953,9 @@ export function buildFacades(ctx: FacadeContext) {
     const n = 22;
     const lay = (x: number, z: number) => sidePathY(x, z, ground);
     const HALF = 0.88;
+    const RAIL0 = 0.2; // 난간이 시작되는 곳. 길 옆면이 땅보다 높아서, 길 끝까지 이어야 휠체어가 옆으로 들어오다 턱에 걸리지 않아요
     for (let k = 0; k < n; k++) {
-      const [t0, t1] = [1 + ((len - 1) * k) / n, 1 + ((len - 1) * (k + 1)) / n];
+      const [t0, t1] = [RAIL0 + ((len - RAIL0) * k) / n, RAIL0 + ((len - RAIL0) * (k + 1)) / n];
       const bar = (hex: string, o: number, y: number, h: number, d: number) => {
         const [p, q] = [side(t0, o), side(t1, o)];
         const [yp, yq] = [lay(...p) + y, lay(...q) + y];
@@ -996,7 +997,7 @@ export function buildFacades(ctx: FacadeContext) {
       }
       ctx.flats.push({ poly: [side(0, -HALF), side(0, HALF), side(end, HALF), side(end, -HALF)], y: lay });
     }
-    ctx.props.push([side(1, 0.92), side(len, 0.92), side(len, 0.98), side(1, 0.98)]);
+    ctx.props.push([side(RAIL0, 0.92), side(len, 0.92), side(len, 0.98), side(RAIL0, 0.98)]);
     flush("lot");
   }
   // 숲 바닥: 윤곽을 잘게 잘라 땅을 따라 깔아요

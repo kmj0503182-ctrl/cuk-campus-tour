@@ -426,7 +426,8 @@ export function buildAccessDetails(kit: FacadeKit) {
       for (let k = 0; k <= 4; k++) cube("#B7BDC1", a + ((b - a) * k) / 4, ground(a + ((b - a) * k) / 4, 13.2), 13.22, 0.04, 0.46, 0.04);
       block(a, b, 13.16, 13.28);
     }
-    for (const x of [-30.5, -27.2, -25.4, -23.6]) stopper(x, 13, "#EFC12D", 0.27);
+    // 블록은 데크 끝(z 13.32)에 붙여 둬요. 길 쪽으로 나오면 길찾기 격자(x -30.58, z 12.82)를 막아 휠체어가 성당 앞에 갇혀요
+    for (const x of [-30.5, -27.2, -25.4, -23.6]) stopper(x, 13.32, "#EFC12D", 0.27);
     ctx.label("안드레아관 1층 출입구 · 턱 없는 나무 데크", new THREE.Vector3(-28.7, y + 2.2, 13.4));
     // 니콜스관 벽 앞 단풍나무 화단
     const gap: Pt = [COUNSEL.x - COUNSEL.half, COUNSEL.x + COUNSEL.half]; // 학생생활상담소 쪽 출입구 앞마당 (photo-details.ts)
