@@ -861,6 +861,15 @@
 .ct-indoor-go { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 .ct-indoor-go button { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid #9fb3d6; border-radius: 12px; background: #fff; color: var(--ct-navy); cursor: pointer; }
 .ct-indoor-go button[aria-pressed="true"] { background: var(--ct-navy); border-color: var(--ct-navy); color: #fff; }
+/* 휴대폰: 안내판이 화면을 가리지 않게 글을 줄이고, 걸어갈 곳은 옆으로 미는 한 줄로 */
+@media (max-width: 480px), (max-height: 480px) {
+  .ct-indoor-info { padding: 10px 14px; border-radius: 18px; }
+  .ct-indoor-info strong { font-size: 0.98rem; }
+  .ct-indoor-info p { margin-top: 0; font-size: 0.88rem; line-height: 1.4; word-break: keep-all; }
+  .ct-indoor-go { flex-wrap: nowrap; gap: 6px; margin: 8px -14px 0; padding: 0 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .ct-indoor-go::-webkit-scrollbar { display: none; }
+  .ct-indoor-go button { padding: 0 12px; font-size: 0.88rem; white-space: nowrap; }
+}
 .ct-indoor :where(button, a, [tabindex]):focus-visible { outline: 3px solid #ffbf3c; outline-offset: -3px; }
 .ct-label--room { font-size: calc(14px * var(--ct-zoom, 1)); }
 .ct-label--closed { background: #6b6f7a; box-shadow: none; }
@@ -906,8 +915,6 @@
   .ct-foot { font-size: min(0.75rem, 4.4vw); }
   .ct-attrib { display: block; }
   .ct-foot-dot { display: none; }
-  .ct-indoor-go { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .ct-indoor-go button { padding: 4px 2px; text-wrap: balance; font-size: 0.92rem; line-height: 1.25; }
 }
 @media (max-width: 360px) {
   .ct-caution { right: 12px; }

@@ -64,6 +64,16 @@ export function IndoorDialog({
     };
   }, [plan, character, outfit, onExit]);
 
+  // 걸어갈 곳이 한 줄로 밀리는 휴대폰에서, 지금 있는 곳의 단추가 보이게 해요
+  const go = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = go.current;
+    const now = row?.querySelector<HTMLElement>(lying ? "button:last-child" : '[aria-pressed="true"]');
+    if (!row || !now) return;
+    const [a, b] = [row.getBoundingClientRect(), now.getBoundingClientRect()];
+    row.scrollBy({ left: b.left + b.width / 2 - a.left - a.width / 2 });
+  }, [roomId, lying, state]);
+
   useEffect(() => {
     if (state === "ready") scene.current?.setPaused(paused);
   }, [paused, state]);
@@ -106,7 +116,7 @@ export function IndoorDialog({
           <strong>{lying ? "간이 침대" : room?.name}</strong>
           <p>{lying ? `누워서 쉬는 중이에요. ${character === "wheel" ? "휠체어는 침대 옆에 세워 뒀어요. " : ""}다시 움직이면 일어나요.` : room?.note}</p>
         </div>
-        <div className="ct-indoor-go" role="group" aria-label="걸어갈 곳">
+        <div className="ct-indoor-go" ref={go} role="group" aria-label="걸어갈 곳">
           {plan.rooms
             .filter((r) => r.goTo)
             .map((r) => (
