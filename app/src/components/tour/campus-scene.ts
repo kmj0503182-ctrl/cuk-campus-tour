@@ -459,6 +459,8 @@ export class CampusScene {
     const sc = this.sun.shadow.camera;
     sc.left = -75; sc.right = 75; sc.top = 75; sc.bottom = -75; sc.near = 1; sc.far = 400;
     this.sun.shadow.bias = -0.0006;
+    // 그림자 지도 한 칸 크기만큼 띄워서, 바닥과 벽이 제 그림자로 줄무늬처럼 우글거리지 않게 해요
+    this.sun.shadow.normalBias = (sc.right - sc.left) / this.sun.shadow.mapSize.x + 0.01;
     this.scene.add(this.sun, this.sun.target);
 
     this.buildGround();
