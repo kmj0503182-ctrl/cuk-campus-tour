@@ -239,3 +239,12 @@ export function dressJacket(root: THREE.Object3D, outfit: OutfitId) {
     o.material = [skin, cloth(print), cloth(trim)];
   });
 }
+
+/** 휠체어 등받이 뒤에 보여 줄 등판 글자 */
+export function backTexture(outfit: OutfitId) {
+  return canvasTexture(1024, 768, (ctx) => {
+    ctx.translate(512, 90);
+    ctx.scale(1.4, 1.4);
+    OUTFITS[outfit].back(ctx);
+  });
+}

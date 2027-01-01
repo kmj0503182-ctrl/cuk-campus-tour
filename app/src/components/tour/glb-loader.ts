@@ -7,11 +7,17 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { OutfitId } from "../../lib/departments";
 import { CHARACTERS, CHAR_HEIGHT, buildWheelchair, disposeRig, type CharacterId, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
-import { dressJacket } from "./glb-jacket";
 import { buildPoser, type PoseName } from "./glb-pose";
 
 const SEAT_LIFT = 0.2; // 휠체어 방석에 앉을 때 몸을 올리는 높이
 const MODELS_BASE = "/assets/models/characters";
+
+// 학과 전용 모델({id}-{outfit}.glb)을 넣으면 그 이름을 여기에 적어요. 적지 않은 파일은 찾아보지 않아요(없는 파일을 찾느라 늦어지지 않게)
+const OWN_MODELS: string[] = [];
+
+// 옷 42벌의 무늬는 커서, 옷을 입을 때만 불러와요
+let tailor: typeof import("./glb-jacket") | null = null;
+const callTailor = async () => (tailor ??= await import("./glb-jacket"));
 
 const loader = new GLTFLoader();
 // 성공한 원본 GLTF와 없는 파일(404)을 기억해 같은 경로를 반복 요청하지 않아요.
@@ -19,11 +25,11 @@ const cache = new Map<string, Promise<GLTF | null>>();
 const RETRY_AFTER = [800, 2500]; // 못 받았을 때 다시 받기까지 기다리는 시간(ms)
 
 async function requestGlb(url: string): Promise<GLTF | null> {
-  const res = await fetch(url, { method: "HEAD" });
+  const res = await fetch(url);
   // 없는 파일이거나, SPA 폴백으로 index.html이 돌아오는 경우예요
   if (res.status === 404 || (res.ok && (res.headers.get("content-type") ?? "").includes("text/html"))) return null;
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
-  return loader.loadAsync(url);
+  return loader.parseAsync(await res.arrayBuffer(), "");
 }
 
 async function requestWithRetry(url: string): Promise<GLTF | null> {
@@ -111,7 +117,7 @@ function armPivots(root: THREE.Object3D) {
 function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null): Rig | null {
   const rider = buildRigFromGltf(gltf, "wheel", jacket);
   if (!rider.pose) return null;
-  const rig = buildWheelchair(outfit);
+  const rig = buildWheelchair(outfit && tailor ? tailor.backTexture(outfit) : null);
   rider.pose("ride");
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
@@ -124,7 +130,7 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId, jacket: OutfitId | null):
   const person = new THREE.Group();
   const body = new THREE.Group();
   const cloned = SkeletonUtils.clone(gltf.scene);
-  if (jacket) dressJacket(cloned, jacket);
+  if (jacket) tailor?.dressJacket(cloned, jacket);
   normalizeModel(cloned, CHAR_HEIGHT);
 
   body.add(cloned);
@@ -222,15 +228,26 @@ function buildRigFromGltf(gltf: GLTF, id: CharacterId, jacket: OutfitId | null):
   };
 }
 
+const modelNames = (id: CharacterId, outfit: OutfitId | null) =>
+  outfit ? [`${id}-${outfit}`, `${id}-varsity`, id].filter((n) => n !== `${id}-${outfit}` || OWN_MODELS.includes(n)) : [id];
+
+/** 곧 쓸 모델을 미리 받아 둬요. 실패해도 쓸 때 다시 받아요 */
+export function preloadCharacter(id: CharacterId, outfit: OutfitId | null) {
+  void fetchGlb(`${MODELS_BASE}/${modelNames(id, outfit)[0]}.glb`);
+  if (outfit) void callTailor().catch(() => undefined);
+}
+
 /**
  * 캐릭터 .glb를 불러와 Rig로 돌려줘요.
  * 옷(과잠/학잠)을 입은 상태면 그 옷 전용 `{id}-{outfit}.glb`, 무늬를 입힐 잠바 `{id}-varsity.glb` 순서로 찾고, 없으면 `{id}.glb`를 써요.
  * 몇 번 다시 받아도 모두 못 불러오면 null을 돌려줘요.
  */
 export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null): Promise<Rig | null> {
-  const names = outfit ? [`${id}-${outfit}`, `${id}-varsity`, id] : [id];
-  for (const name of names) {
+  const sewing = outfit ? callTailor() : null;
+  sewing?.catch(() => undefined); // 모델을 받는 동안 먼저 실패해도 아래에서 다뤄요
+  for (const name of modelNames(id, outfit)) {
     const gltf = await fetchGlb(`${MODELS_BASE}/${name}.glb`);
+    await sewing;
     if (!gltf) continue;
     const jacket = name === `${id}-varsity` ? outfit : null;
     return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit, jacket)) || buildRigFromGltf(gltf, id, jacket);

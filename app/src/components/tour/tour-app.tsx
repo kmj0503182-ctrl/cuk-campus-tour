@@ -134,6 +134,8 @@ export function TourApp() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [toast, setToast] = useState("");
+  const [dressing, setDressing] = useState(false); // 캐릭터나 옷의 모델을 기다리는 중
+  const [slowDress, setSlowDress] = useState(false); // 금방 끝나지 않아 안내를 띄울지
   const [liftFor, setLiftFor] = useState<{ id: string; dir: "up" | "down" } | null>(null);
   const [passFor, setPassFor] = useState<{ id: string; next: string | null } | null>(null); // 니콜스관 1층을 지나갈지 묻고 있는 문
   const [enterFor, setEnterFor] = useState<string | null>(null); // 들어갈지 묻고 있는 건물
@@ -182,11 +184,13 @@ export function TourApp() {
   useEffect(() => {
     let disposed = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const first = readLook(); // 처음부터 고른 모습으로 불러와, 쓰지 않을 모델을 받지 않아요
+    // 캠퍼스를 짓는 동안 캐릭터도 함께 받아요
+    void import("./glb-loader").then(({ preloadCharacter }) => preloadCharacter(first.character, first.outfit)).catch(() => undefined);
     import("./campus-scene")
       .then(({ CampusScene }) => {
         if (disposed || !stageRef.current) return;
         try {
-          const { character, outfit } = readLook(); // 처음부터 고른 모습으로 불러와, 쓰지 않을 모델을 받지 않아요
           const scene = new CampusScene(
             stageRef.current,
             {
@@ -195,9 +199,10 @@ export function TourApp() {
               onPass: (id, next) => setPassFor({ id, next }),
               onEnter: (id) => setEnterFor(id),
               onNotice: (text) => setToast(text),
+              onDressing: setDressing,
               onCaution: (kind) => setCaution(kind),
             },
-            { reducedMotion: reduced, character, outfit },
+            { reducedMotion: reduced, character: first.character, outfit: first.outfit },
           );
           sceneRef.current = scene;
           const spot = readSpot();
@@ -219,6 +224,31 @@ export function TourApp() {
       sceneRef.current = null;
     };
   }, [openBuilding]);
+
+  useEffect(() => {
+    setSlowDress(false);
+    if (!dressing) return;
+    const t = window.setTimeout(() => setSlowDress(true), 300);
+    return () => window.clearTimeout(t);
+  }, [dressing]);
+
+  // 첫 모습이 나온 뒤 한가할 때, 옷을 입고 벗을 때 쓸 모델을 미리 받아요. 데이터 절약 모드에서는 꾸미기 메뉴를 펼칠 때 받아요
+  useEffect(() => {
+    const thrifty = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (status !== "ready" || dressing || (thrifty && !menuOpen)) return;
+    const t = window.setTimeout(
+      () => {
+        void import("./glb-loader")
+          .then(({ preloadCharacter }) => {
+            preloadCharacter(character, "school");
+            preloadCharacter(character, null);
+          })
+          .catch(() => undefined);
+      },
+      menuOpen ? 0 : 1000,
+    );
+    return () => window.clearTimeout(t);
+  }, [menuOpen, dressing, character, status]);
 
   // 고른 계절이 있으면 그 계절로, 없으면 오늘 날짜의 계절로 시작해요
   useEffect(() => {
@@ -675,7 +705,7 @@ export function TourApp() {
       />
 
       <div className="ct-toast" role="status" aria-live="polite">
-        {toast}
+        {toast || (slowDress && status === "ready" && !indoor ? "캐릭터를 준비하는 중이에요…" : "")}
       </div>
     </div>
   );
@@ -772,7 +802,7 @@ function VarsityDialog({
     if (!wanted || pics[wanted]) return;
     let alive = true;
     setFailed(false);
-    import("./characters")
+    import("./outfit-preview")
       .then(({ renderOutfit }) => {
         const made = renderOutfit(wanted);
         if (alive) setPics((p) => ({ ...p, [wanted]: made }));

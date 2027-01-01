@@ -62,6 +62,7 @@ export type SceneCallbacks = {
   onPass: (doorId: string, next: string | null) => void; // 니콜스관 1층 통과 문에 닿았을 때. next: 가던 길에 맞는 문
   onEnter: (planId: string) => void; // 실내를 둘러볼 수 있는 건물의 초록 동그라미에 닿았을 때
   onNotice: (text: string) => void; // 잠깐 보여 줄 안내
+  onDressing: (busy: boolean) => void; // 고른 캐릭터나 옷의 모델을 기다리는 중인지
   onCaution: (kind: Caution) => void; // 휠체어로 노란 급경사로나 울퉁불퉁한 돌길에 있을 때
 };
 
@@ -3493,6 +3494,7 @@ export class CampusScene {
   private dressAvatar() {
     const seq = ++this.avatarLoadSeq;
     const [id, outfit] = [this.character, this.outfit];
+    this.cb.onDressing(true);
     void tryLoadCharacterGlb(id, outfit)
       .catch(() => null)
       .then((glbRig) => {
@@ -3500,6 +3502,7 @@ export class CampusScene {
           if (glbRig) disposeRig(glbRig);
           return;
         }
+        this.cb.onDressing(false);
         if (!glbRig) {
           this.cb.onNotice(NO_MODEL_NOTICE);
           return;
