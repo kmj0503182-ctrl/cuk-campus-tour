@@ -490,7 +490,12 @@ export function TourApp() {
                 aria-controls="ct-menu"
                 onClick={() => setMenuOpen((v) => !v)}
               >
-                <Icon kind={menuOpen ? "close" : "sliders"} size={20} /> {menuOpen ? "닫기" : <span className="ct-menu-name">꾸미기 및 설정</span>}
+                <Icon kind={menuOpen ? "close" : "sliders"} size={20} />
+                {/* 두 이름을 겹쳐 두어, 펼쳐도 단추 너비와 옆 메뉴 자리가 그대로예요 */}
+                <span className="ct-menu-swap">
+                  <span data-off={menuOpen || undefined}>꾸미기 및 설정</span>
+                  <span data-off={!menuOpen || undefined}>닫기</span>
+                </span>
               </button>
               {/* 닫기를 누를 때까지 펼쳐 둬요. 마우스나 손가락으로 골랐으면 바로 걸을 수 있게 초점을 3D 화면으로 돌려요 */}
               <div id="ct-menu" className="ct-tools" role="group" aria-label="꾸미기 및 설정" hidden={!menuOpen} onClick={(e) => e.detail > 0 && backToStage()}>

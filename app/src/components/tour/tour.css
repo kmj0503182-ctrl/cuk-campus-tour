@@ -650,7 +650,9 @@
 
 /* 펼침 메뉴: 캐릭터·옷·시점·화면 설정 */
 .ct-menu-wrap { position: relative; }
-@media (min-width: 621px) { .ct-menu-btn { min-width: 9.6rem; } }
+.ct-menu-swap { display: grid; justify-items: center; white-space: nowrap; }
+.ct-menu-swap > span { grid-area: 1 / 1; }
+.ct-menu-swap > [data-off] { visibility: hidden; }
 .ct-menu-name { white-space: nowrap; }
 .ct-menu-btn[aria-expanded="true"] { background: var(--ct-navy); color: #fff; }
 /* 휴대폰: 네 칸 한 줄, 아이콘 아래 짧은 이름 */
