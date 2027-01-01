@@ -49,6 +49,27 @@ const FALLING: Partial<Record<Season, string>> = { spring: "꽃잎", autumn: "�
 const SPOT_KEY = "cuk-tour-spot";
 const NEAR_START = 5; // 정문 시작 자리에서 이만큼(칸) 안이면 따로 묻지 않아요
 
+// 지난번에 이 기기에서 고른 캐릭터와 옷
+function readLook(): { character: CharacterId; outfit: OutfitId | null; dept: string | null } {
+  const look = { character: "short" as CharacterId, outfit: null as OutfitId | null, dept: null as string | null };
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as {
+      character?: string;
+      jacket?: boolean;
+      varsity?: boolean;
+      dept?: string | null;
+    } | null;
+    look.character = CHARACTER_LIST.find((c) => c.id === saved?.character)?.id ?? look.character;
+    const last = findDepartment(saved?.dept);
+    look.dept = last?.name ?? null;
+    if (saved?.jacket) look.outfit = "school";
+    else if (saved?.varsity) look.outfit = last?.outfit ?? null;
+  } catch {
+    // 저장소를 쓸 수 없으면 기본 모습으로 시작해요
+  }
+  return look;
+}
+
 // 지난번에 이 기기에서 나간 자리
 function readSpot(): Spot | null {
   try {
@@ -165,6 +186,7 @@ export function TourApp() {
       .then(({ CampusScene }) => {
         if (disposed || !stageRef.current) return;
         try {
+          const { character, outfit } = readLook(); // 처음부터 고른 모습으로 불러와, 쓰지 않을 모델을 받지 않아요
           const scene = new CampusScene(
             stageRef.current,
             {
@@ -175,7 +197,7 @@ export function TourApp() {
               onNotice: (text) => setToast(text),
               onCaution: (kind) => setCaution(kind),
             },
-            { reducedMotion: reduced },
+            { reducedMotion: reduced, character, outfit },
           );
           sceneRef.current = scene;
           const spot = readSpot();
@@ -220,22 +242,10 @@ export function TourApp() {
 
   // 지난번에 고른 캐릭터와 옷을 이 기기에서 기억해요
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as {
-        character?: string;
-        jacket?: boolean;
-        varsity?: boolean;
-        dept?: string | null;
-      } | null;
-      const found = CHARACTER_LIST.find((c) => c.id === saved?.character);
-      if (found) setCharacter(found.id);
-      const last = findDepartment(saved?.dept);
-      if (last) setDept(last.name);
-      if (saved?.jacket) setOutfit("school");
-      else if (saved?.varsity && last) setOutfit(last.outfit);
-    } catch {
-      // 저장소를 쓸 수 없으면 기본 모습으로 시작해요
-    }
+    const look = readLook();
+    setCharacter(look.character);
+    setOutfit(look.outfit);
+    setDept(look.dept);
   }, []);
 
   const saveLook = (next: { character?: CharacterId; outfit?: OutfitId | null; dept?: string }) => {

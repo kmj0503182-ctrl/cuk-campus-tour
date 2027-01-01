@@ -335,8 +335,8 @@ export class CampusScene {
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
   private avatar = new THREE.Group();
   private rig: Rig | null = null; // 첫 모델을 다 불러오기 전에는 비어 있어요
-  private character: CharacterId = "short";
-  private outfit: OutfitId | null = null; // 학잠이나 과잠
+  private character: CharacterId;
+  private outfit: OutfitId | null; // 학잠이나 과잠
   private meLabel!: CSS2DObject;
   private labelList: CSS2DObject[] = []; // 늘 보이는 건물 이름
   private sight = new THREE.Ray();
@@ -373,6 +373,7 @@ export class CampusScene {
   private benches: { x: number; z: number; yaw: number; y: number; stand: Pt; table?: number }[] = [];
   private tables: { x: number; z: number; yaw: number; y: number; wood: string }[] = [];
   private seatGoal = -1; // 눌러서 고른 자리
+  private blockedFor = 0; // 걸으려는데 막혀서 나아가지 못한 시간(초)
   private gaitSpeed = 0; // 지금 걷는 속도(1초에 키의 몇 배). 발걸음 빠르기를 맞춰요
   private pace = 1; // 급경사로에서 서서히 느려져요
   private stride = 0;
@@ -419,10 +420,12 @@ export class CampusScene {
   private stuck = { best: Infinity, time: 0, tries: 0, step: "" }; // 자동으로 걷다가 막혔는지
   private lastPath = { found: false, length: 0 };
 
-  constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean }) {
+  constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean; character: CharacterId; outfit: OutfitId | null }) {
     this.container = container;
     this.cb = cb;
     this.reduced = opts.reducedMotion;
+    this.character = opts.character;
+    this.outfit = opts.outfit;
     const w = container.clientWidth || 1;
     const h = container.clientHeight || 1;
     const lowEnd = w < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
@@ -3958,13 +3961,14 @@ export class CampusScene {
       }
       if (atStep && this.target) this.stuck.step = atStep;
       else if (atStep) this.notice(atStep);
+      this.blockedFor = moved ? 0 : this.blockedFor + dt;
       if (this.target) this.checkStuck(dt, moved);
       const yaw = Math.atan2(move.x, move.z);
       let diff = yaw - this.avatar.rotation.y;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       this.avatar.rotation.y += diff * Math.min(1, dt * 12);
       this.trySit();
-    }
+    } else this.blockedFor = 0;
     if (!this.seated) {
       // 계단에서는 단을 밟을 때마다 부드럽게 올라서요
       const p = this.avatar.position;
@@ -4028,9 +4032,11 @@ export class CampusScene {
 
     // 느려진 만큼 발걸음도 천천히
     this.stride += dt * (0.35 + 0.65 * this.pace);
-    this.rig?.update?.(dt, walking && !this.seated, this.reduced, this.gaitSpeed);
+    // 벽에 막히면 제자리걸음을 멈춰요. 모서리를 비켜 가는 잠깐은 이어서 걸어요
+    const stepping = walking && !this.seated && this.blockedFor < 0.15;
+    this.rig?.update?.(dt, stepping, this.reduced, this.gaitSpeed);
     if (this.rig?.wheels.length) {
-      const push = walking && !this.reduced ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
+      const push = stepping && !this.reduced ? (Math.sin(this.stride * 6) - 1) * 0.1 : 0;
       for (const a of this.rig.arms) a.rotation.x += (push - a.rotation.x) * Math.min(1, dt * 12); // 팔걸이에 얹은 손을 앞으로 밀었다 당겨요
       this.rig.wheels.forEach((w, i) => (w.rotation.x = this.wheelTurn / (i % 2 === 0 ? 0.29 : 0.084)));
     }
