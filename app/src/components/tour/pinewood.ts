@@ -215,14 +215,27 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       if (pts !== LOOP) for (const s of [-1, 1]) strip(curve, "#C6C7C2", s * half - 0.06, s * half + 0.06, 0.12, 0.5);
     }
     // 두 길과 벽돌 계단이 만나는 자리. 다솔길까지 같은 아스팔트로 이어요
-    const fork = sheet(-37.72, -35.3, -15.55, -13.6, 0.09, 0.4);
+    const fork = sheet(-37.72, -35.3, -15.75, -13.6, 0.09, 0.4);
     fork.deleteAttribute("uv");
     fork.computeVertexNormals();
+    // 보행길과 차단기 길 사이의 안쪽 모퉁이
+    const nook = sheet(0, 1, 0, 1, 0, 0.2);
+    for (let i = 0, p = nook.attributes.position; i < p.count; i++) {
+      const [a, b] = [p.getX(i), p.getZ(i)];
+      const left = -38.5 + 1.62 * b ** 0.85; // 안으로 갈수록 좁아져요
+      const [x, z] = [left + (-36.85 - left) * a, -17 + 1.6 * (1 - b)];
+      p.setXYZ(i, x, ground(x, z) + 0.075, z);
+    }
+    nook.deleteAttribute("uv");
+    nook.computeVertexNormals();
+    const corner = new THREE.Mesh(nook, markSnow(new THREE.MeshStandardMaterial({ color: "#7C7E80", roughness: 0.95, side: THREE.DoubleSide }), 0.35));
+    corner.receiveShadow = true;
+    scene.add(corner);
     const joint = new THREE.Mesh(fork, markSnow(new THREE.MeshStandardMaterial({ color: "#7C7E80", roughness: 0.95, side: THREE.DoubleSide }), 0.35));
     joint.receiveShadow = true;
     scene.add(joint);
     // 차단기 앞 아스팔트 (4148·4149)
-    drape("#77756F", -38.25, -35.6, -12.45, -9.65, 0.05);
+    drape("#77756F", -38.42, -35.6, -12.45, -9.65, 0.05);
     drape("#77756F", -35.6, -34.3, -10.85, -9.65, 0.05);
     flush(null);
 
@@ -246,9 +259,10 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       ctx.label("벽돌 계단 · 휠체어는 차단기 쪽으로 돌아가기", v(mid, low + 2, z0));
     }
     // 계단과 차단기 안쪽 길 사이의 바위 화단. 2번 길이 이 뒤로 돌아가요
-    drape("#7B6A4C", -41, -37.7, -14.25, -13.1, 0.06);
+    drape("#7B6A4C", -41, -37.55, -14.25, -13.1, 0.06);
+    drape("#7B6A4C", -38.05, -37.55, -14.42, -14.2, 0.06);
     drape("#7B6A4C", -39.4, -37.7, -13.15, -12.4, 0.13);
-    drape("#7B6A4C", -35.85, -35.35, -13.6, -12.52, 0.06);
+    drape("#7B6A4C", -35.95, -35.25, -13.8, -12.4, 0.06);
     for (let k = 0; k < 6; k++) {
       const a = -38.15 - k * 0.52;
       rock(a, -13.2 - (k % 2) * 0.08, 0.3 + rand(k * 2.7) * 0.08, k + 80, 0.05);

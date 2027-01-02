@@ -120,8 +120,16 @@ export function buildAccessDetails(kit: FacadeKit) {
     for (let k = 0; k < n; k++) {
       const s0 = z1 + k * run;
       const lift = (L * (n - k)) / (n + 1);
-      cube(k % 2 ? "#BDB9B0" : "#C9C6BE", dx, ground(dx, s0) - 0.2, s0 + run / 2, a1 - a0, lift + 0.2, run + 0.01);
-      cube("#8E8B84", dx, ground(dx, s0) + lift - 0.02, s0 + run + 0.005, a1 - a0, 0.025, 0.02);
+      // 좌우로 기운 땅에 낮은 단이 묻히지 않게 디딤판도 땅을 따라가요
+      const tread = (hex: string, z: number, y0: number, y1: number, d: number) => {
+        const g = new THREE.BoxGeometry(a1 - a0, y1 - y0, d, 12);
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) pos.setXYZ(i, dx + pos.getX(i), ground(dx + pos.getX(i), s0) + (pos.getY(i) > 0 ? y1 : y0), z + pos.getZ(i));
+        put(hex, g);
+      };
+      if (!k) tread("#C9C6BE", z1 - 0.045, -0.2, L + 0.003, 0.1); // 맨 윗단 앞면. 없으면 바닥판 밑으로 풀밭이 비쳐요
+      tread(k % 2 ? "#BDB9B0" : "#C9C6BE", s0 + run / 2, -0.2, lift, run + 0.01);
+      tread("#8E8B84", s0 + run + 0.005, lift - 0.02, lift + 0.005, 0.02);
       step(a0, a1, s0, s0 + run, lift);
     }
     const end = z1 + n * run;

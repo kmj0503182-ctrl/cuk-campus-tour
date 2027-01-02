@@ -508,13 +508,14 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
   // ===== 단상 옆 돋운 땅 (4182): 흡연구역 쪽 가장자리의 바위와 낮은 돌계단 =====
   {
     const [xa, , , xb] = BANK.x;
-    const g = new THREE.PlaneGeometry(1, 1, 40, 12);
+    const g = new THREE.PlaneGeometry(1, 1, 72, 24);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = xa + (pos.getX(i) + 0.5) * (xb - xa);
       const z = bankEdge(x) - (0.5 - pos.getY(i)) * BANK.deep;
       const l = bankLift(x, z);
-      pos.setXYZ(i, x, ground(x, z) + l + (l > 0.004 ? 0.03 : -0.05), z);
+      const bed = x > -2.8 && x < -0.6 && z > 11.4 && z < 13; // 안내판 화단 밑까지 깔아 틈이 비치지 않게
+      pos.setXYZ(i, x, ground(x, z) + l + (bed ? 0.03 : Math.min(0.03, l * 6 - 0.05)), z);
     }
     g.index!.array.reverse();
     // 면마다 명암이 갈리면 잔디가 구겨져 보여서 매끄럽게 이어요

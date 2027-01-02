@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { markSnow } from "./seasons";
 import type { Plant } from "./grove";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { HILL_GATE } from "./maria-hill";
 
 type Pt = [number, number];
@@ -96,6 +96,15 @@ export function buildRoads(ctx: RoadContext) {
     if (!v.length) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    if (b - a > 2) {
+      // 넓은 차도는 면마다 명암이 갈리면 구겨져 보여서 매끄럽게 이어요
+      const smooth = mergeVertices(g, 0.001);
+      smooth.computeVertexNormals();
+      const mesh = new THREE.Mesh(smooth, markSnow(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9 }), 0));
+      mesh.receiveShadow = true;
+      ctx.scene.add(mesh);
+      return;
+    }
     put(hex, g);
   };
   // 길 위 i 자리에 놓는 상자(u = 진행 방향, off = 오른쪽)

@@ -3185,6 +3185,18 @@ export class CampusScene {
           ws = Math.abs(sb - sa) + 0.04;
         }
         standGeos.push(makeBox(ws, h, wt, cs, base + h / 2, ct));
+        if (i < 2) {
+          // 땅이 낮은 단보다 솟은 끝자리는 땅을 따라가는 판으로 덮어요. 나머지는 단 속에 숨어요
+          const g = new THREE.PlaneGeometry(wt, ws, Math.ceil(wt / 0.4), Math.ceil(ws / 0.4));
+          g.rotateX(-Math.PI / 2);
+          g.rotateY(yaw);
+          const [wx, wz] = pgPt(cs, ct);
+          g.translate(wx, 0, wz);
+          const gp = g.attributes.position;
+          for (let k = 0; k < gp.count; k++) gp.setY(k, Math.max(topY - 0.01, paveY(gp.getX(k), gp.getZ(k)) + 0.02));
+          standGeos.push(g.toNonIndexed());
+          g.dispose();
+        }
         const box: Pt[] = [pgPt(cs - ws / 2, ct - wt / 2), pgPt(cs + ws / 2, ct - wt / 2), pgPt(cs + ws / 2, ct + wt / 2), pgPt(cs - ws / 2, ct + wt / 2)];
         this.flats.push({ poly: box, y: topY, step: true });
       }
