@@ -78,7 +78,7 @@ export function buildRoads(ctx: RoadContext) {
     for (let i = i0; i < i1; i++) {
       if (dash && Math.floor(i / dash) % 2) continue;
       const q = [at(i, a), at(i, b), at(i + 1, b), at(i + 1, a)].map(([x, z]) => [x, ground(x, z) + lift, z]);
-      for (const k of [0, 2, 1, 0, 3, 2]) v.push(...q[k]);
+      for (const k of [0, 1, 2, 0, 2, 3]) v.push(...q[k]); // 윗면이 앞면이 되게. 뒤집히면 그림자 보정이 거꾸로 걸려 줄무늬가 생겨요
     }
     if (!v.length) return;
     const g = new THREE.BufferGeometry();

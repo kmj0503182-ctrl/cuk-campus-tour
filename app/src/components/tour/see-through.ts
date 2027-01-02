@@ -127,6 +127,19 @@ export class TriGrid {
   }
 }
 
+// 그림자 줄무늬를 막는 보정(normalBias)은 면의 앞쪽으로 밀어요. 양면으로 그리는 면은 앞뒤가 뒤집혀 만들어지기도 해서,
+// 늘 햇빛 쪽으로 밀게 해요. 그림자 행렬의 셋째 줄은 햇빛에서 멀어지는 방향이에요
+const PUSH = "shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias";
+const SHADOW_TO_SUN = `
+  #if defined( DOUBLE_SIDED ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    vec3 awayFromSun = vec3( directionalShadowMatrix[ 0 ][ 0 ].z, directionalShadowMatrix[ 0 ][ 1 ].z, directionalShadowMatrix[ 0 ][ 2 ].z );
+    float sunSide = dot( inverseTransformDirection( transformedNormal, viewMatrix ), awayFromSun ) > 0.0 ? -1.0 : 1.0;
+  #else
+    float sunSide = 1.0;
+  #endif
+  ${THREE.ShaderChunk.shadowmap_vertex.replace(PUSH, `sunSide * ${PUSH}`)}
+`;
+
 export class SeeThrough {
   private shared = {
     uCutEye: { value: new THREE.Vector3() },
@@ -182,6 +195,7 @@ export class SeeThrough {
           seen.add(m);
           m.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, this.shared, { uCut: group.cut });
+            shader.vertexShader = shader.vertexShader.replace("#include <shadowmap_vertex>", SHADOW_TO_SUN);
             shader.fragmentShader = HEAD + shader.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${BODY}`);
           };
           m.customProgramCacheKey = () => "see-through";
