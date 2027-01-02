@@ -52,7 +52,7 @@ function limb(path: V3[], r0: number, r1: number, steps: number, sides: number, 
 }
 
 // 몽글몽글한 덩이를 둘러 하나로 뭉친 잎. 이음새가 없어요
-function clump({ at, size, flat, puffs }: Clump, seed: number, detail: number) {
+export function clump({ at, size, flat, puffs }: Clump, seed: number, detail: number) {
   let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, detail);
   g.deleteAttribute("uv");
   g.deleteAttribute("normal");

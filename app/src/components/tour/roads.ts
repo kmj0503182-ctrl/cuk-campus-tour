@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { markSnow } from "./seasons";
 import type { Plant } from "./grove";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { bushShape, paint, rockShape } from "./shrubs";
 import { HILL_GATE } from "./maria-hill";
 
 type Pt = [number, number];
@@ -42,16 +43,7 @@ export function buildRoads(ctx: RoadContext) {
   const { ground } = ctx;
   const parts: THREE.BufferGeometry[] = [];
   const put = (hex: string, g: THREE.BufferGeometry) => {
-    const flat = g.index ? g.toNonIndexed() : g;
-    if (flat !== g) g.dispose();
-    flat.deleteAttribute("uv");
-    flat.computeVertexNormals();
-    const col = new THREE.Color(hex);
-    const n = flat.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.toArray(arr, i * 3);
-    flat.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-    parts.push(flat);
+    parts.push(paint(hex, g));
   };
   // 중심선을 0.6칸마다 끊은 점과 진행 방향의 오른쪽
   const curve = new THREE.CatmullRomCurve3(MAIN_ROAD.map(([x, z]) => new THREE.Vector3(x, 0, z)), false, "centripetal");
@@ -353,7 +345,7 @@ export function buildRoads(ctx: RoadContext) {
     const i0 = near(47.4, -27.5);
     for (let k = 0; k < 9; k++) {
       const [rx, rz] = at(Math.min(line.length - 1, i0 + k), -3.1 - (k % 2) * 0.35);
-      const g = k % 2 ? new THREE.IcosahedronGeometry(0.42, 0) : new THREE.DodecahedronGeometry(0.34, 0);
+      const g = k % 2 ? bushShape(0.42, k) : rockShape(0.34, k);
       g.scale(1.2, 0.8, 1);
       g.translate(rx, ground(rx, rz) + 0.16, rz);
       ctx.post(rx, rz, 0.58);
@@ -405,7 +397,7 @@ export function buildRoads(ctx: RoadContext) {
   const merged = mergeGeometries(parts, false);
   for (const g of parts) g.dispose();
   if (merged) {
-    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(merged, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     ctx.scene.add(mesh);

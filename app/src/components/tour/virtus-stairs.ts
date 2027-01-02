@@ -2,6 +2,7 @@
 // 사진 4149(차단기 앞에서 골목 끝을 바라본 장면)를 따랐어요. 단 수는 사진에서 센 어림이고, 높이는 투어 지형에 맞췄어요 (2026-12-30).
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { hedgeBox } from "./shrubs";
 import type { FacadeKit } from "./facades";
 import type { DetailTools } from "./photo-details";
 
@@ -144,7 +145,7 @@ export function buildVirtusStairs(kit: FacadeKit, t: DetailTools) {
     const base = (x < X.foot ? floor(mid, Z.road + 0.1) : stairY(x)) - 0.3;
     const cap = Math.max(ground(x, Z.road), ground(x + w, Z.road)) + 0.1;
     cube(k % 2 ? "#BDB19A" : "#B5A992", mid, base, Z.road + 0.04, w + 0.005, cap - base, 0.24);
-    if (cap - base > 0.7) cube(["#7C7A45", "#6F8648", "#8A7A4C", "#5F7F45"][Math.floor(rand(k * 5) * 4)], mid, cap - 0.06, Z.road + 0.01, w + 0.01, 0.34 + rand(k) * 0.14, 0.26);
+    if (cap - base > 0.7) put(["#7C7A45", "#6F8648", "#8A7A4C", "#5F7F45"][Math.floor(rand(k * 5) * 4)], hedgeBox(mid, cap - 0.06, Z.road + 0.01, w + 0.01, 0.34 + rand(k) * 0.14, 0.26));
   }
   block(X.west + 0.4, edge, Z.road - 0.03, Z.road);
 

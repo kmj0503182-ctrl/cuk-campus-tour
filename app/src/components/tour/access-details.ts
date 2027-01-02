@@ -2,6 +2,7 @@
 // 위치는 사진 속 배경을 위성지도와 맞춰 잡은 어림값이에요 (2026-12-24).
 import * as THREE from "three";
 import { DOOR_H, type FacadeKit } from "./facades";
+import { bushShape, rockShape } from "./shrubs";
 import { buildPinewood } from "./pinewood";
 import { buildAndrea, forecourtDrop } from "./andrea";
 import { buildUnderpassFront } from "./underpass";
@@ -75,7 +76,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     return v - Math.floor(v);
   };
   const bush = (x: number, z: number, r: number, hex = "#5F8A4C") => {
-    const g = new THREE.IcosahedronGeometry(r, 0);
+    const g = bushShape(r, x + z);
     g.scale(1.2, 0.8, 1);
     g.translate(x, ground(x, z) + r * 0.45, z);
     put(hex, g);
@@ -438,7 +439,7 @@ export function buildAccessDetails(kit: FacadeKit) {
       if (x > gap[0] - 0.9 && x < gap[1] + 0.3) continue;
       ctx.plant("maple", x, 10.15 + (k % 2) * 0.15, 0.72 + rand(k) * 0.14);
       for (const o of [0, 0.7]) {
-        const r = new THREE.DodecahedronGeometry(0.2 + rand(k + o * 9) * 0.08, 0);
+        const r = rockShape(0.2 + rand(k + o * 9) * 0.08, k + o * 9);
         r.scale(1.5, 0.75, 0.9);
         r.translate(x + o, ground(x + o, 10.75) + 0.07, 10.74);
         put(k % 2 ? "#A9A79E" : "#96958D", r);

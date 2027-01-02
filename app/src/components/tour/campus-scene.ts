@@ -31,6 +31,7 @@ import { PILOTI_CUT, onPiloti } from "./cafes";
 import { rotcLotClear } from "./rotc-lot";
 import { LANE_CUTS, cutGround } from "./virtus-stairs";
 import { GROVE_TREES, LOT as CLUSTER_LOT, lotDriveY, lotSteep } from "./library-side";
+import { bushShape, hedgeBox, lightShapes, shrubMesh } from "./shrubs";
 import { buildRoads, onSteepRoad } from "./roads";
 import {
   BRICK_STAIRS,
@@ -357,6 +358,7 @@ export class CampusScene {
   private sideMats: THREE.MeshStandardMaterial[] = [];
   private cornices: THREE.BufferGeometry[] = [];
   private tops: Record<string, number> = {}; // 건물 지붕 높이
+  private entryTop = 0; // 니콜스관 1층 출입구 위로 나온 층의 밑면
   private panelTex: THREE.Texture | null = null;
   private lowEnd = false;
   private lampMat = mat("#FFF1CF", { emissive: "#FFB85C", emissiveIntensity: 0.15 });
@@ -458,6 +460,7 @@ export class CampusScene {
     const lowEnd = w < 700 || (navigator.hardwareConcurrency ?? 8) <= 4;
     this.lowEnd = lowEnd;
     this.grove = new Grove(lowEnd);
+    lightShapes(lowEnd);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: !lowEnd, powerPreference: "high-performance" });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEnd ? 1.5 : 1.75));
@@ -516,6 +519,9 @@ export class CampusScene {
       polys: GEO.buildings,
       tops: this.tops,
       ground: paveY,
+      land: terrainY,
+      light: this.lowEnd,
+      entryTop: this.entryTop,
       floor: FLOOR,
       platforms: this.platforms,
       walkways: this.walkways,
@@ -555,7 +561,7 @@ export class CampusScene {
     this.buildForest();
     this.plantMixed();
     this.grove.build(this.scene);
-    buildNeedles(this.scene, this.needles);
+    buildNeedles(this.scene, this.needles, this.lowEnd);
     this.buildAvatar();
     this.loadYellow();
 
@@ -767,12 +773,13 @@ export class CampusScene {
   }
 
   // 공유 무늬를 복제(이미지는 GPU에 한 번만 올라가요)해 건물마다 층 경계를 맞춰요.
-  private placedTexture(t: THREE.Texture, wallHeight: number, fh: number) {
+  // upright: 옆면 v는 위로 갈수록 작아져 그림이 위아래로 뒤집혀요. 창과 벽돌의 위아래가 또렷한 벽은 바로 세워요
+  private placedTexture(t: THREE.Texture, wallHeight: number, fh: number, upright = false) {
     const c = t.clone();
-    c.repeat.set(1 / 1.5, 1 / fh);
+    c.repeat.set(1 / 1.5, (upright ? -1 : 1) / fh);
     // 옆면 v = (1 - 깊이) / 층높이. 지붕 높이(깊이 = wallHeight)가 층 경계에 오도록 맞춰요.
     const v = (1 - wallHeight) / fh;
-    c.offset.set(0, -(v - Math.floor(v)));
+    c.offset.set(0, (upright ? 1 : -1) * (v - Math.floor(v)));
     return c;
   }
 
@@ -805,10 +812,11 @@ export class CampusScene {
     let side: THREE.Material;
     if (windows) {
       const t = this.facadeTextures(wall, style.facade, style.brick);
+      const upright = style.facade === "frame"; // 니콜스관: nichols-wall.ts의 창턱·벽돌 판과 맞아야 해요
       const m = new THREE.MeshStandardMaterial({
-        map: this.placedTexture(t.map, top - foot, fh),
+        map: this.placedTexture(t.map, top - foot, fh, upright),
         emissive: "#FFC56B",
-        emissiveMap: this.placedTexture(t.glow, top - foot, fh),
+        emissiveMap: this.placedTexture(t.glow, top - foot, fh, upright),
         emissiveIntensity: 0,
         roughness: 0.85,
       });
@@ -1071,7 +1079,7 @@ export class CampusScene {
         const wx = x - right[0] * (len / 2 + 2.4) + gateOut[0] * 1.3;
         const wz = z - right[1] * (len / 2 + 2.4) + gateOut[1] * 1.3;
         const wall = new THREE.Mesh(new THREE.BoxGeometry(len, 1.1, 0.6), mat("#9A4B3C"));
-        const hedge = new THREE.Mesh(new THREE.BoxGeometry(len - 0.2, 0.8, 1.1), mat("#4F7F3B"));
+        const hedge = shrubMesh("#4F7F3B", hedgeBox(0, -0.4, 0, len - 0.2, 0.8, 1.1));
         const wg = new THREE.Group();
         wall.position.y = 0.55;
         hedge.position.set(0, 1.45, 0.25);
@@ -1103,7 +1111,7 @@ export class CampusScene {
         face.position.set(0, 1.25, 0.41);
         const brick = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 0.5), mat("#9A4B3C"));
         brick.position.set(2.3, 0.6, 0);
-        const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), mat("#4F7F3B"));
+        const bush = shrubMesh("#4F7F3B", bushShape(1, 2));
         bush.position.set(2.4, 1.6, -0.9);
         post.castShadow = brick.castShadow = bush.castShadow = true;
         low.add(post, capS, face, brick, bush);
@@ -1439,10 +1447,10 @@ export class CampusScene {
     for (let k = 0; k < 4; k++) {
       for (const sx of [19.75, 23.35]) {
         const z = -42.8 + k * 0.95;
-        const bush = new THREE.IcosahedronGeometry(0.5, 0);
+        const bush = bushShape(0.5, k + sx);
         bush.scale(0.9, 0.85, 1.05);
         bush.translate(sx, terrainY(sx, z) + 0.22, z);
-        put(k % 2 ? "#6E9A5B" : "#5C8A52", bush);
+        this.scene.add(shrubMesh(k % 2 ? "#6E9A5B" : "#5C8A52", bush));
       }
     }
     this.addLabel(LIBRARY_RAMP.label, new THREE.Vector3(rx, terrainY(rx, rz1) + 2, rz1), "lift");
@@ -1788,6 +1796,7 @@ export class CampusScene {
     const d = z1 - z0;
     const bottom = top - fh * 2;
     const road = bottom + SOFFIT.road; // 차가 다니는 쪽 천장
+    this.entryTop = bottom;
     const walk = bottom + SOFFIT.walk; // 니콜스관 쪽 보행로 천장
     const h = top - road;
     const cx = (x0 + x1) / 2;
@@ -1970,9 +1979,9 @@ export class CampusScene {
     box("#A34B36", 2.2, 0.5, 1.5, fx, fy - 0.1, fz);
     box("#7A5B45", 1.96, 0.04, 1.26, fx, fy + 0.4, fz);
     for (const [ox, oz, r] of [[-0.6, 0.1, 0.38], [0.15, -0.15, 0.46], [0.7, 0.2, 0.34]]) {
-      const bush = new THREE.IcosahedronGeometry(r, 0);
+      const bush = bushShape(r, ox * 9);
       bush.translate(fx + ox, fy + 0.6, fz + oz);
-      put("#6E8F5A", bush);
+      this.scene.add(shrubMesh("#6E8F5A", bush));
     }
     this.props.push([[fx - 1.1, fz - 0.75], [fx + 1.1, fz - 0.75], [fx + 1.1, fz + 0.75], [fx - 1.1, fz + 0.75]]);
     box("#EDB92E", 0.6, 0.32, 0.4, fx - 1.7, terrainY(fx - 1.7, fz + 0.9), fz + 0.9);

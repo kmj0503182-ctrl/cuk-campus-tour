@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { FacadeKit } from "./facades";
 import type { DetailTools } from "./photo-details";
+import { bushShape } from "./shrubs";
 import { DOOR_H } from "./facades";
 import { SNOW_SOIL, markSnow } from "./seasons";
 
@@ -672,7 +673,7 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     // 바닥의 떨기나무와 낙엽
     [[-31.8, 25.7], [-32, 27.7], [-31.4, 29.1], [-32.4, 29.5], [-32.5, 31.2], [-31.2, 30.7], [-32.3, 32.2], [-30.6, 32.6], [-30.3, 33.9], [-30, 35]].forEach(([x, z], k) => {
       const r = 0.27 + rand(k + 60) * 0.12;
-      const g = new THREE.IcosahedronGeometry(r, 0);
+      const g = bushShape(r, k);
       g.scale(1.2, 0.85, 1);
       g.translate(x, floorY(x, z) + r * 0.45, z);
       put(["#5F7F4A", "#7A7448", "#6A7F48"][k % 3], g);

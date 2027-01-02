@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import type { FacadeKit, Needle } from "./facades";
 import type { DetailTools } from "./photo-details";
+import { bushShape, rockShape, whiteShape } from "./shrubs";
 import { markSnow } from "./seasons";
 
 type Pt = [number, number];
@@ -157,7 +158,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
   const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const turn = (a: number, tilt = 0) => q.setFromEuler(new THREE.Euler(tilt, a, tilt * 0.7));
   const many = (geo: THREE.BufferGeometry, list: { at: THREE.Vector3; size: THREE.Vector3; yaw: number; tilt?: number; hex: string }[], shadow = true) => {
-    const mesh = new THREE.InstancedMesh(geo, markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1), list.length);
+    const mesh = new THREE.InstancedMesh(geo, markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.9 }), 1), list.length);
     list.forEach((o, i) => {
       mesh.setMatrixAt(i, m.compose(o.at, turn(o.yaw, o.tilt), o.size));
       mesh.setColorAt(i, new THREE.Color(o.hex));
@@ -308,14 +309,14 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       if (rand(k + 4) < 0.2) ctx.plant(rand(k + 6) < 0.5 ? "cherry" : "maple", tx, tz, s);
       else ctx.plant("pine", tx, tz, s, { wrap: true });
     }
-  many(new THREE.DodecahedronGeometry(1, 0), rocks);
-  many(new THREE.IcosahedronGeometry(1, 0), shrubs);
+  many(whiteShape(rockShape(1, 2)), rocks);
+  many(whiteShape(bushShape(1, 1, ctx.light ? 1 : 2)), shrubs);
 }
 
 // 마루광장 옆 바닥이 꺼진 틈에서 자라는 전나무 잎. 모아서 한 번에 그려요
-export function buildNeedles(scene: THREE.Scene, list: Needle[]) {
+export function buildNeedles(scene: THREE.Scene, list: Needle[], light: boolean) {
   if (!list.length) return;
-  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", flatShading: true, roughness: 0.9 }), 1), list.length);
+  const mesh = new THREE.InstancedMesh(whiteShape(bushShape(1, 3, light ? 1 : 2)), markSnow(new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.9 }), 1), list.length);
   const m = new THREE.Matrix4();
   list.forEach(({ at, r, ry, yaw, hex }, i) => {
     m.makeRotationY(yaw).scale(new THREE.Vector3(r, ry, r)).setPosition(...at);

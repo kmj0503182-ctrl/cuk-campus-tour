@@ -4,6 +4,8 @@ import * as THREE from "three";
 import type { Plant } from "./grove";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BUILDINGS, type FacadeKind } from "../../lib/campus-data";
+import { buildNicholsWall } from "./nichols-wall";
+import { bushShape, hedgeBox, paint } from "./shrubs";
 import { LIBRARY_DOOR, MICHAEL_DOOR, buildAccessDetails, type Platform, type Walkway } from "./access-details";
 import { GROVE_FLOOR, GROVE_PINES, LOT, LOT_DRIVE, LOT_WALK, SIDE_DOOR_Y, SIDE_PATH, lotDriveY, sidePathY } from "./library-side";
 
@@ -18,7 +20,7 @@ export const DOOR_H = 1.45;
 // ---------- 외벽 무늬 한 칸(가로 1.5칸 × 한 층) ----------
 const S = 256;
 
-function bricks(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+export function bricks(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
   c.save();
   c.beginPath();
   c.rect(x, y, w, h);
@@ -231,6 +233,9 @@ export type FacadeContext = {
   polys: Record<string, Pt[]>;
   tops: Record<string, number>; // 건물 지붕 높이
   ground: (x: number, z: number) => number;
+  land: (x: number, z: number) => number; // 길·계단 판을 얹지 않은 땅 높이
+  light: boolean; // 성능이 낮은 기기
+  entryTop: number; // 니콜스관 1층 출입구 위로 나온 층의 밑면
   floor: number;
   platforms: Platform[]; // 지면보다 조금 높은 바닥
   walkways: Walkway[]; // 경사로
@@ -255,17 +260,7 @@ export function buildFacades(ctx: FacadeContext) {
   let signs: THREE.Mesh[] = [];
 
   const put = (hex: string, g: THREE.BufferGeometry, m?: THREE.Matrix4) => {
-    const flat = g.index ? g.toNonIndexed() : g;
-    if (flat !== g) g.dispose();
-    flat.deleteAttribute("uv");
-    if (m) flat.applyMatrix4(m);
-    flat.computeVertexNormals();
-    const col = new THREE.Color(hex);
-    const n = flat.attributes.position.count;
-    const arr = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.toArray(arr, i * 3);
-    flat.setAttribute("color", new THREE.BufferAttribute(arr, 3));
-    parts.push(flat);
+    parts.push(paint(hex, g, m));
   };
   const flush = (id: string | null) => {
     const merged = mergeGeometries(parts, false);
@@ -275,7 +270,7 @@ export function buildFacades(ctx: FacadeContext) {
     if (merged) {
       const mesh = new THREE.Mesh(
         merged,
-        new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.75, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }),
       );
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -482,7 +477,7 @@ export function buildFacades(ctx: FacadeContext) {
     band("#9A9791", path, 0.4, 0.09);
     round("#9A9791", -24.5, -28.4, 1.3, 0.09);
     const ball = (hex: string, x: number, h: number, z: number, r: number, sy: number) => {
-      const g = new THREE.IcosahedronGeometry(r, 1);
+      const g = bushShape(r, x + z);
       g.scale(1, sy, 1);
       g.translate(x, y + h, z);
       put(hex, g);
@@ -866,7 +861,10 @@ export function buildFacades(ctx: FacadeContext) {
       const by = g0(b, 4.8);
       curtain(b, 2.96, 3.28, by + 0.3, by + 2.1, 0.03, 1, 4, ["#4E5E67", "#5E7079"], "#23282C");
       for (const u of [3.75, 4.5, 5.2]) curtain(b, u, u + 0.6, by + 0.55, by + 1.15, 0.03, 3, 1, ["#3F4E57", "#4E5E67"], "#23282C");
-      box(b, "#66804A", 4.8, by - 0.1, 0.13, 2.1, 0.42, 0.22);
+      {
+        const g = hedgeBox(4.8, by - 0.1, 0.13, 2.1, 0.42, 0.22);
+        put("#66804A", g, b.m);
+      }
       solid(b, 3.85, 5.75, 0, 0.18);
       // 장애인 주차면 네 면, 표지도 네 개 (4281)
       for (const u of [4.1, 4.75, 5.4, 6.05]) {
@@ -1120,7 +1118,7 @@ export function buildFacades(ctx: FacadeContext) {
     rail([lx1, lz0 + 0.06], [lx1, gz0 - 0.06], Y);
     ctx.props.push(quad(gx0, gx1 - 0.7, gz0 - 0.12, gz0));
     // 길가 산울타리와 난간 앞 나무 화분 (19번)
-    const bush = (x: number, z: number, y: number, w: number, h: number, d: number) => cube(["#66804A", "#5C7544"][Math.round(x * 3) & 1], x, y, z, w, h, d);
+    const bush = (x: number, z: number, y: number, w: number, h: number, d: number) => put(["#66804A", "#5C7544"][Math.round(x * 3) & 1], hedgeBox(x, y, z, w, h, d));
     for (let x = gx0 + 0.4; x < gx1 - 0.9; x += 0.55) bush(x, gz0 - 0.36, ground(x, gz0 - 0.4) - 0.1, 0.56, 0.62 + (gx1 - x) * 0.05, 0.42);
     ctx.props.push(quad(gx0 + 0.1, gx1 - 0.8, gz0 - 0.58, gz0 - 0.12));
     for (const x of [2.6, 3.25]) {
@@ -1129,7 +1127,7 @@ export function buildFacades(ctx: FacadeContext) {
     }
     // 벽 앞 둥근 관목 (16번)
     for (const [x, rr] of [[-5.7, 0.24], [-6.3, 0.27], [-7, 0.24]]) {
-      const g = new THREE.IcosahedronGeometry(rr, 1);
+      const g = bushShape(rr, x);
       g.translate(x, Y + rr * 0.9, -27.62);
       put("#6F8A4B", g);
     }
@@ -1502,7 +1500,9 @@ export function buildFacades(ctx: FacadeContext) {
     flush("seongsim");
   }
 
-  buildAccessDetails({ ctx, put, flush, frame, box, post, disc, solid, door, curtain, sign, cube, ring, plate });
+  const kit: FacadeKit = { ctx, put, flush, frame, box, post, disc, solid, door, curtain, sign, cube, ring, plate };
+  if (polys.nichols) buildNicholsWall(kit);
+  buildAccessDetails(kit);
 }
 export type FacadeKit = {
   ctx: FacadeContext;

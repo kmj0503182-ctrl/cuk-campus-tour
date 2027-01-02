@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BRICK_STAIRS } from "../../lib/campus-data";
+import { bushShape, hedgeShape } from "./shrubs";
 import type { FacadeKit } from "./facades";
 import type { DetailTools } from "./photo-details";
 import { SNOW_SOIL, markSnow } from "./seasons";
@@ -113,7 +114,8 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
         if (k === 0 || k === N - 1 || (sgn > 0 && k % 6 === 3)) continue;
         const [hx, hz] = at((s0 + s1) / 2, sgn * (HALF + 0.55));
         const hy = ground(hx, hz);
-        slab(["#5F7F45", "#6F8648", "#577540"][k % 3], strip(s0, s1, sgn * (HALF + 0.27), sgn * (HALF + 0.82)), hy - 0.3, Math.max(top + 0.12, hy + 0.55) + rand(k * 3 + sgn) * 0.14);
+        const q = [at(s0, sgn * (HALF + 0.27)), at(s1, sgn * (HALF + 0.27)), at(s1, sgn * (HALF + 0.82)), at(s0, sgn * (HALF + 0.82))];
+        put(["#5F7F45", "#6F8648", "#577540"][k % 3], hedgeShape(q, hy - 0.3, Math.max(top + 0.12, hy + 0.55) + rand(k * 3 + sgn) * 0.14));
       }
     }
     // 참 바깥쪽의 검은 기둥 흰 공 등
@@ -222,7 +224,8 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
           if (s > 0 && (k % 9 === 8 || b > STEPS - 0.05)) continue; // 두 길이 갈라지는 쪽은 트여 있어요
           const [x, z] = spot((a + b) / 2, s * (h + 0.3));
           const y = ground(x, z);
-          slab(["#5F7F45", "#6F8648", "#577540"][(k + (s > 0 ? 1 : 0)) % 3], a, b + 0.002, s * (h + 0.1), s * (h + 0.55), y - 0.3, y + 0.62 + rand(k * 3 + s) * 0.1);
+          const q = [spot(a, s * (h + 0.1)), spot(b + 0.002, s * (h + 0.1)), spot(b + 0.002, s * (h + 0.55)), spot(a, s * (h + 0.55))];
+          put(["#5F7F45", "#6F8648", "#577540"][(k + (s > 0 ? 1 : 0)) % 3], hedgeShape(q, y - 0.3, y + 0.62 + rand(k * 3 + s) * 0.1));
           ctx.props.push([spot(a, s * (h + 0.1)), spot(b, s * (h + 0.1)), spot(b, s * (h + 0.55)), spot(a, s * (h + 0.55))]);
         }
       const [lx, lz] = spot(0.25, 0);
@@ -329,7 +332,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       const o = PATH_HALF + 0.5 + rand(k * 3) * 0.2;
       const [x, z] = [p.x - d.z * o, p.z + d.x * o];
       if (Math.hypot(x - fork.x, z - fork.z) < 2.1) continue; // 갈림길
-      const g = new THREE.IcosahedronGeometry(0.3 + rand(k * 7) * 0.12, 0);
+      const g = bushShape(0.3 + rand(k * 7) * 0.12, k);
       g.scale(1.1, 0.8, 1);
       g.translate(x, ground(x, z) + 0.2, z);
       put(["#5F7F45", "#6F8648", "#577540"][k % 3], g);
@@ -341,7 +344,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
     cube("#A9553F", -4.72, y - 0.1, 8.75, 0.66, 0.32, 1.7);
     cube("#6E5238", -4.76, y + 0.2, 8.75, 0.5, 0.04, 1.5);
     for (const z of [8.2, 8.75, 9.3]) {
-      const g = new THREE.IcosahedronGeometry(0.34, 0);
+      const g = bushShape(0.34, z);
       g.scale(0.85, 1.1, 1);
       g.translate(-4.76, y + 0.5, z);
       put(z === 8.75 ? "#6F8648" : "#5F7F45", g);
@@ -569,7 +572,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       // 발치를 두른 관목
       for (let k = 0; k < 11; k++) {
         const a = (k / 11) * Math.PI * 2;
-        const b = new THREE.IcosahedronGeometry(0.3 + rand(k * 5) * 0.08, 0);
+        const b = bushShape(0.3 + rand(k * 5) * 0.08, k);
         b.scale(1.2, 0.8, 1);
         add(["#5F7F45", "#6F8648", "#577540"][k % 3], b, Math.sin(a) * 0.85, 0.1, Math.cos(a) * 0.72);
       }

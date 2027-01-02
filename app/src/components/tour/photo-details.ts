@@ -2,6 +2,7 @@
 // 사진 GPS를 투어 좌표로 옮기고, 그림자와 촬영 시각의 해 방향으로 바라본 쪽을 맞췄어요. 크기와 단 수는 사진 비율로 잡은 어림값이에요.
 import * as THREE from "three";
 import { SMOKING_YARD } from "../../lib/campus-data";
+import { bushShape, hedgeBox, rockShape } from "./shrubs";
 import { DOOR_H, type FacadeKit } from "./facades";
 import { markSnow } from "./seasons";
 
@@ -76,7 +77,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     block(x - 0.07, x + 0.07, z - 0.07, z + 0.07);
   };
   const rock = (x: number, z: number, r: number, k: number, lift = 0) => {
-    const g = new THREE.DodecahedronGeometry(r, 0);
+    const g = rockShape(r, k + x + z);
     g.scale(1.35, 0.85, 1);
     g.translate(x, ground(x, z) + lift + r * 0.35, z);
     put(k % 2 ? "#9C9A92" : "#86857E", g);
@@ -129,7 +130,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
         cube("#B9BBBA", x, ground(x, m) - 0.25, m, 0.13, rise(m) + 0.29, 0.7);
       }
       const hx = x0 - 0.42;
-      cube(rand(m) > 0.5 ? "#7A7046" : "#6D7A48", hx, ground(hx, m) - 0.05, m, 0.46, 0.62 + rise(m) + rand(m * 3) * 0.08, 0.71);
+      put(rand(m) > 0.5 ? "#7A7046" : "#6D7A48", hedgeBox(hx, ground(hx, m) - 0.05, m, 0.46, 0.62 + rise(m) + rand(m * 3) * 0.08, 0.71));
       if (m > 1.6) {
         const y = ground(x1, m) + rise(m);
         for (const h of [0.18, 0.36, 0.54]) cube("#B9C0C4", x1 + 0.06, y + h, m, 0.03, 0.03, 0.7);
@@ -572,7 +573,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     }
     for (const [x, d, r] of [[-0.45, 0.55, 0.32], [0.2, 0.75, 0.28], [3.9, 0.6, 0.3], [5.4, 0.55, 0.34], [6.9, 0.55, 0.3]]) {
       const z = bankEdge(x) - d;
-      const b = new THREE.IcosahedronGeometry(r, 0);
+      const b = bushShape(r, x);
       b.translate(x, y(x, z) + r * 0.6, z);
       put("#577540", b);
       ctx.post(x, z, r + 0.1);
