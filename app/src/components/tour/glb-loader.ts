@@ -5,7 +5,7 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import { CHARACTERS, CHAR_HEIGHT, HANDLE_AT, buildWheelchair, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHARACTERS, CHAR_HEIGHT, HANDLE_AT, buildWheelchair, disposeRig, type CharacterId, type Ride, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
 import { buildPoser, buildReach, type PoseName } from "./glb-pose";
 
@@ -115,14 +115,14 @@ function armPivots(root: THREE.Object3D) {
 }
 
 // 휠체어 캐릭터는 사람만 .glb로 받아서, 바퀴가 돌고 따로 세워 둘 수 있는 코드 휠체어에 태워요
-function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null): Rig | null {
+function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null, power: boolean): Rig | null {
   const rider = buildRigFromGltf(gltf, "wheel", jacket);
   if (!rider.pose) return null;
-  const rig = buildWheelchair(outfit && tailor ? tailor.backTexture(outfit) : null);
+  const rig = buildWheelchair(outfit && tailor ? tailor.backTexture(outfit) : null, power);
   rider.pose("ride");
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
-  return { ...rig, arms: armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel", jacket) };
+  return { ...rig, arms: power ? [] : armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel", jacket) };
 }
 
 /** 휠체어 뒤에서 손잡이를 잡고 함께 걷는 사람을 더해요 */
@@ -264,10 +264,10 @@ export function preloadCharacter(id: CharacterId, outfit: OutfitId | null) {
 /**
  * 캐릭터 .glb를 불러와 Rig로 돌려줘요.
  * 옷(과잠/학잠)을 입은 상태면 그 옷 전용 `{id}-{outfit}.glb`, 무늬를 입힐 잠바 `{id}-varsity.glb` 순서로 찾고, 없으면 `{id}.glb`를 써요.
- * company: 휠체어 캐릭터가 밀어주는 사람과 함께 다닐 때 true.
+ * ride: 휠체어 캐릭터가 다니는 방식.
  * 몇 번 다시 받아도 모두 못 불러오면 null을 돌려줘요.
  */
-export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null, company = false): Promise<Rig | null> {
+export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null, ride: Ride = "alone"): Promise<Rig | null> {
   const sewing = outfit ? callTailor() : null;
   sewing?.catch(() => undefined); // 모델을 받는 동안 먼저 실패해도 아래에서 다뤄요
   for (const name of modelNames(id, outfit)) {
@@ -275,8 +275,8 @@ export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | nu
     await sewing;
     if (!gltf) continue;
     const jacket = name === `${id}-varsity` ? outfit : null;
-    const rider = id === "wheel" && hasSkin(gltf) ? buildRider(gltf, outfit, jacket) : null;
-    if (rider) return company ? joinHelper(rider) : rider;
+    const rider = id === "wheel" && hasSkin(gltf) ? buildRider(gltf, outfit, jacket, ride === "power") : null;
+    if (rider) return ride === "together" ? joinHelper(rider) : rider;
     return buildRigFromGltf(gltf, id, jacket);
   }
   return null;

@@ -6,6 +6,8 @@ import { carve, merge, place, roundBox, type Part, type V3, type Weight } from "
 import type { PoseName } from "./glb-pose";
 
 export type CharacterId = "short" | "long" | "wheel";
+// 휠체어로 다니는 방식: 혼자, 밀어주는 사람과 함께, 전동휠체어
+export type Ride = "alone" | "together" | "power";
 // 차와 길에 견줘 사람과 문이 너무 커 보여서 0.54에서 22% 줄였어요(사용자 확인, 2026-12-31)
 export const CHAR_SCALE = 0.42;
 export const CHAR_HEIGHT = 2.72; // 줄이기 전 키
@@ -95,6 +97,18 @@ function buildFrame(): Part[] {
   return parts;
 }
 
+// 전동휠체어: 방석 아래 배터리와 오른쪽 팔걸이 끝의 조종기
+function buildMotor(): Part[] {
+  const at = (x: number, y: number, z: number) => new THREE.Matrix4().setPosition(x, y, z);
+  return [
+    tint(new THREE.BoxGeometry(0.82, 0.3, 0.6), DARK, at(0, 0.48, -0.06)),
+    tint(new THREE.BoxGeometry(0.84, 0.05, 0.62), METAL, at(0, 0.6, -0.06)),
+    tint(new THREE.BoxGeometry(0.15, 0.08, 0.22), DARK, at(-0.54, 1.07, 0.47)),
+    tint(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 10), METAL, at(-0.54, 1.15, 0.47)),
+    tint(new THREE.SphereGeometry(0.045, 14, 10), DARK, at(-0.54, 1.21, 0.47)),
+  ];
+}
+
 function buildWheel(big: boolean): Part[] {
   const turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
   const roll = new THREE.Matrix4().makeRotationZ(Math.PI / 2);
@@ -133,7 +147,7 @@ function share(g: THREE.BufferGeometry) {
 }
 
 /** 빈 휠체어. 사람은 glb-loader.ts가 person에 태워요. back: 옷을 입었을 때 등받이 뒤에 보여 줄 등판 글자 */
-export function buildWheelchair(back: THREE.Texture | null): Rig {
+export function buildWheelchair(back: THREE.Texture | null, power = false): Rig {
   const group = new THREE.Group();
   const person = new THREE.Group();
   group.add(person);
@@ -141,6 +155,7 @@ export function buildWheelchair(back: THREE.Texture | null): Rig {
   chair ??= { frame: merge(buildFrame()), big: [-1, 1].map((s) => merge([...buildWheel(true), ...handRim(s)])), caster: merge(buildWheel(false)) };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 });
   group.add(new THREE.Mesh(share(chair.frame), m));
+  if (power) group.add(new THREE.Mesh(merge(buildMotor()), m));
   [-1, 1].forEach((s, i) => {
     const big = new THREE.Mesh(share(chair!.big[i]), m);
     big.position.set(s * WHEEL_AT[0], WHEEL_AT[1], WHEEL_AT[2]);

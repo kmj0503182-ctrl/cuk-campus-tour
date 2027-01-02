@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { OutfitId } from "../../lib/departments";
 import { INDOOR_PLANS } from "../../lib/indoor-plan";
-import type { CharacterId } from "./characters";
+import type { CharacterId, Ride } from "./characters";
 import { Icon } from "./icons";
 import type { IndoorScene } from "./indoor-scene";
 import { MoveStick } from "./move-stick";
@@ -11,7 +11,7 @@ import { MoveStick } from "./move-stick";
 export function IndoorDialog({
   planId,
   character,
-  company,
+  ride,
   outfit,
   paused,
   onPhoto,
@@ -19,7 +19,7 @@ export function IndoorDialog({
 }: {
   planId: string;
   character: CharacterId;
-  company: boolean;
+  ride: Ride;
   outfit: OutfitId | null;
   paused: boolean;
   onPhoto: (take: () => { shot: HTMLCanvasElement; place: string } | undefined) => void;
@@ -46,7 +46,7 @@ export function IndoorDialog({
         if (gone || !stage.current) return;
         scene.current = new IndoorScene(stage.current, plan, {
           character,
-          company,
+          ride,
           outfit,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onRoom: setRoomId,
@@ -65,7 +65,7 @@ export function IndoorDialog({
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [plan, character, company, outfit, onExit]);
+  }, [plan, character, ride, outfit, onExit]);
 
   // 걸어갈 곳이 한 줄로 밀리는 휴대폰에서, 지금 있는 곳의 단추가 보이게 해요
   const go = useRef<HTMLDivElement>(null);

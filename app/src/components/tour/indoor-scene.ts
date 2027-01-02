@@ -4,7 +4,7 @@ import { CSS2DObject, CSS2DRenderer } from "three/examples/jsm/renderers/CSS2DRe
 
 import type { OutfitId } from "../../lib/departments";
 import type { IndoorPlan, Px } from "../../lib/indoor-plan";
-import { CHAR_HEIGHT, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, disposeRig, type CharacterId, type Ride, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { CameraRig } from "./camera-rig";
 import { buildDesks, buildSign } from "./indoor-furniture";
@@ -66,7 +66,7 @@ export class IndoorScene {
   constructor(
     private container: HTMLElement,
     private plan: IndoorPlan,
-    private opts: { character: CharacterId; company: boolean; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onNoModel: () => void; onExit: () => void },
+    private opts: { character: CharacterId; ride: Ride; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onNoModel: () => void; onExit: () => void },
   ) {
     this.wheels = opts.character === "wheel";
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -102,7 +102,7 @@ export class IndoorScene {
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
     this.avatar.add(shade);
-    void tryLoadCharacterGlb(opts.character, opts.outfit, opts.company)
+    void tryLoadCharacterGlb(opts.character, opts.outfit, opts.ride)
       .catch(() => null)
       .then((glbRig) => {
         if (this.disposed) {

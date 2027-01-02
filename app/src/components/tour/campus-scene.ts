@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import geoJson from "../../lib/campus-geo.json";
 import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
-import { CHAR_HEIGHT, CHAR_SCALE, FIT, NO_MODEL_NOTICE, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHAR_HEIGHT, CHAR_SCALE, FIT, NO_MODEL_NOTICE, disposeRig, type CharacterId, type Ride, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
 import { PICK_LAYER, batchStatic } from "./static-batch";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
@@ -333,7 +333,7 @@ const TABLE = { half: 0.8 * FIT, bench: 0.64 * FIT, seat: 0.4 * FIT, top: 0.68 *
 // 평지에서 걷는 속도(1초에 몇 칸). 발이 미끄러져 보이지 않는 빠르기예요. auto: 목적지까지 자동 이동, free: 직접 이동
 const WALK = { auto: 3, free: 2.3 };
 // 노란 급경사로에서의 빠르기(평지 = 1)
-const STEEP_PACE = { walk: 0.62, wheel: 0.28, together: 0.45 }; // together: 밀어주는 사람과 함께
+const STEEP_PACE = { walk: 0.62, alone: 0.28, together: 0.45, power: 0.5 }; // 휠체어는 다니는 방식(Ride)마다 달라요
 
 const STEP_NOTICE = "이쪽은 계단이나 턱으로 막혀 있어요. 경사로나 엘리베이터가 있는 길을 이용해 주세요";
 
@@ -2308,14 +2308,17 @@ export class CampusScene {
     return data[i] > 215 && data[i + 1] > 165 && data[i + 1] < 235 && data[i + 2] < 125;
   }
 
-  private crossesYellow(from: { x: number; z: number }, path: THREE.Vector3[]) {
+  // 그 길에서 노란 급경사로를 지나는 거리
+  private yellowLength(from: { x: number; z: number }, path: THREE.Vector3[]) {
     let a = from;
+    let sum = 0;
     for (const b of path) {
-      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)));
-      for (let k = 0; k <= n; k++) if (this.isYellow(a.x + ((b.x - a.x) * k) / n, a.z + ((b.z - a.z) * k) / n)) return true;
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      const n = Math.max(1, Math.ceil(d));
+      for (let k = 0; k < n; k++) if (this.isYellow(a.x + ((b.x - a.x) * (k + 0.5)) / n, a.z + ((b.z - a.z) * (k + 0.5)) / n)) sum += d / n;
       a = b;
     }
-    return false;
+    return sum;
   }
 
   private checkCaution(dt: number) {
@@ -2323,7 +2326,7 @@ export class CampusScene {
     const steep = this.isYellow(p.x, p.z);
     // 예수성심광장의 돌길은 걸을 때는 괜찮지만 휠체어로는 급경사로만큼 느려요
     const rough = this.onWheels && !steep && onCobble(p.x, p.z);
-    const pace = steep || rough ? STEEP_PACE[!this.onWheels ? "walk" : this.company ? "together" : "wheel"] : 1;
+    const pace = steep || rough ? STEEP_PACE[this.onWheels ? this.ride : "walk"] : 1;
     this.pace += (pace - this.pace) * Math.min(1, dt * 5);
     // 다솔길 차단기는 리모컨으로 열 수 없어요. 경사로 주의보다 먼저 알려요
     const shut = this.onWheels && Math.hypot(p.x - DASOL_BAR.x, p.z - BAR_MID) < 4;
@@ -2420,10 +2423,10 @@ export class CampusScene {
     this.dressAvatar();
   }
 
-  // 휠체어 캐릭터가 밀어주는 사람과 함께 다니는지
-  setCompany(on: boolean) {
-    if (on === this.company) return;
-    this.company = on;
+  // 휠체어로 다니는 방식
+  setRide(ride: Ride) {
+    if (ride === this.ride) return;
+    this.ride = ride;
     if (this.onWheels) this.dressAvatar();
   }
 
@@ -2891,7 +2894,9 @@ export class CampusScene {
       const { found } = this.lastPath;
       if (here === want || !this.lifts.length || found) {
         if (!found && this.passDetour(dest, dest)) return;
-        if (!found && !rode && this.onWheels && this.liftDetour(dest)) return;
+        // 걸어갈 수 있어도, 엘리베이터로 가는 길이 더 짧고 급경사를 덜 지나면 그쪽으로 안내해요. 내린 뒤에는 되돌아가지 않아요
+        const steep = found ? this.yellowLength(ap, path) : Infinity;
+        if (this.onWheels && !rode && steep > 0 && this.liftDetour(dest, found ? this.lastPath.length : Infinity, steep)) return;
         this.pending = null;
         this.walkPath(path);
         return;
@@ -2914,9 +2919,23 @@ export class CampusScene {
     }
     // 엘리베이터 없이 걸어서 갈 수 있는 길(예: 비르투스관·다솔관 사이 오르막)이 더 가까우면 걸어가요
     const direct = this.findPath(ap, dest);
-    const near = this.lastPath.found && this.lastPath.length <= best * 1.4 + 8;
-    // 휠체어는 노란 급경사로 대신 엘리베이터를 먼저 안내해요
-    if (!pick || (near && !(this.onWheels && this.crossesYellow(ap, direct)))) {
+    const { found, length } = this.lastPath;
+    const near = found && length <= best * 1.4 + 8;
+    // 휠체어는 노란 급경사로 대신 엘리베이터를 먼저 안내해요. 엘리베이터로 돌아도 급경사가 줄지 않고 더 멀면 바로 가요(예: 다솔관 → 비르투스관)
+    const steep = this.onWheels ? this.yellowLength(ap, direct) : 0;
+    let round = false;
+    if (pick && found && steep > 0) {
+      const leave = up ? this.upperDoor(pick, dest) : pick.low;
+      const first = this.findPath(ap, (up ? pick.low : this.upperDoor(pick, ap)).clone());
+      const walk = this.lastPath;
+      const rest = this.findPath(leave, dest);
+      round =
+        walk.found &&
+        this.lastPath.found &&
+        walk.length + this.lastPath.length > length &&
+        this.yellowLength(ap, first) + this.yellowLength(leave, rest) >= steep;
+    }
+    if (!pick || (near && !steep) || round) {
       this.pending = null;
       this.walkPath(direct);
       return;
@@ -2955,17 +2974,19 @@ export class CampusScene {
   }
 
   // 휠체어: 높이는 같아도 계단으로만 이어진 곳은 엘리베이터 한 번으로 돌아가는 길을 찾아 안내해요
-  private liftDetour(dest: THREE.Vector3): boolean {
+  private liftDetour(dest: THREE.Vector3, limit = Infinity, steep = Infinity): boolean {
     const ap = this.avatar.position;
-    let best = Infinity;
+    let best = limit; // 이보다 짧고 급경사(steep)를 덜 지나는 길만 골라요
     let go: THREE.Vector3[] | null = null;
     for (const lf of this.lifts) {
       for (const up of [true, false]) {
         const path = this.findPath(ap, (up ? lf.low : this.upperDoor(lf, ap)).clone());
         const walk = this.lastPath;
         if (!walk.found || walk.length >= best) continue;
-        this.findPath(up ? this.upperDoor(lf, dest) : lf.low, dest);
+        const leave = up ? this.upperDoor(lf, dest) : lf.low;
+        const rest = this.findPath(leave, dest);
         if (!this.lastPath.found || walk.length + this.lastPath.length >= best) continue;
+        if (this.yellowLength(ap, path) + this.yellowLength(leave, rest) >= steep) continue;
         best = walk.length + this.lastPath.length;
         go = path;
       }
@@ -3670,7 +3691,7 @@ export class CampusScene {
     this.dressAvatar();
   }
 
-  private company = false;
+  private ride: Ride = "alone";
   private avatarLoadSeq = 0;
   private disposed = false;
 
@@ -3679,7 +3700,7 @@ export class CampusScene {
     const seq = ++this.avatarLoadSeq;
     const [id, outfit] = [this.character, this.outfit];
     this.cb.onDressing(true);
-    void tryLoadCharacterGlb(id, outfit, this.company)
+    void tryLoadCharacterGlb(id, outfit, this.ride)
       .catch(() => null)
       .then((glbRig) => {
         if (this.disposed || seq !== this.avatarLoadSeq) {
