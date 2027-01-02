@@ -494,7 +494,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       cube("#C4CACD", rail - 0.03, g - 0.1, z, 0.035, 0.68, 0.035);
       if (k < n) for (const h of [0.34, 0.56]) cube("#C4CACD", rail - 0.03, g + h, z + (foot - front) / n / 2, 0.035, 0.035, (foot - front) / n + 0.02);
     }
-    block(rail - 0.06, rail, front - 0.1, foot - 0.1);
+    block(rail - 0.06, rail, front + 0.25, foot - 0.1); // 경사로 위에서 문 앞 참으로 돌아 들어갈 틈을 남겨요
     // 붉은색과 황토색이 번갈아 깔린 마당, 길과 만나는 경계석, 양옆 자연석과 회양목
     tiled(checker([["#A9685B", "#B0746A", "#9F5F54"], ["#C2A57C", "#B99A72", "#CBB08A"]], "#8C6F5C"), sheet(rail, cx + half, front + 0.4, foot, 0.04), 1.4);
     put("#C9C8C2", sheet(cx - half, cx + half, foot, foot + 0.12, 0.05));

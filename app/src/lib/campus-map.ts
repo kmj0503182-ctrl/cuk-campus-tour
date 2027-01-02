@@ -1,6 +1,6 @@
 // 학교 캠퍼스맵(장애인용 2026-11-30판) 그림과, 그 위에서 건물 번호가 놓인 자리.
 // 좌표는 1755×988 기준이에요. campus-geo.json의 map(origin·pxPerUnit)과 같은 기준이라 그림을 바꿀 때 함께 맞춰야 해요.
-export const CAMPUS_MAP = { href: "/assets/campus-map-full.webp", width: 1755, height: 988 };
+export const CAMPUS_MAP = { href: "/assets/campus-map-full.webp", width: 1755, height: 988, origin: [760, 520], pxPerUnit: 5.30885 };
 // 지도 창에는 로고와 글자 범례를 뺀 이 부분만 크게 보여 줘요
 export const MAP_VIEW = { x: 285, y: 45, w: 1045, h: 912 };
 

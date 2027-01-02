@@ -23,13 +23,15 @@ import { addMemo, listMemos, type Memo } from "../../lib/api/memos.functions";
 import { COLLEGES, findDepartment, type OutfitId } from "../../lib/departments";
 import { CAMPUS_MAP, MAP_PINS, MAP_VIEW, pinAt } from "../../lib/campus-map";
 import { INDOOR_ENTRIES, INDOOR_PLANS } from "../../lib/indoor-plan";
-import type { CampusScene, Caution, Spot } from "./campus-scene";
+import { findRoute, type RouteGuide } from "../../lib/route-guides";
+import type { CampusScene, Caution, GuideState, Spot } from "./campus-scene";
 import { SEASONS, seasonOf, type Season } from "../../lib/season";
 import type { CharacterId } from "./characters";
 import type { Portraits } from "./glb-loader";
 import { MoveStick } from "./move-stick";
 import { Icon } from "./icons";
 import { IndoorDialog } from "./indoor-dialog";
+import { GuideBar, RouteDialog } from "./route-guide";
 import { developPhoto, type Photo } from "./photo";
 import { PhotoDialog } from "./photo-dialog";
 import { INSIDE } from "@/lib/inside";
@@ -148,6 +150,9 @@ export function TourApp() {
   const [indoor, setIndoor] = useState<string | null>(null); // 들어가 있는 건물
   const [resume, setResume] = useState<{ spot: Spot; place: string | null } | null>(null);
   const [photo, setPhoto] = useState<Photo | "failed" | null>(null); // 방금 찍은 인증샷
+  const [routeId, setRouteId] = useState<string | null>(null); // 가는 길 창에 펼친 건물
+  const [guiding, setGuiding] = useState<GuideState | null>(null); // 3D로 따라가는 중인 길
+  const guideBarRef = useRef<HTMLDivElement>(null);
   const developing = useRef(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -202,6 +207,7 @@ export function TourApp() {
               onNotice: (text) => setToast(text),
               onDressing: setDressing,
               onCaution: (kind) => setCaution(kind),
+              onGuide: setGuiding,
             },
             { reducedMotion: reduced, character: first.character, outfit: first.outfit },
           );
@@ -338,8 +344,8 @@ export function TourApp() {
   }, [season, status]);
 
   useEffect(() => {
-    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && passFor === null && enterFor === null && resume === null && indoor === null && photo === null);
-  }, [dialog, liftFor, passFor, enterFor, resume, indoor, photo, status]);
+    sceneRef.current?.setKeyboardEnabled(dialog === null && liftFor === null && passFor === null && enterFor === null && resume === null && indoor === null && photo === null && routeId === null);
+  }, [dialog, liftFor, passFor, enterFor, resume, indoor, photo, routeId, status]);
 
   // 실내에 있는 동안 바깥 장면은 그리지 않아요
   useEffect(() => {
@@ -377,11 +383,11 @@ export function TourApp() {
         menuRef.current?.querySelector("button")?.focus();
         return;
       }
-      if (e.key === "Escape" && activeId && dialog === null && photo === null) closeCard();
+      if (e.key === "Escape" && activeId && dialog === null && photo === null && routeId === null) closeCard();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [activeId, dialog, photo, menuOpen, closeCard]);
+  }, [activeId, dialog, photo, routeId, menuOpen, closeCard]);
 
   // 글씨 크기가 바뀌면 3D 이름표의 자리를 다시 재요
   useEffect(() => {
@@ -406,13 +412,22 @@ export function TourApp() {
     setOutfit(next);
     saveLook({ outfit: next });
   };
+  const closeRoute = useCallback(() => setRouteId(null), []);
+  const walkRoute = (guide: RouteGuide) => {
+    setRouteId(null);
+    setActiveId(null);
+    setMenuOpen(false);
+    setCharacter("wheel"); // 이번 산책에만 바꾸고 기억하지는 않아요
+    sceneRef.current?.startGuide(guide);
+    window.setTimeout(() => guideBarRef.current?.focus({ preventScroll: true })); // 창이 닫히며 돌아간 초점을 안내로 옮겨요
+  };
   const closeStart = useCallback(() => {
     setResume(null);
     stageRef.current?.focus({ preventScroll: true });
   }, []);
 
   return (
-    <div className="ct-root" data-season={season} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined} data-text={view.text} data-contrast={view.contrast ? "high" : undefined}>
+    <div className="ct-root" data-season={season} data-view={firstPerson ? "first" : "third"} data-card={active ? "open" : undefined} data-guide={guiding ? "on" : undefined} data-text={view.text} data-contrast={view.contrast ? "high" : undefined}>
       <div
         ref={stageRef}
         className="ct-stage"
@@ -473,6 +488,7 @@ export function TourApp() {
           headingRef={cardHeadingRef}
           onClose={closeCard}
           onWrite={() => setDialog("write")}
+          onRoute={findRoute(active.id) ? () => setRouteId(active.id) : undefined}
           onEnter={
             INDOOR_PLANS[active.id] && status === "ready"
               ? () => {
@@ -506,6 +522,22 @@ export function TourApp() {
 
       <div className="ct-bottom">
         {status === "ready" && <MoveStick onMove={(x, y) => sceneRef.current?.setStick(x, y)} />}
+        {guiding && (
+          <GuideBar
+            state={guiding}
+            barRef={guideBarRef}
+            onResume={() => {
+              setCharacter("wheel");
+              sceneRef.current?.resumeGuide();
+              backToStage();
+            }}
+            onList={() => setRouteId(guiding.id)}
+            onStop={() => {
+              sceneRef.current?.stopGuide();
+              backToStage();
+            }}
+          />
+        )}
         <div className="ct-dock-row">
           <div className="ct-dock">
             <button type="button" className="ct-dock-btn ct-write-btn" onClick={() => setDialog("browse")}>
@@ -668,6 +700,7 @@ export function TourApp() {
         onNo={() => setEnterFor(null)}
       />
       <MapDialog open={dialog === "map"} onClose={closeDialog} onPick={pickPlace} activeId={activeId} sceneRef={sceneRef} />
+      <RouteDialog id={routeId} now={guiding && guiding.id === routeId && guiding.phase !== "arrived" ? guiding.step : null} canWalk={status === "ready"} onWalk={walkRoute} onClose={closeRoute} />
       <CharacterDialog
         open={dialog === "character"}
         current={character}
@@ -902,12 +935,14 @@ function BuildingCard({
   onClose,
   onWrite,
   onEnter,
+  onRoute,
 }: {
   buildingId: string;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   onClose: () => void;
   onWrite: () => void;
   onEnter?: () => void;
+  onRoute?: () => void;
 }) {
   const b = BUILDINGS.find((x) => x.id === buildingId)!;
   const hid = useId();
@@ -923,6 +958,11 @@ function BuildingCard({
       </div>
       <p className="ct-card-intro">{glue(b.intro)}</p>
       {floorText(b) && <p className="ct-card-floors">{glue(floorText(b) ?? "")}</p>}
+      {onRoute && (
+        <button type="button" className="ct-card-cta ct-card-enter" onClick={onRoute}>
+          정문에서 가는 길 보기
+        </button>
+      )}
       <ul className="ct-card-details">
         {b.details.map((d) => (
           <li key={d}>{glue(d)}</li>
@@ -1254,6 +1294,7 @@ function MapDialog({
                   {b.mapNo}
                 </span>
                 <span>{glue(b.name)}</span>
+                {findRoute(b.id) && <span className="ct-place-route">가는 길</span>}
               </button>
             </li>
           ))}
@@ -1292,6 +1333,10 @@ function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         <div>
           <dt>건물 안내</dt>
           <dd>건물을 누르거나 ‘지도·건물 찾기’에서 지도의 번호나 이름을 골라요.</dd>
+        </div>
+        <div>
+          <dt>가는 길</dt>
+          <dd>니콜스관, 학생미래인재관, 중앙도서관은 건물 안내에서 정문부터 계단 없이 가는 길을 볼 수 있어요.</dd>
         </div>
         <div>
           <dt>동그라미</dt>

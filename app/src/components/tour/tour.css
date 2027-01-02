@@ -999,3 +999,44 @@
 /* 니콜스관 1층 통과: 나갈 문을 고르는 단추 */
 .ct-pass-actions { flex-direction: column; align-items: stretch; }
 .ct-pass-actions small { display: block; margin-top: 2px; font-size: 0.82rem; font-weight: 400; opacity: 0.9; }
+
+/* 정문에서 가는 길: 지도, 순서, 3D 따라가기 */
+.ct-dialog--route { padding: 0 20px; width: min(560px, calc(100vw - 20px)); max-height: 92dvh; box-sizing: border-box; overflow: auto; word-break: keep-all; }
+.ct-dialog--route .ct-browse-head { position: sticky; top: 0; z-index: 1; margin: 0 -20px; padding: 16px 20px 10px; background: var(--ct-paper); }
+.ct-route-sum { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 12px; padding: 0; }
+.ct-route-sum li { padding: 5px 11px; border-radius: 999px; background: #e4ebf8; color: var(--ct-navy); font-size: 0.92rem; font-weight: 600; }
+.ct-route-sum [data-steep] { background: #ffdf6b; color: #3a2600; }
+.ct-route-note { margin: 0 0 12px; line-height: 1.55; }
+.ct-route-map { display: block; width: 100%; height: auto; max-height: 46dvh; border: 1px solid var(--ct-line); border-radius: 14px; background: #fff; }
+.ct-route-key { margin: 8px 0 14px; font-size: 0.88rem; line-height: 1.5; color: var(--ct-ink-soft); }
+.ct-route-key i { display: inline-block; vertical-align: middle; }
+.ct-route-key [data-kind="steep"] { width: 24px; height: 0; border-top: 4px dashed #c2410c; }
+.ct-route-key [data-kind="lift"] { width: 14px; height: 14px; border-radius: 50%; background: #3b78c2; }
+.ct-route-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.ct-route-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; }
+.ct-route-steps li[aria-current] { margin: -8px; padding: 8px; border-radius: 12px; background: #eef2fb; }
+.ct-route-steps strong { display: block; padding-top: 2px; line-height: 1.45; }
+.ct-route-steps p { margin: 3px 0 0; line-height: 1.55; }
+.ct-route-num { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--ct-navy); color: #fff; font-weight: 700; font-size: 0.92rem; }
+.ct-route-num[data-lift] { background: #3b78c2; }
+.ct-route-warn { display: flex; gap: 6px; color: #7a3a00; }
+.ct-route-warn .ct-icon { flex: none; margin-top: 3px; }
+.ct-route-goal { margin: 14px 0 0; padding-top: 12px; border-top: 1.5px solid #b9c3da; font-weight: 700; color: var(--ct-navy); }
+.ct-route-check { margin: 8px 0 14px; font-size: 0.92rem; line-height: 1.55; color: var(--ct-ink-soft); }
+.ct-route-go { position: sticky; bottom: 0; margin: 0 -20px; padding: 10px 20px 16px; background: var(--ct-paper); }
+.ct-route-go button:disabled { opacity: 0.6; cursor: default; }
+.ct-route-go p { margin: 6px 0 0; font-size: 0.88rem; text-align: center; }
+.ct-place-route { flex: none; margin-left: auto; padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--ct-navy); background: #fff; color: var(--ct-navy); font-size: 0.8rem; font-weight: 600; }
+
+.ct-guide { pointer-events: auto; justify-self: center; box-sizing: border-box; width: min(520px, calc(100vw - 24px)); padding: 12px 14px; border-radius: 18px; background: var(--ct-paper); box-shadow: 0 10px 30px rgb(7 28 77 / 0.25); word-break: keep-all; }
+.ct-guide p { margin: 0; display: flex; gap: 10px; align-items: baseline; line-height: 1.45; font-weight: 600; }
+.ct-guide b { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--ct-navy); color: #fff; font-size: 0.88rem; }
+.ct-guide div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ct-guide button { flex: 1 1 auto; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--ct-navy); border-radius: 14px; background: #fff; color: var(--ct-navy); font-weight: 600; cursor: pointer; }
+.ct-guide .ct-guide-go { background: var(--ct-navy); color: #fff; }
+.ct-root[data-card="open"] .ct-guide { display: none; }
+@media (min-width: 900px) { .ct-root[data-guide] .ct-legend { display: none; } .ct-root[data-guide] .ct-toast { bottom: 220px; } }
+@media (max-width: 899px) { .ct-root[data-guide] .ct-toast { bottom: auto; top: 200px; } }
+.ct-root[data-contrast="high"] .ct-guide { background: #fff; color: #000; border: 2px solid #000; }
+.ct-root[data-contrast="high"] :is(.ct-route-sum li, .ct-route-check, .ct-route-key, .ct-route-warn) { color: #000; }
+.ct-root[data-contrast="high"] .ct-route-sum li { border: 1.5px solid #000; }

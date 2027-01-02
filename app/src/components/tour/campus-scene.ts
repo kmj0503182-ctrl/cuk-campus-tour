@@ -19,6 +19,7 @@ import { BRIDGE } from "./glass-bridge";
 import { buildNeedles, DASOL_BAR, dasolSideY, gateRoadY, pinewoodClear, steepWalk, woodsGreen } from "./pinewood";
 import { Grove, type Plant } from "./grove";
 import { LOOKS, Seasons, markSnow } from "./seasons";
+import type { RouteGuide } from "../../lib/route-guides";
 import type { Season } from "../../lib/season";
 import { CameraRig, OUTDOOR } from "./camera-rig";
 import { LabelFit } from "./label-fit";
@@ -58,7 +59,11 @@ import {
 
 export type Caution = "steep" | "cobble" | "barrier" | null;
 
+// '가는 길 보기'를 3D로 따라가는 중. paused: 직접 움직이거나 다른 곳을 눌러 멈춤
+export type GuideState = { id: string; step: number; phase: "walking" | "paused" | "arrived" };
+
 export type SceneCallbacks = {
+  onGuide: (state: GuideState | null) => void;
   onBuilding: (id: string) => void;
   onElevator: (liftId: string, dir: "up" | "down") => void;
   onPass: (doorId: string, next: string | null) => void; // 니콜스관 1층 통과 문에 닿았을 때. next: 가던 길에 맞는 문
@@ -335,6 +340,8 @@ const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 
 // 경사가 심해 휠체어로 갈 수 없는 곳
 const tooSteep = (x: number, z: number) => [STEEP_HILL, SIDE_HILL].find((h) => inside(h.area, x, z));
 const stepNotice = (x: number, z: number) => tooSteep(x, z)?.notice ?? STEP_NOTICE;
+// 다솔관·학생미래인재관 사이 오르막에 깔린 노란 띠(반폭 0.8칸) 위인지
+const onUphill = (x: number, z: number) => UPHILL_PATH.points.some((b, i, all) => i > 0 && edgeDist([all[i - 1], b], x, z) < 0.8);
 const dasolFront = (x: number, z: number) => Math.hypot(x + 11.2, z + 13.4) < 3; // 다솔관 앞 네거리에는 나무를 심지 않아요 (사용자 확인, 2026-12-30)
 
 // 하늘색 이름표가 보이기 시작하는 거리(1칸 = 3m)
@@ -448,6 +455,7 @@ export class CampusScene {
   private passTo: string | null = null; // 가던 길에 나올 문
   private stuck = { best: Infinity, time: 0, tries: 0, step: "" }; // 자동으로 걷다가 막혔는지
   private lastPath = { found: false, length: 0 };
+  private guide: { route: RouteGuide; step: number; phase: GuideState["phase"] } | null = null; // 따라가는 중인 '가는 길'
 
   constructor(container: HTMLElement, cb: SceneCallbacks, opts: { reducedMotion: boolean; character: CharacterId; outfit: OutfitId | null }) {
     this.container = container;
@@ -2289,7 +2297,7 @@ export class CampusScene {
   private isYellow(x: number, z: number) {
     const lot = lotSteep(x, z);
     if (lot !== null) return lot;
-    if (onSteepRoad(x, z) || steepWalk(x, z) || onYardSlope(x, z)) return true;
+    if (onSteepRoad(x, z) || steepWalk(x, z) || onYardSlope(x, z) || onUphill(x, z)) return true;
     if (!this.yellow) return false;
     const { min, max } = GEO.ground;
     const { data, w, h } = this.yellow;
@@ -2984,6 +2992,7 @@ export class CampusScene {
   cancelPending() {
     this.pending = null;
     this.passTo = null;
+    if (this.guide?.phase === "walking" && this.guide.route.steps[this.guide.step].lift) this.setGuide("paused");
   }
 
   // 다음에 이어서 시작할 자리와 바라보는 방향. 앉아 있으면 벤치 앞에 선 자리예요
@@ -3100,6 +3109,7 @@ export class CampusScene {
     this.target = null;
     this.queue = [];
     lf.armed = { up: dir !== "down", down: dir !== "up" };
+    const guided = this.guide && dir === "up" && this.guide.route.steps[this.guide.step].lift === liftId;
     const poly = GEO.buildings[lf.cfg.building];
     const [cx, cz] = poly ? centroid(poly) : gateMid;
     const ox = to.x - cx;
@@ -3114,7 +3124,107 @@ export class CampusScene {
       const p = this.pending;
       this.pending = null;
       this.routeTo(p, true);
+    } else if (guided) this.guideStep(this.guide!.step + 1);
+  }
+
+  // ---------- '가는 길 보기' 따라가기: 정해 둔 점을 한 구간씩 걸어요 ----------
+  startGuide(route: RouteGuide) {
+    this.setCharacter("wheel");
+    const [x, z] = route.steps[0].path![0];
+    const [nx, nz] = route.steps[0].path![1];
+    this.resumeAt({ x, z, yaw: Math.atan2(nx - x, nz - z) });
+    this.guide = { route, step: 0, phase: "walking" };
+    this.guideStep(0);
+  }
+
+  stopGuide() {
+    if (!this.guide) return;
+    if (this.guide.phase === "walking") {
+      this.target = null;
+      this.queue = [];
     }
+    this.guide = null;
+    this.cb.onGuide(null);
+  }
+
+  // 멈춘 자리에서 가장 가까운 구간으로 돌아가 이어서 걸어요
+  resumeGuide() {
+    const g = this.guide;
+    if (!g || g.phase === "arrived") return;
+    this.setCharacter("wheel");
+    this.standUp();
+    this.pending = null;
+    const ap = this.avatar.position;
+    const s = g.route.steps[g.step];
+    const lf = s.lift ? this.lifts.find((l) => l.cfg.id === s.lift) : undefined;
+    if (lf && Math.hypot(ap.x - lf.low.x, ap.z - lf.low.z) < LIFT_R) {
+      this.setGuide("walking");
+      this.cb.onElevator(lf.cfg.id, "up");
+      return;
+    }
+    // 엘리베이터 앞에서 멀어졌으면 앞 구간의 끝으로 돌아가요
+    const at = s.path ? g.step : g.step - 1;
+    const path = g.route.steps[at].path!;
+    let next = 1;
+    let best = Infinity;
+    for (let i = 1; i < path.length; i++) {
+      const d = edgeDist([path[i - 1], path[i]], ap.x, ap.z);
+      if (d < best) [best, next] = [d, i];
+    }
+    const [x, z] = path[next];
+    const back = this.findPath(ap, new THREE.Vector3(x, terrainY(x, z), z));
+    if (!this.lastPath.found) {
+      this.cb.onNotice("이 자리에서는 이어서 갈 수 없어요. ‘전체 순서’에서 정문부터 다시 따라가 주세요");
+      return;
+    }
+    g.step = at;
+    this.quiet = at === g.route.steps.length - 1;
+    this.walkPath([...back, ...path.slice(next + 1).map(([a, b]) => new THREE.Vector3(a, terrainY(a, b), b))]);
+    this.setGuide("walking");
+  }
+
+  private setGuide(phase: GuideState["phase"]) {
+    const g = this.guide;
+    if (!g) return;
+    g.phase = phase;
+    this.cb.onGuide({ id: g.route.id, step: g.step, phase });
+  }
+
+  private guideStep(step: number) {
+    const g = this.guide;
+    if (!g) return;
+    const last = g.route.steps.length - 1;
+    if (step > last) return this.setGuide("arrived");
+    g.step = step;
+    const { path } = g.route.steps[step];
+    if (path) {
+      this.quiet = step === last; // 도착한 문 앞에서는 엘리베이터나 실내를 묻지 않아요
+      this.walkPath(path.slice(1).map(([x, z]) => new THREE.Vector3(x, terrainY(x, z), z)));
+    }
+    this.setGuide("walking");
+  }
+
+  // 구간 끝에 닿으면 다음으로 넘어가고, 다른 곳으로 가면 멈춘 것으로 봐요
+  private checkGuide() {
+    const g = this.guide;
+    if (!g || g.phase !== "walking") return;
+    const p = this.avatar.position;
+    const s = g.route.steps[g.step];
+    if (!s.path) {
+      const low = this.lifts.find((l) => l.cfg.id === s.lift)!.low;
+      if (this.target || Math.hypot(p.x - low.x, p.z - low.z) > LIFT_REARM) this.setGuide("paused");
+      return;
+    }
+    const [x, z] = s.path[s.path.length - 1];
+    if (this.target) {
+      const goal = this.queue.length ? this.queue[this.queue.length - 1] : this.target;
+      if (Math.hypot(goal.x - x, goal.z - z) > 0.01) this.setGuide("paused");
+      return;
+    }
+    // 엘리베이터 앞에서는 동그라미에 들어서는 순간 멈추고 물어요
+    const near = g.route.steps[g.step + 1]?.lift ? LIFT_R : 0.3;
+    if (Math.hypot(p.x - x, p.z - z) <= near) this.guideStep(g.step + 1);
+    else this.setGuide("paused");
   }
 
   private addLamp(x: number, z: number) {
@@ -4099,6 +4209,8 @@ export class CampusScene {
       this.queue = [];
       this.cb.onPass(d.id, this.passTo);
     }
+
+    this.checkGuide();
 
     // 느려진 만큼 발걸음도 천천히
     this.stride += dt * (0.35 + 0.65 * this.pace);
