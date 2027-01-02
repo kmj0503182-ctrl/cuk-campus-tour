@@ -193,7 +193,7 @@ export function buildUnderpassFront(kit: FacadeKit, t: DetailTools) {
       cube(["#A04634", "#AA503C", "#95402F"][k % 3], t0 - 0.25, y, z, 0.22, 0.1 + (TERRACE + WALK) / 2, w - 0.012);
       cube("#CDB7A8", t0 - 0.15, y, z, 0.4, 0.092 + (TERRACE + WALK) / 2, w);
     }
-    ctx.label("니콜스관 앞 벽돌 계단 두 칸 · 휠체어 진입 불가", new THREE.Vector3(t0 - 0.1, ground(t0, 10.8) + 1.7, 10.8));
+    ctx.label("니콜스관 앞 벽돌 계단 두 칸 · 계단으로만 이어짐", new THREE.Vector3(t0 - 0.1, ground(t0, 10.8) + 1.7, 10.8));
     // 니콜스관 쪽 낮은 벽돌담
     for (let x = t0 + 0.45; x < t1 - 0.01; x += 0.6) {
       const m = Math.min(x + 0.3, t1 - 0.3);

@@ -36,6 +36,7 @@ const SEAT = "#2A3650";
 const WHEEL_R = 0.545;
 const CASTER_R = 0.155;
 const WHEEL_AT: V3 = [0.72, WHEEL_R, -0.24];
+export const HANDLE_AT: V3 = [0.54, 1.55, -0.71]; // 등받이 손잡이
 const CASTER_AT: V3 = [0.56, CASTER_R, 0.5];
 // 발을 올리는 발판의 위치와 기울기
 const footAt = (s: number) => new THREE.Matrix4().makeRotationX(-0.2).setPosition(s * 0.2, 0.2, 0.87);

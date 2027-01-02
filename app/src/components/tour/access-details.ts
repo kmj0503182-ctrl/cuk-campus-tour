@@ -513,7 +513,7 @@ export function buildAccessDetails(kit: FacadeKit) {
     const g = frame([-27.4, 3.93], [-24.6, 3.95], [0, -1]);
     door(g, 1.2, ground(-26.4, 3.7) + 0.02, 0.03, 1.72, 4, "#6B5648");
     for (const [x, z] of [[-24.4, 1.1], [-24.1, 2.1], [-24, 3.2]] as Pt[]) bush(x, z, 0.4);
-    ctx.label("비르투스관 앞 돌계단 · 휠체어 진입 불가", new THREE.Vector3(-26.4, y + 2.6, 1.4));
+    ctx.label("비르투스관 앞 돌계단 · 계단으로만 이어짐", new THREE.Vector3(-26.4, y + 2.6, 1.4));
     // 다솔길 쪽 주차 차단기 (서쪽 벽돌길은 photo-details.ts)
     const [bx, bz] = [-38.9, -10.9];
     const by = ground(bx, bz);

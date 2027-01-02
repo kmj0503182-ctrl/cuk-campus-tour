@@ -257,7 +257,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       ctx.flats.push({ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], y: (_, z) => low + rise * Math.min(n, Math.floor((z0 - z) / run) + 1), step: true });
       for (const x of [x0, x1]) block(x - 0.08, x + 0.08, z1, z0);
       flush(null);
-      ctx.label("벽돌 계단 · 휠체어는 차단기 쪽으로 돌아가기", v(mid, low + 2, z0));
+      ctx.label("벽돌 계단 · 계단 없는 길은 차단기 쪽", v(mid, low + 2, z0));
     }
     // 계단과 차단기 안쪽 길 사이의 바위 화단. 2번 길이 이 뒤로 돌아가요
     drape("#7B6A4C", -41, -37.55, -14.25, -13.1, 0.06);
@@ -275,7 +275,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
     shrub(-35.55, -12.98, 0.24, 98, 0.25);
     block(-35.8, -35.4, -13.35, -12.55);
     flush(null);
-    ctx.label("다솔관 옆 보행길 · 급경사, 휠체어 진입 불가", new THREE.Vector3(-35.9, ground(-35.9, -18.5) + 1.7, -18.5));
+    ctx.label("다솔관 옆 보행길 · 매우 가파름, 다른 길 이용", new THREE.Vector3(-35.9, ground(-35.9, -18.5) + 1.7, -18.5));
     ctx.label("차단기 안쪽 길", new THREE.Vector3(-44, ground(-44, -11) + 1.7, -11));
   }
 

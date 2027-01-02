@@ -66,7 +66,7 @@ export class IndoorScene {
   constructor(
     private container: HTMLElement,
     private plan: IndoorPlan,
-    private opts: { character: CharacterId; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onNoModel: () => void; onExit: () => void },
+    private opts: { character: CharacterId; company: boolean; outfit: OutfitId | null; reducedMotion: boolean; onRoom: (id: string) => void; onRest: (lying: boolean) => void; onNoModel: () => void; onExit: () => void },
   ) {
     this.wheels = opts.character === "wheel";
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -102,7 +102,7 @@ export class IndoorScene {
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = 0.03;
     this.avatar.add(shade);
-    void tryLoadCharacterGlb(opts.character, opts.outfit)
+    void tryLoadCharacterGlb(opts.character, opts.outfit, opts.company)
       .catch(() => null)
       .then((glbRig) => {
         if (this.disposed) {

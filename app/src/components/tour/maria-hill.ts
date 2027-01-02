@@ -229,7 +229,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
           ctx.props.push([spot(a, s * (h + 0.1)), spot(b, s * (h + 0.1)), spot(b, s * (h + 0.55)), spot(a, s * (h + 0.55))]);
         }
       const [lx, lz] = spot(0.25, 0);
-      ctx.label("니콜스관 동쪽 벽돌 계단 · 휠체어 진입 불가", new THREE.Vector3(lx, ground(lx, lz) + 1.9, lz));
+      ctx.label("니콜스관 동쪽 벽돌 계단 · 계단으로만 이어짐", new THREE.Vector3(lx, ground(lx, lz) + 1.9, lz));
       // 길을 따라 선 검은 낮은 등
       for (const [u, o] of [[0.3, 1.65], [STEPS + 0.02, -1.5], [0.66, -1.5], [0.8, -1.5]]) {
         const [x, z] = spot(u, o);

@@ -53,16 +53,18 @@ const SPOT_KEY = "cuk-tour-spot";
 const NEAR_START = 5; // 정문 시작 자리에서 이만큼(칸) 안이면 따로 묻지 않아요
 
 // 지난번에 이 기기에서 고른 캐릭터와 옷
-function readLook(): { character: CharacterId; outfit: OutfitId | null; dept: string | null } {
-  const look = { character: "short" as CharacterId, outfit: null as OutfitId | null, dept: null as string | null };
+function readLook(): { character: CharacterId; company: boolean; outfit: OutfitId | null; dept: string | null } {
+  const look = { character: "short" as CharacterId, company: false, outfit: null as OutfitId | null, dept: null as string | null };
   try {
     const saved = JSON.parse(window.localStorage.getItem(LOOK_KEY) ?? "null") as {
       character?: string;
+      company?: boolean;
       jacket?: boolean;
       varsity?: boolean;
       dept?: string | null;
     } | null;
     look.character = CHARACTER_LIST.find((c) => c.id === saved?.character)?.id ?? look.character;
+    look.company = saved?.company === true;
     const last = findDepartment(saved?.dept);
     look.dept = last?.name ?? null;
     if (saved?.jacket) look.outfit = "school";
@@ -143,6 +145,7 @@ export function TourApp() {
   const [passFor, setPassFor] = useState<{ id: string; next: string | null } | null>(null); // 니콜스관 1층을 지나갈지 묻고 있는 문
   const [enterFor, setEnterFor] = useState<string | null>(null); // 들어갈지 묻고 있는 건물
   const [character, setCharacter] = useState<CharacterId>("short");
+  const [company, setCompany] = useState(false); // 휠체어로 다닐 때 밀어주는 사람과 함께인지
   const [outfit, setOutfit] = useState<OutfitId | null>(null); // 입고 있는 학잠이나 과잠
   const [dept, setDept] = useState<string | null>(null); // 지난번에 고른 과잠의 학과
   const [firstPerson, setFirstPerson] = useState(false);
@@ -282,16 +285,17 @@ export function TourApp() {
   useEffect(() => {
     const look = readLook();
     setCharacter(look.character);
+    setCompany(look.company);
     setOutfit(look.outfit);
     setDept(look.dept);
   }, []);
 
-  const saveLook = (next: { character?: CharacterId; outfit?: OutfitId | null; dept?: string }) => {
-    const look = { character, outfit, dept, ...next };
+  const saveLook = (next: { character?: CharacterId; company?: boolean; outfit?: OutfitId | null; dept?: string }) => {
+    const look = { character, company, outfit, dept, ...next };
     try {
       window.localStorage.setItem(
         LOOK_KEY,
-        JSON.stringify({ character: look.character, jacket: look.outfit === "school", varsity: look.outfit !== null && look.outfit !== "school", dept: look.dept }),
+        JSON.stringify({ character: look.character, company: look.company, jacket: look.outfit === "school", varsity: look.outfit !== null && look.outfit !== "school", dept: look.dept }),
       );
     } catch {
       // 기억하지 못해도 이번 산책에는 그대로 적용돼요
@@ -299,8 +303,9 @@ export function TourApp() {
   };
 
   useEffect(() => {
+    sceneRef.current?.setCompany(company);
     sceneRef.current?.setCharacter(character);
-  }, [character, status]);
+  }, [character, company, status]);
 
   useEffect(() => {
     sceneRef.current?.setOutfit(outfit);
@@ -500,7 +505,7 @@ export function TourApp() {
           }
         />
       )}
-      {indoor && <IndoorDialog planId={indoor} character={character} outfit={outfit} paused={photo !== null} onPhoto={takePhoto} onExit={leaveIndoor} />}
+      {indoor && <IndoorDialog planId={indoor} character={character} company={company} outfit={outfit} paused={photo !== null} onPhoto={takePhoto} onExit={leaveIndoor} />}
 
       <div className="ct-caution" role="status" aria-live="polite">
         {caution && (
@@ -510,7 +515,7 @@ export function TourApp() {
               <strong>
                 {caution === "barrier" ? "차단기가 닫혀 있을 수도 있어요" : caution === "cobble" ? "주의: 울퉁불퉁한 돌길이에요" : "주의: 급한 경사로예요"}
               </strong>
-              {caution === "barrier" ? "마리아관 앞 차단기와 달리 리모컨으로 열 수 없어요. 안쪽 길은 가파르니 도와주는 사람과 함께 가세요" : "휠체어로 이동하기 어려워요"}
+              {caution === "barrier" ? "마리아관 앞 차단기와 달리 리모컨으로 열 수 없어요. 안쪽 길은 가파르니 도와주는 사람과 함께 가세요" : caution === "cobble" ? "바닥이 고르지 않아 천천히 지나가요. 가장자리 길이 더 편해요" : company ? "가파른 길이니 함께 천천히 이동해 주세요" : "혼자 오르내리기에는 가파른 길이에요. 엘리베이터 길이 있으면 그쪽이 편해요"}
             </span>
           </p>
         )}
@@ -704,13 +709,19 @@ export function TourApp() {
       <CharacterDialog
         open={dialog === "character"}
         current={character}
+        company={company}
         outfit={outfit}
         onClose={closeDialog}
         onPick={(id) => {
           setCharacter(id);
           saveLook({ character: id });
+          if (id !== "wheel") setDialog(null); // 휠체어는 이어서 함께 다닐지 골라요
+        }}
+        onCompany={(on) => {
+          setCompany(on);
+          saveLook({ company: on });
           setDialog(null);
-          if (id === "wheel") setToast("휠체어는 경사로와 엘리베이터로 이동해요");
+          setToast(on ? "밀어주는 사람과 함께 경사로와 엘리베이터로 다녀요" : "경사로와 엘리베이터로 다녀요");
         }}
       />
       <VarsityDialog
@@ -749,17 +760,22 @@ export function TourApp() {
 function CharacterDialog({
   open,
   current,
+  company,
   outfit,
   onClose,
   onPick,
+  onCompany,
 }: {
   open: boolean;
   current: CharacterId;
   outfit: OutfitId | null;
   onClose: () => void;
   onPick: (id: CharacterId) => void;
+  company: boolean;
+  onCompany: (on: boolean) => void;
 }) {
   const ref = useDialog(open, onClose);
+  const companyRef = useRef<HTMLDivElement>(null);
   const cache = useRef<Record<string, Portraits>>({});
   const [pics, setPics] = useState<Portraits>({});
   useEffect(() => {
@@ -792,7 +808,11 @@ function CharacterDialog({
       <ul className="ct-character-list">
         {CHARACTER_LIST.map((c) => (
           <li key={c.id}>
-            <button type="button" aria-pressed={c.id === current} onClick={() => onPick(c.id)}>
+            <button type="button" aria-pressed={c.id === current} onClick={() => {
+                onPick(c.id);
+                if (c.id === "wheel") window.setTimeout(() => companyRef.current?.scrollIntoView({ block: "nearest" }));
+              }}
+            >
               <span className="ct-character-pic">{pics[c.id] && <img src={pics[c.id]} alt="" width={120} height={140} />}</span>
               <strong>{c.name}</strong>
               <small>{c.id === current ? "지금 이 모습" : outfit ? `${outfit === "school" ? "학잠" : "과잠"}${c.id === "wheel" ? ", 휠체어" : ""}` : c.note}</small>
@@ -800,7 +820,19 @@ function CharacterDialog({
           </li>
         ))}
       </ul>
-      <p className="ct-character-note">휠체어는 계단을 지나지 못해요. 경사로와 엘리베이터로 다니고, 노란 급경사로에서는 주의 표시가 떠요.</p>
+      <div ref={companyRef} aria-live="polite">
+        {current === "wheel" && (
+          <div className="ct-company" role="group" aria-labelledby="ct-company-title">
+            <h3 id="ct-company-title">어떻게 다닐까요?</h3>
+            {[false, true].map((on) => (
+              <button key={String(on)} type="button" aria-pressed={company === on} onClick={() => onCompany(on)}>
+                {on ? "밀어주는 사람과 함께" : "혼자 다니기"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <p className="ct-character-note">휠체어로 다닐 때는 경사로와 엘리베이터로 이어진 길을 안내하고, 노란 급경사로에서는 주의할 점을 알려 드려요.</p>
     </dialog>
   );
 }

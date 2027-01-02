@@ -8,6 +8,31 @@ type V3 = [number, number, number];
 const SIDES = [[1, "Left"], [-1, "Right"]] as const;
 const NEED = SIDES.flatMap(([, n]) => ["Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"].map((b) => n + b));
 
+/** 두 손을 손잡이(holds: root의 부모 기준 왼쪽·오른쪽 자리)로 뻗는 함수. 걷기 동작을 틀고 난 뒤에 매번 불러요. 뼈 이름이 다르면 null */
+export function buildReach(root: THREE.Object3D, holds: [V3, V3]): (() => void) | null {
+  const limbs = SIDES.map(([, n]) => ["Arm", "ForeArm", "Hand"].map((b) => root.getObjectByName(n + b)));
+  if (limbs.some((l) => l.some((b) => !b?.parent))) return null;
+  const [from, to, goal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const [turn, parent, own] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+  return () => {
+    root.updateWorldMatrix(true, true);
+    limbs.forEach((l, i) => {
+      const [arm, fore, hand] = l as THREE.Object3D[];
+      // 위팔을 먼저, 그다음 아래팔을 손잡이 쪽으로 돌려요
+      for (const [bone, end] of [[arm, fore], [fore, hand]]) {
+        goal.set(...holds[i]).applyMatrix4(root.parent!.matrixWorld);
+        bone.getWorldPosition(from);
+        end.getWorldPosition(to);
+        turn.setFromUnitVectors(to.sub(from).normalize(), goal.sub(from).normalize());
+        bone.parent!.getWorldQuaternion(parent);
+        bone.getWorldQuaternion(own);
+        bone.quaternion.copy(parent.invert().multiply(turn.multiply(own)));
+        bone.updateWorldMatrix(false, true);
+      }
+    });
+  };
+}
+
 /** root: 앞이 +z, 위가 +y인 모델. 돌려받은 함수에 null을 넣으면 처음 자세로 돌아가요 */
 export function buildPoser(root: THREE.Object3D): ((name: PoseName | null) => void) | null {
   const bones = new Map<string, THREE.Object3D>();

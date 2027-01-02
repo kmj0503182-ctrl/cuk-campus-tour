@@ -333,9 +333,9 @@ const TABLE = { half: 0.8 * FIT, bench: 0.64 * FIT, seat: 0.4 * FIT, top: 0.68 *
 // 평지에서 걷는 속도(1초에 몇 칸). 발이 미끄러져 보이지 않는 빠르기예요. auto: 목적지까지 자동 이동, free: 직접 이동
 const WALK = { auto: 3, free: 2.3 };
 // 노란 급경사로에서의 빠르기(평지 = 1)
-const STEEP_PACE = { walk: 0.62, wheel: 0.28 };
+const STEEP_PACE = { walk: 0.62, wheel: 0.28, together: 0.45 }; // together: 밀어주는 사람과 함께
 
-const STEP_NOTICE = "계단이나 턱이 있어 휠체어로 갈 수 없어요. 경사로나 엘리베이터를 이용해 주세요";
+const STEP_NOTICE = "이쪽은 계단이나 턱으로 막혀 있어요. 경사로나 엘리베이터가 있는 길을 이용해 주세요";
 
 // 경사가 심해 휠체어로 갈 수 없는 곳
 const tooSteep = (x: number, z: number) => [STEEP_HILL, SIDE_HILL].find((h) => inside(h.area, x, z));
@@ -2323,7 +2323,7 @@ export class CampusScene {
     const steep = this.isYellow(p.x, p.z);
     // 예수성심광장의 돌길은 걸을 때는 괜찮지만 휠체어로는 급경사로만큼 느려요
     const rough = this.onWheels && !steep && onCobble(p.x, p.z);
-    const pace = steep || rough ? (this.onWheels ? STEEP_PACE.wheel : STEEP_PACE.walk) : 1;
+    const pace = steep || rough ? STEEP_PACE[!this.onWheels ? "walk" : this.company ? "together" : "wheel"] : 1;
     this.pace += (pace - this.pace) * Math.min(1, dt * 5);
     // 다솔길 차단기는 리모컨으로 열 수 없어요. 경사로 주의보다 먼저 알려요
     const shut = this.onWheels && Math.hypot(p.x - DASOL_BAR.x, p.z - BAR_MID) < 4;
@@ -2418,6 +2418,13 @@ export class CampusScene {
     const at = this.avatar.position;
     if (this.atBarrier(at.x, at.z)) at.x = (at.x < -20 ? DASOL_BAR.x : BARRIER_AT[0]) + 0.6;
     this.dressAvatar();
+  }
+
+  // 휠체어 캐릭터가 밀어주는 사람과 함께 다니는지
+  setCompany(on: boolean) {
+    if (on === this.company) return;
+    this.company = on;
+    if (this.onWheels) this.dressAvatar();
   }
 
   setOutfit(outfit: OutfitId | null) {
@@ -3663,6 +3670,7 @@ export class CampusScene {
     this.dressAvatar();
   }
 
+  private company = false;
   private avatarLoadSeq = 0;
   private disposed = false;
 
@@ -3671,7 +3679,7 @@ export class CampusScene {
     const seq = ++this.avatarLoadSeq;
     const [id, outfit] = [this.character, this.outfit];
     this.cb.onDressing(true);
-    void tryLoadCharacterGlb(id, outfit)
+    void tryLoadCharacterGlb(id, outfit, this.company)
       .catch(() => null)
       .then((glbRig) => {
         if (this.disposed || seq !== this.avatarLoadSeq) {

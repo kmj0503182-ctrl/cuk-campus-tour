@@ -184,6 +184,6 @@ export function buildVirtusStairs(kit: FacadeKit, t: DetailTools) {
   // 계단 맨 위 담 끝의 흰 쇠기둥 (4149)
   cube("#D9DBDA", X.end - 0.1, top, Z.side + 0.08, 0.05, 0.75, 0.05);
 
-  ctx.label("밤비노관 입구 ↔ 비르투스관 1층 돌계단 · 휠체어 진입 불가", new THREE.Vector3((X.foot + X.top) / 2, (foot + top) / 2 + 1.9, (Z.road + Z.side) / 2));
+  ctx.label("밤비노관 입구 ↔ 비르투스관 1층 돌계단 · 계단으로만 이어짐", new THREE.Vector3((X.foot + X.top) / 2, (foot + top) / 2 + 1.9, (Z.road + Z.side) / 2));
   flush(null);
 }

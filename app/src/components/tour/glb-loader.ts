@@ -5,11 +5,12 @@ import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js";
 
 import type { OutfitId } from "../../lib/departments";
-import { CHARACTERS, CHAR_HEIGHT, buildWheelchair, disposeRig, type CharacterId, type Rig } from "./characters";
+import { CHARACTERS, CHAR_HEIGHT, HANDLE_AT, buildWheelchair, disposeRig, type CharacterId, type Rig } from "./characters";
 import { buildGait, type Gait } from "./glb-gait";
-import { buildPoser, type PoseName } from "./glb-pose";
+import { buildPoser, buildReach, type PoseName } from "./glb-pose";
 
 const SEAT_LIFT = 0.2; // 휠체어 방석에 앉을 때 몸을 올리는 높이
+const HELPER_BACK = 1.65; // 함께 걷는 사람이 휠체어 뒤로 떨어져 서는 거리
 const MODELS_BASE = "/assets/models/characters";
 
 // 학과 전용 모델({id}-{outfit}.glb)을 넣으면 그 이름을 여기에 적어요. 적지 않은 파일은 찾아보지 않아요(없는 파일을 찾느라 늦어지지 않게)
@@ -122,6 +123,29 @@ function buildRider(gltf: GLTF, outfit: OutfitId | null, jacket: OutfitId | null
   rider.group.position.set(0, SEAT_LIFT, -0.12);
   rig.person.add(rider.group);
   return { ...rig, arms: armPivots(rider.group), dispose: rider.dispose, rest: () => buildRigFromGltf(gltf, "wheel", jacket) };
+}
+
+/** 휠체어 뒤에서 손잡이를 잡고 함께 걷는 사람을 더해요 */
+async function joinHelper(rig: Rig): Promise<Rig> {
+  const gltf = await fetchGlb(`${MODELS_BASE}/short.glb`);
+  if (!gltf) return rig;
+  const helper = buildRigFromGltf(gltf, "short", null);
+  helper.group.position.z = -HELPER_BACK;
+  rig.group.add(helper.group);
+  const hold = (s: number): [number, number, number] => [s * HANDLE_AT[0], HANDLE_AT[1], HANDLE_AT[2] + HELPER_BACK];
+  const reach = buildReach(helper.person, [hold(1), hold(-1)]);
+  return {
+    ...rig,
+    arms: [], // 뒤에서 밀어 주니 바퀴를 미는 팔 동작은 하지 않아요
+    update: (dt, walking, reduced, speed) => {
+      helper.update?.(dt, walking, reduced, speed);
+      reach?.();
+    },
+    dispose: () => {
+      rig.dispose?.();
+      helper.dispose?.();
+    },
+  };
 }
 
 /** jacket: 잠바에 입힐 학잠·과잠. 색으로 나뉜 잠바 모델({id}-varsity.glb)에만 넣어요 */
@@ -240,9 +264,10 @@ export function preloadCharacter(id: CharacterId, outfit: OutfitId | null) {
 /**
  * 캐릭터 .glb를 불러와 Rig로 돌려줘요.
  * 옷(과잠/학잠)을 입은 상태면 그 옷 전용 `{id}-{outfit}.glb`, 무늬를 입힐 잠바 `{id}-varsity.glb` 순서로 찾고, 없으면 `{id}.glb`를 써요.
+ * company: 휠체어 캐릭터가 밀어주는 사람과 함께 다닐 때 true.
  * 몇 번 다시 받아도 모두 못 불러오면 null을 돌려줘요.
  */
-export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null): Promise<Rig | null> {
+export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | null, company = false): Promise<Rig | null> {
   const sewing = outfit ? callTailor() : null;
   sewing?.catch(() => undefined); // 모델을 받는 동안 먼저 실패해도 아래에서 다뤄요
   for (const name of modelNames(id, outfit)) {
@@ -250,7 +275,9 @@ export async function tryLoadCharacterGlb(id: CharacterId, outfit: OutfitId | nu
     await sewing;
     if (!gltf) continue;
     const jacket = name === `${id}-varsity` ? outfit : null;
-    return (id === "wheel" && hasSkin(gltf) && buildRider(gltf, outfit, jacket)) || buildRigFromGltf(gltf, id, jacket);
+    const rider = id === "wheel" && hasSkin(gltf) ? buildRider(gltf, outfit, jacket) : null;
+    if (rider) return company ? joinHelper(rider) : rider;
+    return buildRigFromGltf(gltf, id, jacket);
   }
   return null;
 }

@@ -11,6 +11,7 @@ import { MoveStick } from "./move-stick";
 export function IndoorDialog({
   planId,
   character,
+  company,
   outfit,
   paused,
   onPhoto,
@@ -18,6 +19,7 @@ export function IndoorDialog({
 }: {
   planId: string;
   character: CharacterId;
+  company: boolean;
   outfit: OutfitId | null;
   paused: boolean;
   onPhoto: (take: () => { shot: HTMLCanvasElement; place: string } | undefined) => void;
@@ -44,6 +46,7 @@ export function IndoorDialog({
         if (gone || !stage.current) return;
         scene.current = new IndoorScene(stage.current, plan, {
           character,
+          company,
           outfit,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onRoom: setRoomId,
@@ -62,7 +65,7 @@ export function IndoorDialog({
       scene.current?.dispose();
       scene.current = null;
     };
-  }, [plan, character, outfit, onExit]);
+  }, [plan, character, company, outfit, onExit]);
 
   // 걸어갈 곳이 한 줄로 밀리는 휴대폰에서, 지금 있는 곳의 단추가 보이게 해요
   const go = useRef<HTMLDivElement>(null);

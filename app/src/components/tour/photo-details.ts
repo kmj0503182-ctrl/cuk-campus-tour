@@ -171,7 +171,7 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
     }
     for (let x = -35.7; x < -32.95; x += 0.55) cube("#C9CBC9", x + 0.275, ground(x + 0.275, 10.6) - 0.1, 10.6, 0.56, 0.2, 0.1);
     block(-35.75, -32.9, 9.5, 10.65);
-    ctx.label("니콜스관 옆 돌계단 · 휠체어 진입 불가", new THREE.Vector3(cx, ground(cx, 8) + 1.9, 8));
+    ctx.label("니콜스관 옆 돌계단 · 계단으로만 이어짐", new THREE.Vector3(cx, ground(cx, 8) + 1.9, 8));
     // 안드레아관 앞 모퉁이: 흰 연석, 큰 바위, 키 작은 소나무 (파노라마 4139)
     if (polys.andrea) {
       const [g0, g1] = [-37.1, -33.2]; // 서쪽 끝은 출입구 앞 계단의 벽돌 옆벽(andrea.ts)과 만나요
