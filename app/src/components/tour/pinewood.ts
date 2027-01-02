@@ -214,6 +214,13 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       strip(curve, "#7C7E80", -half, half, 0.08, 0.35);
       if (pts !== LOOP) for (const s of [-1, 1]) strip(curve, "#C6C7C2", s * half - 0.06, s * half + 0.06, 0.12, 0.5);
     }
+    // 두 길과 벽돌 계단이 만나는 자리. 다솔길까지 같은 아스팔트로 이어요
+    const fork = sheet(-37.72, -35.3, -15.55, -13.6, 0.09, 0.4);
+    fork.deleteAttribute("uv");
+    fork.computeVertexNormals();
+    const joint = new THREE.Mesh(fork, markSnow(new THREE.MeshStandardMaterial({ color: "#7C7E80", roughness: 0.95, side: THREE.DoubleSide }), 0.35));
+    joint.receiveShadow = true;
+    scene.add(joint);
     // 차단기 앞 아스팔트 (4148·4149)
     drape("#77756F", -38.25, -35.6, -12.45, -9.65, 0.05);
     drape("#77756F", -35.6, -34.3, -10.85, -9.65, 0.05);
@@ -239,7 +246,7 @@ export function buildPinewood(kit: FacadeKit, t: DetailTools) {
       ctx.label("벽돌 계단 · 휠체어는 차단기 쪽으로 돌아가기", v(mid, low + 2, z0));
     }
     // 계단과 차단기 안쪽 길 사이의 바위 화단. 2번 길이 이 뒤로 돌아가요
-    drape("#7B6A4C", -41, -37.7, -13.95, -13.1, 0.06);
+    drape("#7B6A4C", -41, -37.7, -14.25, -13.1, 0.06);
     drape("#7B6A4C", -39.4, -37.7, -13.15, -12.4, 0.13);
     drape("#7B6A4C", -35.85, -35.35, -13.6, -12.52, 0.06);
     for (let k = 0; k < 6; k++) {

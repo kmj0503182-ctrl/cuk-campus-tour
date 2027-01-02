@@ -77,8 +77,21 @@ export function buildRoads(ctx: RoadContext) {
     const v: number[] = [];
     for (let i = i0; i < i1; i++) {
       if (dash && Math.floor(i / dash) % 2) continue;
-      const q = [at(i, a), at(i, b), at(i + 1, b), at(i + 1, a)].map(([x, z]) => [x, ground(x, z) + lift, z]);
-      for (const k of [0, 1, 2, 0, 2, 3]) v.push(...q[k]); // 윗면이 앞면이 되게. 뒤집히면 그림자 보정이 거꾸로 걸려 줄무늬가 생겨요
+      // 넓은 띠는 잘게 나눠 땅의 굴곡을 따라가요
+      const cols = Math.max(1, Math.ceil((b - a) / 0.5));
+      for (let c = 0; c < cols; c++)
+        for (let h = 0; h < 2; h++) {
+          const side = (row: number, o: number) => {
+            const [p, q] = [at(i, o), at(i + 1, o)];
+            const [x, z] = [p[0] + (q[0] - p[0]) * row, p[1] + (q[1] - p[1]) * row];
+            return [x, ground(x, z) + lift, z];
+          };
+          const [o0, o1] = [a + ((b - a) * c) / cols, a + ((b - a) * (c + 1)) / cols];
+          const q = [side(h / 2, o0), side(h / 2, o1), side(h / 2 + 0.5, o1), side(h / 2 + 0.5, o0)];
+          // 건물 벽 밑으로 솟는 땅까지 차도를 깔면 벽 앞에 삐죽하게 서요. 그 자리는 바닥 그림에 맡겨요
+          if (b - a > 2 && Math.max(...q.map((p) => p[1])) - ground(...at(i, (a + b) / 2)) > 0.45) continue;
+          for (const k of [0, 1, 2, 0, 2, 3]) v.push(...q[k]); // 윗면이 앞면이 되게. 뒤집히면 그림자 보정이 거꾸로 걸려 줄무늬가 생겨요
+        }
     }
     if (!v.length) return;
     const g = new THREE.BufferGeometry();
@@ -103,13 +116,13 @@ export function buildRoads(ctx: RoadContext) {
   const iFork = near(5, 24.9); // 마리아관 쪽 갈림길
   const i0 = near(-37, 62.4);
   // 노란 급경사로 띠를 실제 차도 너비로 고르게 이어요(바닥 그림의 노란색과 같은 색)
-  ribbon("#F8CF34", i0, near(...STEEP_END), -1.96, 2.05, 0.035);
-  ribbon("#A98C82", i0, iField, 2.15, 3.15, 0.07);
-  ribbon("#D3CFC6", i0, iField, 2.02, 2.17, 0.12);
+  ribbon("#F8CF34", i0, near(...STEEP_END), -1.96, 2.05, 0.05);
+  ribbon("#A98C82", i0, iField, 2.15, 3.15, 0.12);
+  ribbon("#D3CFC6", i0, iField, 2.02, 2.17, 0.14);
   ribbon("#D3CFC6", near(-14, 50.2), iFork - 5, -2.1, -1.95, 0.12);
   ribbon("#D3CFC6", iFork + 6, iField, -2.1, -1.95, 0.12);
-  ribbon("#FFF6D8", near(-24, 55.3), iFork - 8, -0.06, 0.06, 0.06);
-  ribbon("#FFF6D8", iFork + 8, line.length - 1, -0.06, 0.06, 0.06, 3);
+  ribbon("#FFF6D8", near(-24, 55.3), iFork - 8, -0.06, 0.06, 0.075);
+  ribbon("#FFF6D8", iFork + 8, line.length - 1, -0.06, 0.06, 0.075, 3);
   // 횡단보도
   const crossing = (i: number) => {
     for (let k = -4; k <= 4; k++) {
@@ -119,7 +132,7 @@ export function buildRoads(ctx: RoadContext) {
       g.rotateY(Math.atan2(line[i].tx, line[i].tz));
       g.translate(x, 0, z);
       const pos = g.attributes.position;
-      for (let j = 0; j < pos.count; j++) pos.setY(j, ground(pos.getX(j), pos.getZ(j)) + 0.07);
+      for (let j = 0; j < pos.count; j++) pos.setY(j, ground(pos.getX(j), pos.getZ(j)) + 0.085);
       put("#FFFFFF", g);
     }
   };
@@ -127,13 +140,22 @@ export function buildRoads(ctx: RoadContext) {
   // 도서관 올라가는 길: 왼쪽에만 높은 턱의 인도 (2024-05 사진)
   const iUp = near(26.4, -10.8);
   const iTop = near(42.6, -23.9);
-  ribbon("#A98C82", iUp, iTop, -3.1, -2.12, 0.08);
+  ribbon("#A98C82", iUp, iTop, -3.1, -2.12, 0.1);
   ribbon("#D3CFC6", iUp, iTop, -2.14, -1.96, 0.13);
   ribbon("#D3CFC6", iUp, near(44, -25), 1.98, 2.14, 0.12);
   // 과속방지턱
   for (const [x, z] of [[-2.2, 43.6], [15.5, 24.1], [23.2, -7], [28.4, -12.4], [53.3, -31]] as Pt[]) {
     const i = near(x, z);
-    for (let k = -4; k <= 4; k++) box(k % 2 ? "#FFFFFF" : "#E8B93A", i, k * 0.44, yAt(i, k * 0.44) - 0.03, 0.55, 0.1, 0.44);
+    // 한쪽이 솟은 자리에서도 길에 묻히지 않게 칸 안의 가장 높은 땅에 맞춰요
+    const top = (k: number) => Math.max(...[-0.5, 0, 0.5].flatMap((d) => [-0.27, 0.27].map((s) => {
+      const [px, pz] = at(i, (k + d) * 0.44);
+      return ground(px + line[i].tx * s, pz + line[i].tz * s);
+    })));
+    for (let k = -4; k <= 4; k++) {
+      // 건물 벽 밑으로 솟은 자리와 콘서트홀 앞 잔디 위에는 놓지 않아요
+      if (top(k) - yAt(i, 0) > 0.45 || (x > 50 && k > 1)) continue;
+      box(k % 2 ? "#FFFFFF" : "#E8B93A", i, k * 0.44, top(k) - 0.03, 0.55, 0.1, 0.44);
+    }
   }
 
   // ---------- 왼쪽 돌 축대와 오른쪽 가드레일 ----------

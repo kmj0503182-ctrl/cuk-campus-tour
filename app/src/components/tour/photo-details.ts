@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { SMOKING_YARD } from "../../lib/campus-data";
 import { DOOR_H, type FacadeKit } from "./facades";
+import { markSnow } from "./seasons";
 
 type Pt = [number, number];
 export type DetailTools = {
@@ -516,7 +517,11 @@ export function buildPhotoDetails(kit: FacadeKit, t: DetailTools) {
       pos.setXYZ(i, x, ground(x, z) + l + (l > 0.004 ? 0.03 : -0.05), z);
     }
     g.index!.array.reverse();
-    put("#A2CC8A", g);
+    // 면마다 명암이 갈리면 잔디가 구겨져 보여서 매끄럽게 이어요
+    g.computeVertexNormals();
+    const bank = new THREE.Mesh(g, markSnow(new THREE.MeshStandardMaterial({ color: "#A2CC8A", roughness: 0.9 }), 0));
+    bank.receiveShadow = true;
+    ctx.scene.add(bank);
     // 턱의 옆면
     const N = 48;
     for (let k = 0; k < N; k++) {

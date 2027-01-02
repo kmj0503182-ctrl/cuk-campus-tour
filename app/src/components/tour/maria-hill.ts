@@ -365,7 +365,7 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
   {
     // 흙바닥은 겨울에 잔디처럼 눈으로 덮여요
     const patch = (hex: string, x: number, z: number, rx: number, rz: number, lift: number, seed: number) => {
-      const g = new THREE.RingGeometry(0.001, 1, 28, 10);
+      const g = new THREE.RingGeometry(0.001, 1, 44, 20);
       g.rotateX(-Math.PI / 2);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
@@ -379,10 +379,10 @@ export function buildMariaHill(kit: FacadeKit, t: DetailTools) {
       dirt.receiveShadow = true;
       ctx.scene.add(dirt);
     };
-    patch("#A8895F", 17.4, 5.6, 3.6, 5.2, 0.05, 1);
-    patch("#B9A586", 17.2, 1.2, 2.6, 2.2, 0.065, 2.2);
-    patch("#A67F55", 21.2, 8, 2.6, 3, 0.06, 3.1);
-    patch("#B9A586", 13.4, 6.2, 2.4, 1.6, 0.06, 4.4);
+    patch("#A8895F", 17.4, 5.6, 3.6, 5.2, 0.06, 1);
+    patch("#B9A586", 17.2, 1.2, 2.6, 2.2, 0.075, 2.2);
+    patch("#A67F55", 21.2, 8, 2.6, 3, 0.085, 3.1);
+    patch("#B9A586", 13.4, 6.2, 2.4, 1.6, 0.075, 4.4);
     patch("#A8895F", 20.4, 10.8, 2.5, 3, 0.055, 5.2);
 
     const stones = pattern(256, (c) => {

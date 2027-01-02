@@ -181,6 +181,31 @@ export function terrainY(x: number, z: number) {
   return lotY(x, z) ?? fieldWalkY(x, z, baseY) ?? baseY(x, z);
 }
 
+// 땅 그림은 격자를 삼각형 둘로 나눠 그려서, 걷는 높이(terrainY)보다 조금 솟는 자리가 있어요.
+// 길과 포장은 둘 중 높은 쪽에 맞춰 깔아야 땅이 뚫고 나오지 않아요
+const meshHeights = new Map<number, number>();
+export function paveY(x: number, z: number) {
+  const walk = lotY(x, z) ?? fieldWalkY(x, z, baseY);
+  if (walk !== null && walk !== undefined) return walk;
+  const { min, max } = GEO.ground;
+  const [cols, rows] = [GEO.elev.grid[0].length - 1, GEO.elev.grid.length - 1];
+  const [dx, dz] = [(max[0] - min[0]) / cols, (max[1] - min[1]) / rows];
+  const [u, v] = [(x - min[0]) / dx, (z - min[1]) / dz];
+  const y = baseY(x, z);
+  if (u < 0 || v < 0 || u >= cols || v >= rows) return y;
+  const [c, r] = [Math.floor(u), Math.floor(v)];
+  const at = (i: number, j: number) => {
+    const key = j * (cols + 1) + i;
+    let h = meshHeights.get(key);
+    if (h === undefined) meshHeights.set(key, (h = baseY(min[0] + i * dx, min[1] + j * dz)));
+    return h;
+  };
+  const [fu, fv] = [u - c, v - r];
+  const [right, down] = [at(c + 1, r), at(c, r + 1)];
+  const near = fu + fv <= 1 ? at(c, r) : at(c + 1, r + 1);
+  return Math.max(y, fu + fv <= 1 ? near + (right - near) * fu + (down - near) * fv : near + (down - near) * (1 - fu) + (right - near) * (1 - fv));
+}
+
 // 0 아래(정문 광장) / 1 가운데(김수환관 4층 높이) / 2 위(니콜스관 4층 높이)
 export function levelAt(x: number, z: number) {
   if (onPiloti(x, z)) return 0; // 김수환관 필로티는 비탈을 오려 낸 1층 바닥이에요
@@ -490,7 +515,7 @@ export class CampusScene {
       props: this.props,
       polys: GEO.buildings,
       tops: this.tops,
-      ground: terrainY,
+      ground: paveY,
       floor: FLOOR,
       platforms: this.platforms,
       walkways: this.walkways,
@@ -509,7 +534,7 @@ export class CampusScene {
       post: (x, z, r) => this.addPost(x, z, r),
       plant: this.plant,
       props: this.props,
-      ground: terrainY,
+      ground: paveY,
       light: this.lowEnd,
       free: (x, z, gap) =>
         ![...this.solids, ...this.props].some((p) => inside(p, x, z) || edgeDist(p, x, z) < gap) &&
@@ -1261,7 +1286,9 @@ export class CampusScene {
       }
       if (cfg.landing) {
         const landLen = Math.hypot(ex - bx, ez - bz) + 0.12;
-        const lh = Math.max(0.3, y1 - base);
+        // 비탈진 땅이 참 한쪽을 비스듬히 덮지 않게 네 귀퉁이 중 높은 땅에 맞춰요. 차이가 크면 그대로 둬요
+        const high = Math.max(...[-1, 1].flatMap((d) => [[bx + (ex - bx) * 0.35, bz + (ez - bz) * 0.35], [ex, ez]].map(([px, pz]) => paveY(px - uz * d * (cfg.width / 2), pz + ux * d * (cfg.width / 2)))));
+        const lh = Math.max(0.3, (high < y1 + 0.1 ? Math.max(y1, high + 0.02) : y1) - base);
         const lg = new THREE.BoxGeometry(cfg.width, lh, landLen);
         lg.rotateY(yaw);
         lg.translate((bx + ex) / 2, base + lh / 2, (bz + ez) / 2);
@@ -2421,18 +2448,33 @@ export class CampusScene {
   // 니콜스관 4층 출입구에서 다솔관·학생미래인재관 사이로 오르는 길 표시
   private buildUphillPath() {
     const pts = UPHILL_PATH.points;
-    const m = mat("#F6C945", { emissive: "#F2B33D", emissiveIntensity: 0.12 });
+    const m = mat("#F6C945", { emissive: "#F2B33D", emissiveIntensity: 0.12, side: THREE.DoubleSide });
+    // 꺾이는 자리에서 벌어지지 않게 한 줄로 이은 띠를 땅에 맞춰 깔아요
+    const line = pts.flatMap(([ax, az], i): Pt[] => {
+      if (i === pts.length - 1) return [[ax, az]];
+      const [bx, bz] = pts[i + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4));
+      return Array.from({ length: n }, (_, k): Pt => [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    });
+    const strip = new THREE.PlaneGeometry(1, 1, 4, line.length - 1);
+    const sp = strip.attributes.position;
+    for (let i = 0; i < sp.count; i++) {
+      const row = Math.floor(i / 5);
+      const [a, b] = [line[Math.max(0, row - 1)], line[Math.min(line.length - 1, row + 1)]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const o = ((i % 5) / 4 - 0.5) * 1.6;
+      const [x, z] = [line[row][0] - ((b[1] - a[1]) / l) * o, line[row][1] + ((b[0] - a[0]) / l) * o];
+      sp.setXYZ(i, x, paveY(x, z) + 0.05, z);
+    }
+    strip.computeVertexNormals();
+    const band = new THREE.Mesh(strip, m);
+    band.receiveShadow = true;
+    this.scene.add(band);
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i];
       const [bx, bz] = pts[i + 1];
-      const len = Math.hypot(bx - ax, bz - az);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, len), m);
       const mx = (ax + bx) / 2;
       const mz = (az + bz) / 2;
-      strip.position.set(mx, terrainY(mx, mz) + 0.05, mz);
-      strip.rotation.y = Math.atan2(bx - ax, bz - az);
-      strip.receiveShadow = true;
-      this.scene.add(strip);
       // 오르막 방향 화살표
       const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.9, 3), mat("#FFFFFF"));
       arrow.rotation.x = Math.PI / 2;

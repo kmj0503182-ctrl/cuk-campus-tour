@@ -418,22 +418,26 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
     });
     const paving = new THREE.MeshStandardMaterial({ map: brick, roughness: 0.95 });
     // 마당은 컨벤션센터 뒷문 벽까지, 동쪽은 꺼진 틈 앞까지예요
-    const YARD_ROWS = Array.from({ length: 27 }, (_, i) => {
-      const [a, b] = [26.6 + (6.15 * i) / 27, 26.6 + (6.15 * (i + 1)) / 27];
-      return sheet(-39.75, edgeAt(PIT.west, (a + b) / 2), a, b, 0.035, 0.5);
-    });
-    for (const yard of [...YARD_ROWS, sheet(-39.7, -33.3, 32.75, 33.45, 0.035, 0.5)]) {
+    // 줄마다 따로 깔면 이음매로 눈이 점점이 비쳐서 한 장으로 깔고 동쪽 끝만 맞춰요
+    const main = sheet(-39.75, -32.75, 26.6, 32.75, 0.055, 0.3);
+    for (let i = 0, p = main.attributes.position; i < p.count; i++) p.setX(i, -39.75 + ((p.getX(i) + 39.75) / 7) * (edgeAt(PIT.west, p.getZ(i)) + 39.75));
+    for (const yard of [main, sheet(-39.7, -33.3, 32.75, 33.45, 0.055, 0.5)]) {
       const p = yard.attributes.position;
       const uv = yard.attributes.uv;
-      for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
+      for (let i = 0; i < p.count; i++) {
+        uv.setXY(i, p.getX(i) / 2, -p.getZ(i) / 2);
+        p.setY(i, ground(p.getX(i), p.getZ(i)) + 0.055); // 낮은 돌바닥 쪽으로 꺼지지 않게
+      }
       yard.computeVertexNormals();
       const mesh = new THREE.Mesh(yard, paving);
       mesh.receiveShadow = true;
       ctx.scene.add(mesh);
     }
     drape("#8F9193", -42.6, -38.6, 14, 26.6, 0.03); // 문 앞 아스팔트
+    drape("#8F9193", -45.5, -42.5, 21.9, 26.2, 0.032); // 컨벤션센터 옆 큰 계단 위까지
     arc("#8F9193", 124, 240, lip, 9.4, 0.034);
     arc("#A9AAA6", 100, rampTop, R, 7.05, 0.036); // 경사로 위쪽 바닥
+    arc("#8F9193", 100, 128, 7.03, 9.4, 0.03); // 화단 끝과 붉은 마당 사이
 
     // 문 앞 낮은 돌바닥. 길은 남쪽으로 낮아져서 계단이 왼쪽은 세 단으로 높고 경사로 쪽은 턱 하나만큼 낮아요 (4223)
     const Y = Math.min(ground(...at(rampEnd, lip)), ground(...at(rampEnd + 12, lip))) - 0.06;
@@ -569,9 +573,10 @@ export function buildAndrea(kit: FacadeKit, t: DetailTools) {
       const [bx, bz] = at(d + 2.75, 7.45);
       bush(bx, bz, 0.3, "#5F7F4A");
     }
-    {
-      const f = frame(at(rampEnd, 7), at(rampEnd, 7.97), [Math.sin((rampEnd * Math.PI) / 180) * -1, Math.cos((rampEnd * Math.PI) / 180)]);
-      const y = ground(...at(rampEnd, 7.9));
+    // 화단의 양 끝 벽
+    for (const d of [127, rampEnd]) {
+      const f = frame(at(d, 7), at(d, 7.97), [Math.sin((d * Math.PI) / 180) * -1, Math.cos((d * Math.PI) / 180)]);
+      const y = ground(...at(d, 7.9));
       box(f, "#9A4B3A", f.len / 2, Y - 0.1, 0, f.len, y + 0.32 - Y + 0.1, 0.14);
       box(f, "#C9C7BF", f.len / 2, y + 0.32, 0, f.len + 0.06, 0.05, 0.2);
       solid(f, 0, f.len, -0.07, 0.07);
