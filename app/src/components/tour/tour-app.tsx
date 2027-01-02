@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 
 import {
   AED_AT,
@@ -211,7 +212,8 @@ export function TourApp() {
           if (spot && Math.hypot(spot.x - start.x, spot.z - start.z) > NEAR_START) {
             setResume({ spot, place: scene.placeName(spot.x, spot.z) });
           }
-          setStatus("ready");
+          // 바로 반영해서 첫 장면과 함께 가림막을 걷어요. 미루면 다음 장면들을 그리느라 늦게 걷혀요
+          flushSync(() => setStatus("ready"));
         } catch (err) {
           console.error(err);
           setStatus("failed");

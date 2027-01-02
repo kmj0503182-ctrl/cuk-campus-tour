@@ -8,6 +8,7 @@ import { INDOOR_ENTRIES } from "../../lib/indoor-plan";
 import type { OutfitId } from "../../lib/departments";
 import { CHAR_HEIGHT, CHAR_SCALE, FIT, NO_MODEL_NOTICE, disposeRig, type CharacterId, type Rig } from "./characters";
 import { tryLoadCharacterGlb } from "./glb-loader";
+import { PICK_LAYER, batchStatic } from "./static-batch";
 import { DOOR_H, buildFacades, photoFacade, type Needle } from "./facades";
 import { CHURCH_SQUARE } from "./access-details";
 import { onCobble } from "./access-details";
@@ -543,6 +544,8 @@ export class CampusScene {
     this.seasons = new Seasons(this.scene, lowEnd);
     this.seeThrough = new SeeThrough(this.scene, this.ground, [this.avatar, this.marker]);
     this.seasons.patch();
+    batchStatic(this.scene, [this.ground, this.avatar, this.marker, this.barrier, this.dasolBar, ...this.events.groups]);
+    this.ray.layers.enable(PICK_LAYER);
     // 움직이는 고양이는 비침 효과와 계절 색을 입힌 뒤에 넣어요(눈이나 잔디색에 물들지 않게)
     this.cats = new Cats(this.scene, (x, z) => this.surfaceY(x, z), this.reduced);
 
@@ -3627,6 +3630,7 @@ export class CampusScene {
     this.controls.dispose();
     this.seeThrough.dispose();
     this.seasons.dispose();
+    this.cats.dispose();
     this.fit.dispose();
     this.scene.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.InstancedMesh) {

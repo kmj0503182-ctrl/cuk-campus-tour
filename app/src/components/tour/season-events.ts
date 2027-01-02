@@ -145,6 +145,11 @@ export class SeasonEvents {
     });
   }
 
+  /** 계절마다 나타났다 사라지는 묶음 */
+  get groups() {
+    return this.list.map((l) => l.group);
+  }
+
   set(season: Season) {
     this.season = season;
     for (const { e, group, label } of this.list) {

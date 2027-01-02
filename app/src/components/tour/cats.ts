@@ -60,7 +60,8 @@ const between = (p: [Pt, Pt], q: [Pt, Pt]) =>
 const turnTo = (now: number, goal: number, k: number) => now + Math.atan2(Math.sin(goal - now), Math.cos(goal - now)) * k;
 
 export class Cats {
-  private cats: Cat[];
+  private cats: Cat[] = [];
+  private timers: number[] = [];
 
   constructor(scene: THREE.Scene, private surface: (x: number, z: number) => number, private still: boolean) {
     const make = (coat: CoatId, at: string, to: string, seed: number, pace: number, rest: number): Cat => {
@@ -74,7 +75,14 @@ export class Cats {
       this.pose(cat, 0);
       return cat;
     };
-    this.cats = [make("tuxedo", "walkMid", "walkWest", 0, 0.8, 0.45), make("mackerel", "crossing", "plaza", 2.4, 1.05, 0.3)];
+    // 털을 빚는 데 시간이 걸려서, 첫 화면이 열린 뒤에 한 마리씩 만들어요
+    const later = (ms: number, ...cat: Parameters<typeof make>) => this.timers.push(window.setTimeout(() => this.cats.push(make(...cat)), ms));
+    later(800, "tuxedo", "walkMid", "walkWest", 0, 0.8, 0.45);
+    later(1400, "mackerel", "crossing", "plaza", 2.4, 1.05, 0.3);
+  }
+
+  dispose() {
+    this.timers.forEach((t) => window.clearTimeout(t));
   }
 
   update(dt: number, time: number, me: THREE.Vector3) {
