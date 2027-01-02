@@ -57,7 +57,9 @@ export class IndoorScene {
   private beds: { x: number; z: number; head: 1 | -1; stand: V2; box: Box }[] = [];
   private bedMeshes: THREE.Mesh[] = [];
   private bedGoal = -1; // 눌러서 고른 침대
-  private leftBed = -1; // 방금 일어난 침대(멀어지기 전에는 저절로 다시 눕지 않아요)
+  private leftBed = -1; // 방금 누웠던 침대
+  // 일어난 뒤 저절로 다시 눕지 않게 해요. push: 일어나려고 민 막대(키)를 아직 안 놓음, near: 놓았지만 아직 침대들 곁임
+  private risen: "push" | "near" | null = null;
   private lying: { rig: Rig; ready: boolean } | null = null; // ready: 누운 뒤 이동 키를 한 번 뗐는지
   private resizeObs: ResizeObserver;
 
@@ -550,9 +552,9 @@ export class IndoorScene {
       if (!this.path.length) this.lieOn(this.bedGoal);
       return;
     }
-    if (this.leftBed >= 0) {
-      if (gap(this.beds[this.leftBed].box) < 0.85) return;
-      this.leftBed = -1;
+    if (this.risen) {
+      if (this.risen === "push" || this.beds.some((b) => gap(b.box) < 0.7)) return;
+      this.risen = null;
     }
     if (this.path.length) return;
     // 벽 너머 옆방 침대가 먼저 잡히지 않게 가장 가까운 침대를 골라요
@@ -591,6 +593,7 @@ export class IndoorScene {
     this.avatar.remove(this.lying.rig.group);
     disposeRig(this.lying.rig);
     this.lying = null;
+    this.risen = "push";
     this.avatar.add(this.rig.group);
     this.rig.group.position.set(0, 0, 0);
     this.rig.group.rotation.y = 0;
@@ -699,6 +702,7 @@ export class IndoorScene {
     const step = SPEED * dt;
     let mx = 0;
     let mz = 0;
+    if (this.risen === "push" && !this.pushing) this.risen = "near";
     if (this.lying) {
       if (!this.pushing) this.lying.ready = true;
       else if (this.lying.ready) this.getUp();
@@ -740,7 +744,8 @@ export class IndoorScene {
     if (!this.path.length) this.marker.visible = false;
     this.animate(dt, walking, pace);
 
-    const want = new THREE.Vector3(p.x, 1, p.z).sub(this.controls.target).multiplyScalar(this.opts.reducedMotion ? 1 : 1 - Math.pow(0.002, dt));
+    // 누우면 avatar 자리가 발끝이라, 머리가 화면 밖으로 나가지 않게 침대 가운데를 봐요
+    const want = new THREE.Vector3(this.lying ? this.beds[this.leftBed].x : p.x, 1, p.z).sub(this.controls.target).multiplyScalar(this.opts.reducedMotion ? 1 : 1 - Math.pow(0.002, dt));
     this.controls.target.add(want);
     this.controls.update(dt);
     const turning = this.controls.moving; // 시점을 돌리는 동안에는 이름표를 새로 켜거나 끄지 않아요

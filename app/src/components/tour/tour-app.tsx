@@ -762,7 +762,7 @@ function CharacterDialog({
             <button type="button" aria-pressed={c.id === current} onClick={() => onPick(c.id)}>
               <span className="ct-character-pic">{pics[c.id] && <img src={pics[c.id]} alt="" width={120} height={140} />}</span>
               <strong>{c.name}</strong>
-              <small>{c.id === current ? "지금 이 모습" : c.note}</small>
+              <small>{c.id === current ? "지금 이 모습" : outfit ? `${outfit === "school" ? "학잠" : "과잠"}${c.id === "wheel" ? ", 휠체어" : ""}` : c.note}</small>
             </button>
           </li>
         ))}
